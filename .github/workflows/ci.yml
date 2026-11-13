@@ -1,0 +1,57 @@
+name: REVORA Continuous Integration
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-lint-and-test:
+    name: Backend CI (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f backend/pyproject.toml ]; then
+            pip install -e backend/.[test]
+          else
+            echo "Backend pyproject.toml not yet present. Skipping test run for Phase 0."
+          fi
+
+      - name: Run Backend Tests
+        run: |
+          if [ -d backend/tests ]; then
+            pytest backend/tests
+          else
+            echo "Test suite placeholder - tests will run once Phase 1 is merged."
+          fi
+
+  frontend-lint-and-typecheck:
+    name: Frontend CI (Node 20)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Frontend Build Verification
+        run: |
+          if [ -f frontend/package.json ]; then
+            cd frontend && npm ci && npm run build
+          else
+            echo "Frontend scaffold placeholder - builds will run once Phase 4 is merged."
+          fi
