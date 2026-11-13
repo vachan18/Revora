@@ -6,6 +6,7 @@ These rules must be followed at all times. Do not begin the next phase until the
 
 - **Never push directly to `main`:** All changes, fixes, and features must strictly be committed and pushed to a dedicated feature branch (e.g., `feature/<task-name>`).
 - **Autonomous PR Creation:** The agent must ALWAYS directly and automatically create the Pull Request via `gh pr create` or the GitHub API upon completing work on a feature branch. Never ask the user to manually create the PR.
+- **Manual User Merge Only:** The agent must **NEVER** merge the Pull Request automatically (do not run `gh pr merge`, do not call GitHub merge APIs, and do not merge locally into `main`). Only the **USER** can manually press the Merge button on GitHub. The agent must raise the PR, verify that all CI/CD checks pass, provide the PR link to the user, and wait for the user's manual merge.
 - **Pass all checks before merging:** The PR must pass all CI/CD pipelines, automated tests, and linters before merging into `main`.
 - **Merge Conflicts Resolution:** If any merge conflicts arise, the agent must resolve them cleanly on the feature branch.
 
@@ -38,4 +39,5 @@ Before proceeding to the next phase, perform a complete verification of the curr
 > [!IMPORTANT]
 > **Do not begin the next phase until the current phase is verified.**
 > **Never ask the user to manually raise a PR — the agent must always create the PR directly.**
+> **Never merge a PR automatically — only the USER can manually press Merge on GitHub.**
 > **Never push directly to `main` — always create a feature branch, raise a PR, and verify checks first.**
