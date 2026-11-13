@@ -1,0 +1,72 @@
+import React from 'react'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { AppLayout } from '@/components/layout/app-layout'
+
+import { LandingPage } from '@/pages/landing'
+import { AuthPage } from '@/pages/auth'
+import { DashboardPage } from '@/pages/dashboard'
+import { RepositoriesPage } from '@/pages/repositories'
+import { PullRequestsPage } from '@/pages/pull-requests'
+import { PRDetailPage } from '@/pages/pr-detail'
+import { SecurityPage } from '@/pages/security'
+import { AnalyticsPage } from '@/pages/analytics'
+import { AISettingsPage } from '@/pages/ai-settings'
+import { ReviewsPage } from '@/pages/reviews'
+import { SettingsPage } from '@/pages/settings'
+import { NotFoundPage } from '@/pages/not-found'
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <LandingPage />,
+  },
+  {
+    path: '/auth',
+    element: <AuthPage />,
+  },
+  {
+    element: <AppLayout />,
+    children: [
+      {
+        path: '/dashboard',
+        element: <DashboardPage />,
+      },
+      {
+        path: '/repositories',
+        element: <RepositoriesPage />,
+      },
+      {
+        path: '/pull-requests',
+        element: <PullRequestsPage />,
+      },
+      {
+        path: '/pull-requests/:id',
+        element: <PRDetailPage />,
+      },
+      {
+        path: '/security',
+        element: <SecurityPage />,
+      },
+      {
+        path: '/analytics',
+        element: <AnalyticsPage />,
+      },
+      {
+        path: '/reviews',
+        element: <ReviewsPage />,
+      },
+      {
+        path: '/settings/ai',
+        element: <AISettingsPage />,
+      },
+      {
+        path: '/settings',
+        element: <SettingsPage />,
+      },
+    ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
+  },
+])

@@ -19,10 +19,10 @@ All issues are synchronized with the remote GitHub repository: [`https://github.
 | **#11** | Security | [P3] Static Heuristic Security Scanner (Secrets & Dangerous Sinks) | Phase 3 | Milestone 4 | High | **Queued** | `feature/issue-11-static-scanner` |
 | **#12** | Feature | [P4] AI Review Engine Prompt Orchestrator & Provider Abstraction | Phase 4 | Milestone 5 | Critical | **Queued** | `feature/issue-12-ai-orchestrator` |
 | **#13** | Feature | [P4] Structured Output Validation, Hallucination Guardrails & Scorer | Phase 4 | Milestone 5 | High | **Queued** | `feature/issue-13-guardrails-scorer` |
-| **#14** | Feature | [P5] React + TypeScript + Vite Frontend Bootstrap & Design Tokens | Phase 5 | Milestone 6 | High | **Queued** | `feature/issue-14-frontend-scaffold` |
-| **#15** | Feature | [P5] Application Shell, Navigation Bar & Global State Management | Phase 5 | Milestone 6 | Medium | **Queued** | `feature/issue-15-app-shell` |
-| **#16** | Feature | [P6] Repository Overview & Pull Request Review List Dashboard | Phase 6 | Milestone 7 | High | **Queued** | `feature/issue-16-review-dashboard` |
-| **#17** | Feature | [P6] Interactive PR Diff Viewer with Inline Finding Annotations | Phase 6 | Milestone 7 | Critical | **Queued** | `feature/issue-17-diff-viewer` |
+| **#14** | Feature | [P1/P5] React + TypeScript + Vite Frontend Bootstrap & Design Tokens | Phase 1 | Milestone 2 | High | **Done** | `feature/phase-1-frontend-foundation` |
+| **#15** | Feature | [P1/P5] Application Shell, Navigation Bar & Global State Management | Phase 1 | Milestone 2 | Medium | **Done** | `feature/phase-1-frontend-foundation` |
+| **#16** | Feature | [P1/P6] Repository Overview & Pull Request Review List Dashboard | Phase 1 | Milestone 2 | High | **Done** | `feature/phase-1-frontend-foundation` |
+| **#17** | Feature | [P1/P6] Interactive PR Diff Viewer with Inline Finding Annotations | Phase 1 | Milestone 2 | Critical | **Done** | `feature/phase-1-frontend-foundation` |
 | **#18** | Feature | [P7] GitHub Pull Request Review Publishing & Inline Comment Posting | Phase 7 | Milestone 8 | High | **Queued** | `feature/issue-18-review-publisher` |
 | **#19** | Feature | [P7] Commit Status Check Reporter & Check Run Integration | Phase 7 | Milestone 8 | Medium | **Queued** | `feature/issue-19-status-checks` |
 | **#20** | Testing | [P8] End-to-End Webhook-to-Review Automated Pipeline Tests | Phase 8 | Milestone 9 | Critical | **Queued** | `feature/issue-20-e2e-pipeline` |
