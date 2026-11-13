@@ -59,7 +59,10 @@ class Settings(BaseSettings):
     AI_MODEL_NAME: str = "gemini-1.5-pro"
     GEMINI_API_KEY: Optional[str] = None
     OPENAI_API_KEY: Optional[str] = None
+    OPENAI_MODEL_NAME: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL_NAME: str = "llama3"
 
     # Pagination Defaults
     DEFAULT_PAGE_SIZE: int = 20

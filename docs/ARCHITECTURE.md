@@ -136,20 +136,23 @@ The core relational database schema consists of:
 
 ## 4. Review Engine Pipeline
 
-The review engine operates in 4 staged gates:
-1. **Diff Parsing & Boundary Resolution**:
-   - Ingests raw unified diffs from GitHub.
-   - Extracts modified hunks, file paths, new vs old line mappings.
-   - Discards generated files, lockfiles, binaries, and vendored code (`package-lock.json`, `pnpm-lock.yaml`, `min.js`, etc.).
-2. **Deterministic Heuristic & Security Scanner**:
-   - High-confidence regex / AST checks for secret exposure (AWS keys, GitHub tokens, private keys).
-   - Known dangerous calls (`eval()`, SQL string concatenations, command injection risks).
-   - Zero hallucination guarantee on static matches.
-3. **LLM Cognitive Analysis**:
-   - Feeds sanitized hunk context, PR title, description, and modified scope to structured prompt.
-   - Outputs strict JSON matching the `Finding` schema.
-   - Post-processes and validates confidence score, line number validity against actual diff hunks.
-4. **Publishing & Deduplication Gate**:
-   - Filters findings below the configurable confidence threshold (default >= 0.75).
-   - Deduplicates identical findings across consecutive commits on the same PR.
-   - Publishes review summary and inline comments via GitHub Pull Request Review API.
+The review engine operates through a formal 12-stage analysis pipeline:
+1. **Retrieve PR Diff**: Retrieves raw unified diff from GitHub integration service or direct API input.
+2. **Parse Modified Files**: `DiffParser` breaks unified diffs into file chunks, parsing hunk headers and exact line additions/deletions.
+3. **Identify Programming Languages**: Detects target languages (`.py`, `.ts`, `.tsx`, `.js`, `.go`, `.rs`, `.sql`, etc.).
+4. **Extract Changed Functions & Context**: Maps added/modified lines (`all_changed_lines`) and hunk headers.
+5. **Build Bounded Context**: Filters lockfiles, generated assets, and minified bundles; applies token boundaries.
+6. **Deterministic Static Analysis**: `HeuristicScanner` evaluates deterministic regex/AST rules for secrets, SQL injection, `eval`, `shell=True`, pickle deserialization, and timing attack comparisons.
+7. **Execute AI Review Categories**: `ReviewOrchestrator` coordinates specialized review modules (`BugReviewAgent`, `SecurityReviewAgent`, `PerformanceReviewAgent`, `QualityReviewAgent`).
+8. **Parse Structured AI Responses**: Strictly validates JSON outputs against Pydantic `EngineFinding` schemas.
+9. **Validate Findings**: Reconciles finding line references against changed lines (`FindingValidator.validate_line_references`). Untouched lines are rejected to avoid flagging pre-existing debt.
+10. **Deduplicate Findings**: Clustered fingerprinting removes overlaps between static analysis and LLM models.
+11. **Calculate Review Summary**: Computes severity distribution (`critical`, `high`, `medium`, `low`, `info`), overall conclusion (`approved`, `changes_requested`, `comment`), and markdown summary.
+12. **Database Persistence**: Writes `Review` and `ReviewFinding` entities to PostgreSQL with execution duration telemetry.
+
+### Multi-Provider Architecture
+- **Google Gemini API**: Native JSON response schema mode (`gemini-1.5-pro`).
+- **OpenAI API**: Chat completions endpoint with strict `json_object` format (`gpt-4o-mini`, `gpt-4o`).
+- **Ollama Local Models**: Privacy-first on-premise review via `/api/chat` with JSON formatting (`llama3`, `codellama`).
+- **Mock AI Provider**: Deterministic offline provider for zero-cost automated CI testing.
+All models are dynamically configured via environment variables and settings without hardcoded dependencies.
