@@ -9,10 +9,32 @@ from app.core.security import Role
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingRead
-from app.schemas.review import ReviewCreate, ReviewRead
+from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead
+from app.review_engine.pipeline import ReviewPipeline
+from app.review_engine.providers.factory import get_ai_provider
+from app.review_engine.schemas import EngineFinding, ReviewCategory, ReviewEngineResult, ReviewSummary, Severity, ValidationStatus
 from app.services.review_service import ReviewService
 
 router = APIRouter(prefix="/reviews", tags=["Reviews"], dependencies=[Depends(check_rate_limit)])
+
+
+@router.post("/analyze-diff", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
+async def analyze_diff(
+    payload: AnalyzeDiffRequest,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewEngineResult:
+    """Execute REVORA AI Review Engine on arbitrary unified diff."""
+    provider = get_ai_provider(provider_name=payload.provider, model_name=payload.model_name)
+    pipeline = ReviewPipeline(provider=provider)
+    result = await pipeline.run(
+        diff_text=payload.diff_text,
+        commit_sha=payload.commit_sha or "HEAD",
+        repository_id=payload.repository_id,
+        pull_request_id=payload.pull_request_id,
+        db=db if (payload.repository_id and payload.pull_request_id) else None,
+    )
+    return result
 
 
 @router.get("", response_model=PaginatedResponse[ReviewRead], status_code=status.HTTP_200_OK)
@@ -59,4 +81,59 @@ async def get_review(
     service = ReviewService(db)
     review = await service.get_by_id(review_id)
     return ReviewRead.model_validate(review)
+
+
+@router.get("/{review_id}/engine-result", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
+async def get_review_engine_result(
+    review_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewEngineResult:
+    service = ReviewService(db)
+    review = await service.get_by_id(review_id)
+    
+    # Map stored ReviewFindings to EngineFindings
+    engine_findings = []
+    for f in review.findings or []:
+        cat = str(f.category).lower()
+        if cat not in [c.value for c in ReviewCategory]:
+            cat = "code_quality"
+        sev = str(f.severity).lower()
+        if sev not in [s.value for s in Severity]:
+            sev = "medium"
+
+        engine_findings.append(
+            EngineFinding(
+                finding_id=f.id,
+                category=ReviewCategory(cat),
+                severity=Severity(sev),
+                file_path=f.file_path,
+                line_start=f.line_start,
+                line_end=f.line_end,
+                title=f.title,
+                description=f.message.split("\n\n")[0] if "\n\n" in f.message else f.message,
+                technical_evidence=f.message,
+                potential_impact="See finding description",
+                suggested_remediation="Apply recommended changes",
+                confidence_score=f.confidence_score,
+                validation_status=ValidationStatus.VALIDATED,
+                remediation_snippet=f.remediation_snippet,
+            )
+        )
+
+    summary = ReviewSummary(
+        total_findings=review.total_findings,
+        critical_count=review.critical_findings,
+        high_count=review.high_findings,
+        conclusion=review.conclusion or "approved",
+        summary_markdown=review.summary or "",
+        duration_ms=review.duration_ms or 0,
+    )
+
+    return ReviewEngineResult(
+        review_id=review.id,
+        commit_sha=review.commit_sha,
+        findings=engine_findings,
+        summary=summary,
+    )
 

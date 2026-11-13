@@ -48,3 +48,12 @@ class ReviewRead(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+class AnalyzeDiffRequest(BaseModel):
+    diff_text: str
+    commit_sha: Optional[str] = "HEAD"
+    repository_id: Optional[str] = None
+    pull_request_id: Optional[str] = None
+    provider: Optional[str] = None
+    model_name: Optional[str] = None
+
