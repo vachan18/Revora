@@ -2,7 +2,7 @@ name: REVORA Continuous Integration
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/* ]
   pull_request:
     branches: [ main ]
 
@@ -23,17 +23,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           if [ -f backend/pyproject.toml ]; then
-            pip install -e backend/.[test]
+            cd backend
+            pip install -e ".[test]"
+            pip install pytest pytest-asyncio
           else
-            echo "Backend pyproject.toml not yet present. Skipping test run for Phase 0."
+            echo "Backend pyproject.toml not yet present. Skipping test run."
           fi
 
       - name: Run Backend Tests
         run: |
           if [ -d backend/tests ]; then
-            cd backend && pytest -v
+            cd backend
+            pytest -v
           else
-            echo "Test suite placeholder - tests will run once Phase 1 is merged."
+            echo "Test suite placeholder."
           fi
 
   frontend-lint-and-typecheck:
@@ -53,5 +56,5 @@ jobs:
           if [ -f frontend/package.json ]; then
             cd frontend && npm ci && npm run build
           else
-            echo "Frontend scaffold placeholder - builds will run once Phase 4 is merged."
+            echo "Frontend scaffold placeholder."
           fi

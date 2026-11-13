@@ -10,6 +10,14 @@ These rules must be followed at all times. Do not begin the next phase until the
 
 ---
 
+## Pre-Flight CI/CD Verification & Packaging Rules
+
+- **CI Workflow and Dependency Parity:** Always verify that dependency extras, flags, and command syntax in `.github/workflows/` match `pyproject.toml` or `package.json` exactly (e.g. quoted install targets `pip install -e ".[test]"`).
+- **Directory Context Alignment:** In monorepos or multi-directory projects, always ensure CI commands explicitly `cd` into the targeted module directory (e.g., `cd backend && pytest -v`) before invoking framework tools.
+- **Pre-Push Simulation:** Before pushing any changes, verify locally that the exact workflow commands that run in CI pass cleanly without error.
+
+---
+
 ## Mandatory Phase Verification Workflow
 
 Before proceeding to the next phase, perform a complete verification of the current phase:
