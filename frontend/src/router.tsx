@@ -1,6 +1,6 @@
 import React from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { AppLayout } from '@/components/layout/app-layout'
+import { AppLayout } from '@/components/layout'
 
 import { LandingPage } from '@/pages/landing'
 import { AuthPage } from '@/pages/auth'
