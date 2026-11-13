@@ -1,0 +1,231 @@
+/**
+ * REVORA Type Definitions
+ * Core entity types matching backend schema from docs/ARCHITECTURE.md
+ */
+
+// ─── User ───────────────────────────────────────────────────────────────────
+
+export interface User {
+  id: string
+  github_id: number
+  username: string
+  email: string
+  avatar_url: string
+  display_name: string
+  created_at: string
+  updated_at: string
+}
+
+// ─── Repository ─────────────────────────────────────────────────────────────
+
+export interface Repository {
+  id: string
+  github_id: number
+  owner: string
+  name: string
+  full_name: string
+  description: string | null
+  language: string | null
+  is_private: boolean
+  default_branch: string
+  installation_id: number
+  webhook_active: boolean
+  auto_review: boolean
+  review_config: ReviewConfig
+  created_at: string
+  updated_at: string
+  last_activity_at: string | null
+}
+
+export interface ReviewConfig {
+  auto_review_enabled: boolean
+  review_on_open: boolean
+  review_on_update: boolean
+  min_file_changes: number
+  excluded_paths: string[]
+  severity_threshold: Severity
+  ai_provider: string
+  ai_model: string
+}
+
+// ─── Pull Request ───────────────────────────────────────────────────────────
+
+export interface PullRequest {
+  id: string
+  github_id: number
+  repository_id: string
+  repository: Repository
+  number: number
+  title: string
+  description: string | null
+  state: 'open' | 'closed' | 'merged'
+  author: string
+  author_avatar: string
+  source_branch: string
+  target_branch: string
+  changed_files: number
+  additions: number
+  deletions: number
+  commits: number
+  labels: string[]
+  review_runs: ReviewRun[]
+  created_at: string
+  updated_at: string
+  merged_at: string | null
+  closed_at: string | null
+}
+
+// ─── Review ─────────────────────────────────────────────────────────────────
+
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+export type ReviewRunStatus = 'pending' | 'in_progress' | 'completed' | 'failed'
+export type FindingCategory = 'bug' | 'security' | 'performance' | 'style' | 'maintainability' | 'documentation'
+
+export interface ReviewRun {
+  id: string
+  pull_request_id: string
+  status: ReviewRunStatus
+  trigger: 'auto' | 'manual'
+  ai_provider: string
+  ai_model: string
+  started_at: string
+  completed_at: string | null
+  duration_ms: number | null
+  total_findings: number
+  critical_count: number
+  high_count: number
+  medium_count: number
+  low_count: number
+  summary: string | null
+  findings: Finding[]
+}
+
+export interface Finding {
+  id: string
+  review_run_id: string
+  file_path: string
+  line_start: number
+  line_end: number
+  severity: Severity
+  category: FindingCategory
+  title: string
+  description: string
+  suggestion: string | null
+  code_snippet: string | null
+  confidence: number
+  is_resolved: boolean
+  resolved_at: string | null
+}
+
+// ─── Security ───────────────────────────────────────────────────────────────
+
+export interface SecurityFinding extends Finding {
+  cwe_id: string | null
+  cve_id: string | null
+  owasp_category: string | null
+  remediation_effort: 'low' | 'medium' | 'high'
+}
+
+// ─── Analytics ──────────────────────────────────────────────────────────────
+
+export interface DashboardMetrics {
+  total_repositories: number
+  total_prs_reviewed: number
+  total_findings: number
+  critical_findings: number
+  avg_review_time_ms: number
+  review_accuracy: number | null
+  findings_by_severity: Record<Severity, number>
+  findings_by_category: Record<FindingCategory, number>
+  reviews_this_week: number
+  trend_direction: 'up' | 'down' | 'stable'
+}
+
+export interface RecentActivity {
+  id: string
+  type: 'review_completed' | 'pr_opened' | 'finding_resolved' | 'repo_connected'
+  title: string
+  description: string
+  repository: string
+  timestamp: string
+  metadata: Record<string, unknown>
+}
+
+// ─── AI Provider ────────────────────────────────────────────────────────────
+
+export interface AIProvider {
+  id: string
+  name: string
+  slug: 'gemini' | 'openai' | 'anthropic'
+  models: AIModel[]
+  is_configured: boolean
+  is_active: boolean
+}
+
+export interface AIModel {
+  id: string
+  name: string
+  provider: string
+  max_tokens: number
+  supports_code_review: boolean
+}
+
+export interface AIProviderConfig {
+  provider_slug: string
+  api_key: string
+  default_model: string
+  max_tokens: number
+  temperature: number
+}
+
+// ─── Settings ───────────────────────────────────────────────────────────────
+
+export interface UserSettings {
+  notifications_enabled: boolean
+  email_notifications: boolean
+  auto_review_default: boolean
+  default_severity_threshold: Severity
+  theme: 'dark'
+}
+
+// ─── API Response Wrappers ──────────────────────────────────────────────────
+
+export interface PaginatedResponse<T> {
+  data: T[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface ApiError {
+  detail: string
+  status_code: number
+  error_code?: string
+}
+
+// ─── Changed File (for PR diff viewer) ──────────────────────────────────────
+
+export interface ChangedFile {
+  filename: string
+  status: 'added' | 'modified' | 'removed' | 'renamed'
+  additions: number
+  deletions: number
+  changes: number
+  patch: string | null
+  previous_filename?: string
+  language: string | null
+}
+
+// ─── Webhook Event ──────────────────────────────────────────────────────────
+
+export interface WebhookEvent {
+  id: string
+  event_type: string
+  repository: string
+  action: string
+  payload_summary: string
+  processed: boolean
+  created_at: string
+}
+
