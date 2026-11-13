@@ -5,7 +5,13 @@ These rules must be followed at all times. Do not begin the next phase until the
 ## Strict Branching and Autonomous Pull Request Policy
 
 - **Never push directly to `main`:** All changes, fixes, and features must strictly be committed and pushed to a dedicated feature branch (e.g., `feature/<task-name>`).
-- **Autonomous PR Creation:** The agent must ALWAYS directly and automatically create the Pull Request via `gh pr create` or the GitHub API upon completing work on a feature branch. Never ask the user to manually create the PR.
+- **Pre-PR Comprehensive Testing & Bug Fix Gate:** Before raising ANY pull request, the agent must perform full end-to-end testing (unit tests, integration tests, and production builds) to confirm that the phase requirements are completely implemented, functional, and verified. If ANY bugs, discrepancies, or test failures are uncovered during testing, the agent must diagnose and resolve them completely until a 100% green pass report is achieved. Under no circumstances may a PR be raised with broken tests or unresolved defects.
+- **Autonomous PR Creation with Standardized Green-Tick Description:** The agent must ALWAYS directly and automatically create the Pull Request via `gh pr create` or the GitHub API upon completing work and obtaining a 100% green test report. Never ask the user to manually create the PR. Every PR description must strictly follow this concise, structured green-tick format:
+  - **Heading**: `# <Phase Number / Task Name> — Implementation & Verification Report`
+  - **Task & Objectives**: Clear summary of what was requested.
+  - **Solved & Implemented**: Specific components, architecture, and bug fixes delivered.
+  - **Verification & Green-Tick Test Report (✅)**: Detailed breakdown of unit, integration, build, and API verification results with green ticks (`✅`).
+  - **CI/CD Status**: Automated GitHub Actions status (`✅ Passed`).
 - **Manual User Merge Only:** The agent must **NEVER** merge the Pull Request automatically (do not run `gh pr merge`, do not call GitHub merge APIs, and do not merge locally into `main`). Only the **USER** can manually press the Merge button on GitHub. The agent must raise the PR, verify that all CI/CD checks pass, provide the PR link to the user, and wait for the user's manual merge.
 - **Pass all checks before merging:** The PR must pass all CI/CD pipelines, automated tests, and linters before merging into `main`.
 - **Merge Conflicts Resolution:** If any merge conflicts arise, the agent must resolve them cleanly on the feature branch.
