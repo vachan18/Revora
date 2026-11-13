@@ -42,6 +42,12 @@ from app.schemas.settings import (
     ReviewConfigurationUpdate,
 )
 from app.schemas.analytics import DashboardAnalyticsRead
+from app.schemas.integration import (
+    GitHubStatusResponse,
+    GitHubSyncRequest,
+    GitHubSyncResponse,
+    PullRequestDiffResponse,
+)
 
 __all__ = [
     "PaginatedResponse",
@@ -77,5 +83,9 @@ __all__ = [
     "AIProviderCreate",
     "AIProviderRead",
     "DashboardAnalyticsRead",
+    "GitHubStatusResponse",
+    "GitHubSyncRequest",
+    "GitHubSyncResponse",
+    "PullRequestDiffResponse",
 ]
 

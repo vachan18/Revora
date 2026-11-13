@@ -12,9 +12,9 @@ All issues are synchronized with the remote GitHub repository: [`https://github.
 | **#4** | Feature | [P1] Core Domain ORM Models & Relationships | Phase 1 | Milestone 2 | Critical | **Done** | `feature/phase-2-backend-database` |
 | **#5** | Feature | [P1] REST API Serialization Schemas & Health Check Endpoints | Phase 1 | Milestone 2 | High | **Done** | `feature/phase-2-backend-database` |
 | **#6** | Testing | [P1] Backend Automated Test Harness & In-Memory DB Verification | Phase 1 | Milestone 2 | High | **Done** | `feature/phase-2-backend-database` |
-| **#7** | Security | [P2] GitHub Webhook HMAC-SHA256 Signature Verification Middleware | Phase 2 | Milestone 3 | Critical | **Queued** | `feature/issue-7-webhook-auth` |
-| **#8** | Feature | [P2] Webhook Ingestion Endpoint & Event Deduplication Engine | Phase 2 | Milestone 3 | High | **Queued** | `feature/issue-8-webhook-endpoint` |
-| **#9** | Feature | [P2] GitHub REST & GraphQL API Client Service | Phase 2 | Milestone 3 | Critical | **Queued** | `feature/issue-9-github-client` |
+| **#7** | Security | [P2/P3] GitHub Webhook HMAC-SHA256 Signature Verification Middleware | Phase 3 | Milestone 3 | Critical | **Done** | `feature/phase-3-github-integration` |
+| **#8** | Feature | [P2/P3] Webhook Ingestion Endpoint & Event Deduplication Engine | Phase 3 | Milestone 3 | High | **Done** | `feature/phase-3-github-integration` |
+| **#9** | Feature | [P2/P3] GitHub REST & Installation Token Integration Service | Phase 3 | Milestone 3 | Critical | **Done** | `feature/phase-3-github-integration` |
 | **#10** | Feature | [P3] Unified Diff Parser & Line Context Chunker | Phase 3 | Milestone 4 | Critical | **Queued** | `feature/issue-10-diff-parser` |
 | **#11** | Security | [P3] Static Heuristic Security Scanner (Secrets & Dangerous Sinks) | Phase 3 | Milestone 4 | High | **Queued** | `feature/issue-11-static-scanner` |
 | **#12** | Feature | [P4] AI Review Engine Prompt Orchestrator & Provider Abstraction | Phase 4 | Milestone 5 | Critical | **Queued** | `feature/issue-12-ai-orchestrator` |
