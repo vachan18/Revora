@@ -2,11 +2,12 @@
 
 These rules must be followed at all times. Do not begin the next phase until the current phase is verified.
 
-## Strict Branching and Pull Request Policy
+## Strict Branching and Autonomous Pull Request Policy
 
 - **Never push directly to `main`:** All changes, fixes, and features must strictly be committed and pushed to a dedicated feature branch (e.g., `feature/<task-name>`).
-- **Always raise a PR first:** Before any code can reach `main`, a Pull Request must be raised from the feature branch.
+- **Autonomous PR Creation:** The agent must ALWAYS directly and automatically create the Pull Request via `gh pr create` or the GitHub API upon completing work on a feature branch. Never ask the user to manually create the PR.
 - **Pass all checks before merging:** The PR must pass all CI/CD pipelines, automated tests, and linters before merging into `main`.
+- **Merge Conflicts Resolution:** If any merge conflicts arise, the agent must resolve them cleanly on the feature branch.
 
 ---
 
@@ -30,10 +31,11 @@ Before proceeding to the next phase, perform a complete verification of the curr
 6. **Update the GitHub Project board:** Move relevant cards and task items to their appropriate status columns (In Progress, In Review, Done).
 7. **Update project documentation:** Ensure READMEs, architectural docs, API specs, and phase logs reflect the changes made.
 8. **Summarize completed and incomplete work:** Provide a clear summary detailing what was accomplished and what remains pending.
-9. **Ensure PR checks and resolve conflicts:** Make sure once the PR is raised that it passes all tests and CI checks successfully. If any merge conflicts arise, resolve them correctly and cleanly.
+9. **Automatically Raise PR & Verify CI:** The agent automatically creates the PR and verifies all automated CI checks pass.
 
 ---
 
 > [!IMPORTANT]
 > **Do not begin the next phase until the current phase is verified.**
-> **Never push directly to `main` — always create a feature branch and raise a PR first.**
+> **Never ask the user to manually raise a PR — the agent must always create the PR directly.**
+> **Never push directly to `main` — always create a feature branch, raise a PR, and verify checks first.**
