@@ -8,6 +8,7 @@ from app.services.review_service import ReviewService
 from app.services.finding_service import FindingService
 from app.services.settings_service import SettingsService
 from app.services.analytics_service import AnalyticsService
+from app.services.webhook_service import WebhookService
 
 __all__ = [
     "AuthService",
@@ -18,5 +19,6 @@ __all__ = [
     "FindingService",
     "SettingsService",
     "AnalyticsService",
+    "WebhookService",
 ]
 

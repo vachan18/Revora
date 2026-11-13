@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     # GitHub App
     GITHUB_APP_ID: Optional[str] = None
+    GITHUB_APP_PRIVATE_KEY: Optional[str] = None
     GITHUB_APP_PRIVATE_KEY_PATH: Optional[str] = None
     GITHUB_WEBHOOK_SECRET: Optional[str] = None
     GITHUB_CLIENT_ID: Optional[str] = None

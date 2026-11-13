@@ -28,13 +28,15 @@ export interface Repository {
   language: string | null
   is_private: boolean
   default_branch: string
-  installation_id: number
+  installation_id: string | number | null
+  installation_status?: 'active' | 'suspended' | 'disconnected'
   webhook_active: boolean
   auto_review: boolean
   review_config: ReviewConfig
   created_at: string
   updated_at: string
   last_activity_at: string | null
+  last_sync_at?: string | null
 }
 
 export interface ReviewConfig {

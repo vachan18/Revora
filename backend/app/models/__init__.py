@@ -13,6 +13,7 @@ from app.models.ai_provider import AIProvider
 from app.models.review_configuration import ReviewConfiguration
 from app.models.review_job import ReviewJob
 from app.models.audit_log import AuditLog
+from app.models.webhook_delivery import WebhookDelivery
 
 __all__ = [
     "Base",
@@ -31,5 +32,6 @@ __all__ = [
     "ReviewConfiguration",
     "ReviewJob",
     "AuditLog",
+    "WebhookDelivery",
 ]
 
