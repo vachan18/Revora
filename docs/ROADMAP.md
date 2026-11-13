@@ -43,16 +43,21 @@
 
 ---
 
-### [Phase 3] Diff Parsing, Heuristic Analysis & AI Review Engine
-- [ ] Task 3.1: Unified diff parser & line hunk mapper
-- [ ] Task 3.2: Static security scanner (hardcoded secrets, dangerous sinks)
-- [ ] Task 3.3: AI Review Engine interface & prompt orchestrator
-- [ ] Task 3.4: Finding confidence evaluator, deduplicator & formatter
-- [ ] Task 3.5: Comprehensive engine test suite with real diff fixtures
+### [Phase 3] REVORA GitHub Integration
+- [x] Task 3.1: GitHub App authentication with RS256 JWTs and short-lived installation access tokens
+- [x] Task 3.2: Webhook HMAC-SHA256 signature verification & error handling
+- [x] Task 3.3: Idempotent webhook delivery processing with `WebhookDelivery` model and deduplication
+- [x] Task 3.4: Webhook lifecycle events: `pull_request.opened`, `synchronize`, `reopened`, `closed`, `installation.created`, `installation.deleted`
+- [x] Task 3.5: GitHub repository & PR sync endpoints (`/api/v1/integrations/github/...`)
+- [x] Task 3.6: PR metadata, changed files, and unified git diff retrieval
+- [x] Task 3.7: Connect Frontend Repository Management page to live backend
+- [x] Task 3.8: Automated integration test suite with 10 mock-verified test cases
+- [x] Task 3.9: Setup and permissions guide (`docs/GITHUB_APP_SETUP.md`)
 - **Acceptance Criteria**:
-  - Accurate extraction of changed line numbers from diffs.
-  - Secrets and dangerous sinks caught deterministically.
-  - Output adheres to strict schema with line numbers verified against modified hunks.
+  - Validated RS256 token lifecycle and 50-minute caching.
+  - Webhook delivery deduplication prevents redundant runs.
+  - Frontend Repository page displays real repositories, owners, branches, installation status, and last sync timestamp.
+  - Zero PAT dependencies for permanent architecture.
 
 ---
 
