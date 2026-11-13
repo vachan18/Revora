@@ -2,50 +2,29 @@
 
 This document tracks all formal project issues, feature tasks, bug fixes, and security enhancements in accordance with GitHub issue-driven development rules.
 
-| Issue ID | Type | Title | Phase | Status | Branch | Assignee |
-|---|---|---|---|---|---|---|
-| **#1** | Chore | Project Initiation, Architecture Blueprint & Specs | Phase 0 | **Completed** | `main` | Lead Architect |
-| **#2** | Feature | Backend Foundation, Configuration & Database Engine | Phase 1 | **Pending Approval** | `feature/issue-2-backend-foundation` | Backend Engineer |
-| **#3** | Feature | Domain ORM Models & Alembic Migration Schema | Phase 1 | **Pending Approval** | `feature/issue-3-domain-models` | Backend Engineer |
-| **#4** | Feature | REST API Schemas, Endpoints & Health Route | Phase 1 | **Pending Approval** | `feature/issue-4-api-endpoints` | Full-Stack Engineer |
-| **#5** | Test | Automated Backend Unit & Integration Test Suite | Phase 1 | **Pending Approval** | `feature/issue-5-backend-tests` | DevOps / Test Engineer |
-| **#6** | Security | GitHub Webhook Ingestion & HMAC-SHA256 Auth | Phase 2 | **Queued** | `feature/issue-6-webhook-auth` | Security Engineer |
-| **#7** | Feature | GitHub REST & GraphQL API Client Service | Phase 2 | **Queued** | `feature/issue-7-github-client` | Backend Engineer |
-| **#8** | Feature | Unified Diff Parser & Chunker | Phase 3 | **Queued** | `feature/issue-8-diff-parser` | AI / Core Engineer |
-| **#9** | Security | Static Secret & Dangerous Sink Heuristics Engine | Phase 3 | **Queued** | `feature/issue-9-static-scanner` | Security Engineer |
-| **#10** | Feature | AI Review Engine Orchestrator & Guardrails | Phase 3 | **Queued** | `feature/issue-10-ai-engine` | AI Engineer |
-| **#11** | Feature | React + Vite + TypeScript Frontend Setup & Design Tokens | Phase 4 | **Queued** | `feature/issue-11-frontend-scaffold` | UI/UX Designer |
-| **#12** | Feature | PR Review Dashboard & Detailed Findings Inspector | Phase 4 | **Queued** | `feature/issue-12-review-dashboard` | Frontend Engineer |
-| **#13** | Verification | End-to-End Pipeline Integration & Security Audit | Phase 5 | **Queued** | `feature/issue-13-e2e-audit` | Full Team |
+All issues are synchronized with the remote GitHub repository: [`https://github.com/vachan18/revora/issues`](https://github.com/vachan18/revora/issues)
 
----
-
-## Issue Details for Phase 1
-
-### Issue #2: Backend Foundation, Configuration & Database Engine
-- **Description**: Configure Python project dependencies using `pyproject.toml`, establish type-safe application configuration using Pydantic Settings, configure async database session manager supporting PostgreSQL (with SQLite for testing/local setups).
-- **Acceptance Criteria**:
-  - `pyproject.toml` defines all required runtime & dev dependencies (`fastapi`, `uvicorn`, `pydantic-settings`, `sqlalchemy`, `aiosqlite`, `asyncpg`, `pytest`, `pytest-asyncio`, `httpx`).
-  - Settings load values from environment with validation and `.env.example` defaults.
-  - Async database engine connects and disconnects cleanly during FastAPI lifecycle events.
-
-### Issue #3: Domain ORM Models & Migration Schema
-- **Description**: Implement SQLAlchemy declarative models for `Repository`, `PullRequest`, `ReviewRun`, `Finding`, and `WebhookEvent` with proper foreign keys, indices, and timestamp triggers.
-- **Acceptance Criteria**:
-  - All 5 domain models implemented with relationships and UUID primary keys.
-  - Foreign key constraints between `Repository` -> `PullRequest` -> `ReviewRun` -> `Finding`.
-  - Enums defined for PR states, ReviewRun statuses, Finding categories, and Finding severities.
-
-### Issue #4: REST API Schemas, Endpoints & Health Route
-- **Description**: Implement Pydantic v2 schemas for request validation and response serialization. Build FastAPI router with health check (`/api/v1/health`), repositories CRUD, and review run inspection endpoints.
-- **Acceptance Criteria**:
-  - Comprehensive schemas with field-level validations.
-  - Endpoints return well-structured JSON responses with standard status codes.
-  - Proper error handling with informative HTTP error envelopes.
-
-### Issue #5: Automated Backend Unit & Integration Test Suite
-- **Description**: Set up `pytest` harness with async test client and isolated in-memory test database. Write tests verifying database operations, model constraints, and API endpoints.
-- **Acceptance Criteria**:
-  - All tests execute and pass via `pytest`.
-  - Zero test flakes.
-  - Verified test coverage over health endpoints, repository operations, and finding creations.
+| Issue # | Type | Title | Phase | Milestone | Priority | Status | Branch |
+|---|---|---|---|---|---|---|---|
+| **#1** | Infrastructure | [P0] GitHub Infrastructure Setup, Architecture Specs & Standards | Phase 0 | Milestone 1 | Critical | **Closed** | `main` |
+| **#2** | Feature | [P1] Backend Project Initialization & Configuration Engine | Phase 1 | Milestone 2 | High | **Ready** | `feature/issue-2-backend-init` |
+| **#3** | Feature | [P1] Database Engine Configuration & Async Session Management | Phase 1 | Milestone 2 | Critical | **Ready** | `feature/issue-3-database-engine` |
+| **#4** | Feature | [P1] Core Domain ORM Models & Relationships | Phase 1 | Milestone 2 | Critical | **Ready** | `feature/issue-4-domain-models` |
+| **#5** | Feature | [P1] REST API Serialization Schemas & Health Check Endpoints | Phase 1 | Milestone 2 | High | **Ready** | `feature/issue-5-api-schemas` |
+| **#6** | Testing | [P1] Backend Automated Test Harness & In-Memory DB Verification | Phase 1 | Milestone 2 | High | **Ready** | `feature/issue-6-test-harness` |
+| **#7** | Security | [P2] GitHub Webhook HMAC-SHA256 Signature Verification Middleware | Phase 2 | Milestone 3 | Critical | **Queued** | `feature/issue-7-webhook-auth` |
+| **#8** | Feature | [P2] Webhook Ingestion Endpoint & Event Deduplication Engine | Phase 2 | Milestone 3 | High | **Queued** | `feature/issue-8-webhook-endpoint` |
+| **#9** | Feature | [P2] GitHub REST & GraphQL API Client Service | Phase 2 | Milestone 3 | Critical | **Queued** | `feature/issue-9-github-client` |
+| **#10** | Feature | [P3] Unified Diff Parser & Line Context Chunker | Phase 3 | Milestone 4 | Critical | **Queued** | `feature/issue-10-diff-parser` |
+| **#11** | Security | [P3] Static Heuristic Security Scanner (Secrets & Dangerous Sinks) | Phase 3 | Milestone 4 | High | **Queued** | `feature/issue-11-static-scanner` |
+| **#12** | Feature | [P4] AI Review Engine Prompt Orchestrator & Provider Abstraction | Phase 4 | Milestone 5 | Critical | **Queued** | `feature/issue-12-ai-orchestrator` |
+| **#13** | Feature | [P4] Structured Output Validation, Hallucination Guardrails & Scorer | Phase 4 | Milestone 5 | High | **Queued** | `feature/issue-13-guardrails-scorer` |
+| **#14** | Feature | [P5] React + TypeScript + Vite Frontend Bootstrap & Design Tokens | Phase 5 | Milestone 6 | High | **Queued** | `feature/issue-14-frontend-scaffold` |
+| **#15** | Feature | [P5] Application Shell, Navigation Bar & Global State Management | Phase 5 | Milestone 6 | Medium | **Queued** | `feature/issue-15-app-shell` |
+| **#16** | Feature | [P6] Repository Overview & Pull Request Review List Dashboard | Phase 6 | Milestone 7 | High | **Queued** | `feature/issue-16-review-dashboard` |
+| **#17** | Feature | [P6] Interactive PR Diff Viewer with Inline Finding Annotations | Phase 6 | Milestone 7 | Critical | **Queued** | `feature/issue-17-diff-viewer` |
+| **#18** | Feature | [P7] GitHub Pull Request Review Publishing & Inline Comment Posting | Phase 7 | Milestone 8 | High | **Queued** | `feature/issue-18-review-publisher` |
+| **#19** | Feature | [P7] Commit Status Check Reporter & Check Run Integration | Phase 7 | Milestone 8 | Medium | **Queued** | `feature/issue-19-status-checks` |
+| **#20** | Testing | [P8] End-to-End Webhook-to-Review Automated Pipeline Tests | Phase 8 | Milestone 9 | Critical | **Queued** | `feature/issue-20-e2e-pipeline` |
+| **#21** | Security | [P9] Security Threat Audit, Rate Limiting & Input Sanitization | Phase 9 | Milestone 10 | Critical | **Queued** | `feature/issue-21-security-hardening` |
+| **#22** | Infrastructure | [P9] Production Containerization, Health Monitoring & Deployment | Phase 9 | Milestone 10 | High | **Queued** | `feature/issue-22-production-deploy` |
