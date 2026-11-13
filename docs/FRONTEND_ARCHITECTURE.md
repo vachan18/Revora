@@ -94,3 +94,4 @@ frontend/
 1. **Separation of Concerns:** The frontend interacts with backend endpoints strictly through `apiClient` (`src/services/api.ts`).
 2. **Offline-First Fixture Discipline:** During frontend foundation work, `src/fixtures/index.ts` provides explicit fixtures. No mock backends or fake responses disguise incomplete endpoints.
 3. **Security Discipline:** Untrusted code from pull requests is rendered strictly as text nodes with syntax highlighting, avoiding unsanitized HTML injections.
+

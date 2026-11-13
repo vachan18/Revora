@@ -30,3 +30,4 @@ export const SeverityIndicator: React.FC<SeverityIndicatorProps> = ({
     </span>
   )
 }
+

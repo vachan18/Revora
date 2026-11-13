@@ -23,3 +23,4 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
       return <Badge variant="default">{status}</Badge>
   }
 }
+

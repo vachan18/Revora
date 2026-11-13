@@ -43,3 +43,4 @@ export const LoadingState: React.FC<LoadingStateProps> = ({ variant = 'page' }) 
     </div>
   )
 }
+

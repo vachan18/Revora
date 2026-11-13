@@ -92,3 +92,4 @@ This document catalogues all reusable UI and shared components implemented durin
 
 ### `AppLayout` (`app-layout.tsx`)
 - **Features:** Master viewport scaffolding wrapping `<Sidebar />`, `<Header />`, and `<Outlet />`.
+
