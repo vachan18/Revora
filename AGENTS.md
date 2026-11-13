@@ -2,6 +2,14 @@
 
 These rules must be followed at all times. Do not begin the next phase until the current phase is verified.
 
+## Strict Branching and Pull Request Policy
+
+- **Never push directly to `main`:** All changes, fixes, and features must strictly be committed and pushed to a dedicated feature branch (e.g., `feature/<task-name>`).
+- **Always raise a PR first:** Before any code can reach `main`, a Pull Request must be raised from the feature branch.
+- **Pass all checks before merging:** The PR must pass all CI/CD pipelines, automated tests, and linters before merging into `main`.
+
+---
+
 ## Mandatory Phase Verification Workflow
 
 Before proceeding to the next phase, perform a complete verification of the current phase:
@@ -20,4 +28,4 @@ Before proceeding to the next phase, perform a complete verification of the curr
 
 > [!IMPORTANT]
 > **Do not begin the next phase until the current phase is verified.**
-
+> **Never push directly to `main` — always create a feature branch and raise a PR first.**
