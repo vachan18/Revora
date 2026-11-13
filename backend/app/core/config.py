@@ -1,0 +1,68 @@
+"""Application Configuration."""
+
+from typing import List, Optional
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    # Environment & Server
+    ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "INFO"
+    APP_HOST: str = "0.0.0.0"
+    APP_PORT: int = 8000
+    PROJECT_NAME: str = "REVORA"
+    API_V1_STR: str = "/api/v1"
+    FRONTEND_URL: str = "http://localhost:5173"
+    CORS_ORIGINS: List[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+    ]
+
+    # Database
+    # Default to sqlite+aiosqlite for local development & mock-free testing without requiring docker/external DB
+    DATABASE_URL: str = "sqlite+aiosqlite:///./revora.db"
+    DATABASE_ECHO: bool = False
+
+    # Security & JWT
+    SECRET_KEY: str = "revora-super-secret-key-for-development-only-min-32-chars"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    ENCRYPTION_KEY: str = "0123456789abcdef0123456789abcdef"  # 32 bytes
+
+    # Redis & Celery
+    REDIS_URL: str = "redis://localhost:6379/0"
+    CELERY_BROKER_URL: str = "redis://localhost:6379/0"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
+
+    # Rate Limiting
+    RATE_LIMIT_PER_MINUTE: int = 120
+
+    # GitHub App
+    GITHUB_APP_ID: Optional[str] = None
+    GITHUB_APP_PRIVATE_KEY_PATH: Optional[str] = None
+    GITHUB_WEBHOOK_SECRET: Optional[str] = None
+    GITHUB_CLIENT_ID: Optional[str] = None
+    GITHUB_CLIENT_SECRET: Optional[str] = None
+
+    # AI Provider Defaults
+    AI_PROVIDER: str = "gemini"
+    AI_MODEL_NAME: str = "gemini-1.5-pro"
+    GEMINI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None
+    ANTHROPIC_API_KEY: Optional[str] = None
+
+    # Pagination Defaults
+    DEFAULT_PAGE_SIZE: int = 20
+    MAX_PAGE_SIZE: int = 100
+
+
+settings = Settings()

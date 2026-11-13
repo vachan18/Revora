@@ -1,0 +1,24 @@
+"""Aggregated v1 Router."""
+
+from fastapi import APIRouter
+from app.api.v1.auth import router as auth_router
+from app.api.v1.users import router as users_router
+from app.api.v1.repositories import router as repositories_router
+from app.api.v1.pull_requests import router as pull_requests_router
+from app.api.v1.reviews import router as reviews_router
+from app.api.v1.findings import router as findings_router
+from app.api.v1.settings import router as settings_router
+from app.api.v1.analytics import router as analytics_router
+from app.api.v1.health import router as health_router
+
+api_v1_router = APIRouter()
+
+api_v1_router.include_router(health_router)
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(users_router)
+api_v1_router.include_router(repositories_router)
+api_v1_router.include_router(pull_requests_router)
+api_v1_router.include_router(reviews_router)
+api_v1_router.include_router(findings_router)
+api_v1_router.include_router(settings_router)
+api_v1_router.include_router(analytics_router)
