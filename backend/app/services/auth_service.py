@@ -78,3 +78,29 @@ class AuthService:
             organization_id=user.organization_id,
         )
 
+    async def get_or_create_github_user(self, email: str, full_name: Optional[str] = None) -> TokenResponse:
+        user = await self.user_repo.get_by_email(email.lower())
+        if not user:
+            user = User(
+                email=email.lower(),
+                hashed_password=get_password_hash("github-oauth-managed-account"),
+                full_name=full_name or email.split("@")[0],
+                role="admin",
+                is_active=True,
+            )
+            user = await self.user_repo.create(user)
+
+        token = create_access_token(
+            subject=user.id,
+            role=user.role,
+            organization_id=user.organization_id,
+        )
+        return TokenResponse(
+            access_token=token,
+            expires_in_seconds=86400,
+            user_id=user.id,
+            email=user.email,
+            role=user.role,
+            organization_id=user.organization_id,
+        )
+
