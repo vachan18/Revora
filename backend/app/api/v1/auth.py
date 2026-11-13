@@ -1,8 +1,13 @@
 """Authentication API."""
 
-from fastapi import APIRouter, Depends, status
+from typing import Any, Dict
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.deps import check_rate_limit, get_current_session
+from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserSession
 from app.services.auth_service import AuthService
@@ -34,3 +39,103 @@ async def get_me(
 ) -> UserSession:
     return session
 
+
+@router.get("/github/url")
+async def get_github_auth_url() -> Dict[str, Any]:
+    """Retrieve GitHub OAuth authorization URL or status."""
+    if not settings.GITHUB_CLIENT_ID:
+        return {
+            "configured": False,
+            "url": None,
+            "client_id": None,
+            "message": "GITHUB_CLIENT_ID is not configured in backend environment.",
+        }
+
+    url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&scope=read:user,user:email"
+    return {
+        "configured": True,
+        "url": url,
+        "client_id": settings.GITHUB_CLIENT_ID,
+        "message": "GitHub OAuth URL generated.",
+    }
+
+
+@router.get("/github/callback")
+async def github_callback(
+    code: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Exchange authorization code with GitHub and authenticate user."""
+    if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="GitHub OAuth credentials (CLIENT_ID / CLIENT_SECRET) not configured.",
+        )
+
+    async with httpx.AsyncClient() as client:
+        # 1. Exchange code for access token
+        token_resp = await client.post(
+            "https://github.com/login/oauth/access_token",
+            headers={"Accept": "application/json"},
+            data={
+                "client_id": settings.GITHUB_CLIENT_ID,
+                "client_secret": settings.GITHUB_CLIENT_SECRET,
+                "code": code,
+            },
+        )
+        if token_resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Failed to exchange GitHub authorization code.",
+            )
+
+        token_data = token_resp.json()
+        gh_access_token = token_data.get("access_token")
+        if not gh_access_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"GitHub OAuth error: {token_data.get('error_description', 'No access token returned')}",
+            )
+
+        # 2. Fetch user profile
+        user_resp = await client.get(
+            "https://api.github.com/user",
+            headers={
+                "Authorization": f"token {gh_access_token}",
+                "User-Agent": "revora-app",
+            },
+        )
+        if user_resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Failed to fetch GitHub user profile.",
+            )
+
+        gh_user = user_resp.json()
+        email = gh_user.get("email")
+
+        # Fallback to user/emails if private
+        if not email:
+            emails_resp = await client.get(
+                "https://api.github.com/user/emails",
+                headers={
+                    "Authorization": f"token {gh_access_token}",
+                    "User-Agent": "revora-app",
+                },
+            )
+            if emails_resp.status_code == 200:
+                for em in emails_resp.json():
+                    if em.get("primary") and em.get("verified"):
+                        email = em.get("email")
+                        break
+
+        if not email:
+            email = f"{gh_user.get('login', 'unknown')}@users.noreply.github.com"
+
+        service = AuthService(db)
+        token_info = await service.get_or_create_github_user(
+            email=email,
+            full_name=gh_user.get("name") or gh_user.get("login"),
+        )
+
+        return RedirectResponse(url=f"http://localhost:5173/auth?token={token_info.access_token}")
