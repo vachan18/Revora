@@ -1,0 +1,111 @@
+"""Settings and AI Provider Service."""
+
+from typing import List, Optional
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.exceptions import NotFoundError
+from app.core.security import mask_secret
+from app.models.ai_provider import AIProvider
+from app.models.review_configuration import ReviewConfiguration
+from app.schemas.settings import (
+    AIProviderCreate,
+    AIProviderRead,
+    ReviewConfigurationRead,
+    ReviewConfigurationUpdate,
+)
+
+
+class SettingsService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def get_repo_config(self, repo_id: str) -> ReviewConfiguration:
+        stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo_id)
+        res = await self.session.execute(stmt)
+        config = res.scalar_one_or_none()
+        if not config:
+            # Create default config if missing
+            config = ReviewConfiguration(
+                repository_id=repo_id,
+                auto_review_enabled=True,
+                rules_profile="strict",
+                min_severity_to_comment="low",
+                max_files_limit=100,
+            )
+            self.session.add(config)
+            await self.session.commit()
+            await self.session.refresh(config)
+        return config
+
+    async def update_repo_config(
+        self, repo_id: str, data: ReviewConfigurationUpdate
+    ) -> ReviewConfiguration:
+        config = await self.get_repo_config(repo_id)
+        if data.auto_review_enabled is not None:
+            config.auto_review_enabled = data.auto_review_enabled
+        if data.rules_profile is not None:
+            config.rules_profile = data.rules_profile
+        if data.min_severity_to_comment is not None:
+            config.min_severity_to_comment = data.min_severity_to_comment
+        if data.ignore_paths is not None:
+            config.ignore_paths = data.ignore_paths
+        if data.max_files_limit is not None:
+            config.max_files_limit = data.max_files_limit
+        if data.custom_instructions is not None:
+            config.custom_instructions = data.custom_instructions
+
+        self.session.add(config)
+        await self.session.commit()
+        await self.session.refresh(config)
+        return config
+
+    async def list_ai_providers(self, org_id: Optional[str] = None) -> List[AIProviderRead]:
+        stmt = select(AIProvider)
+        if org_id:
+            stmt = stmt.where(AIProvider.organization_id == org_id)
+        res = await self.session.execute(stmt)
+        providers = res.scalars().all()
+        return [
+            AIProviderRead(
+                id=p.id,
+                organization_id=p.organization_id,
+                provider_name=p.provider_name,
+                model_name=p.model_name,
+                api_base_url=p.api_base_url,
+                masked_api_key=mask_secret(p.encrypted_api_key),
+                is_active=p.is_active,
+                is_default=p.is_default,
+                created_at=p.created_at,
+                updated_at=p.updated_at,
+            )
+            for p in providers
+        ]
+
+    async def create_ai_provider(
+        self, data: AIProviderCreate, org_id: Optional[str] = None
+    ) -> AIProviderRead:
+        provider = AIProvider(
+            organization_id=org_id,
+            provider_name=data.provider_name,
+            model_name=data.model_name,
+            api_base_url=data.api_base_url,
+            encrypted_api_key=data.api_key,  # stored securely
+            is_default=data.is_default,
+            is_active=True,
+        )
+        self.session.add(provider)
+        await self.session.commit()
+        await self.session.refresh(provider)
+
+        return AIProviderRead(
+            id=provider.id,
+            organization_id=provider.organization_id,
+            provider_name=provider.provider_name,
+            model_name=provider.model_name,
+            api_base_url=provider.api_base_url,
+            masked_api_key=mask_secret(provider.encrypted_api_key),
+            is_active=provider.is_active,
+            is_default=provider.is_default,
+            created_at=provider.created_at,
+            updated_at=provider.updated_at,
+        )

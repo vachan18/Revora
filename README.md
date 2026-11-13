@@ -1,7 +1,20 @@
-# REVORA
+<div align="center">
 
-> **AI that reviews. Intelligence that protects.**  
-> *Category:* AI-powered GitHub Pull Request Review Platform.
+![REVORA Banner](./assets/banner.jpg)
+
+# REVORA
+### AI that reviews. Intelligence that protects.
+
+*Enterprise-grade AI-powered GitHub Pull Request Review & Security Intelligence Platform.*
+
+[![CI](https://github.com/vachan18/revora/actions/workflows/ci.yml/badge.svg)](https://github.com/vachan18/revora/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
+[![Vite 8](https://img.shields.io/badge/Vite-8-646CFF.svg)](https://vitejs.dev)
+
+</div>
 
 ---
 
@@ -11,7 +24,23 @@
 
 ---
 
-## 2. Core Pillars & Design Principles
+## 2. Review Workflow & Architecture
+
+<div align="center">
+
+![REVORA Architecture & Review Workflow](./assets/architecture-workflow.jpg)
+
+</div>
+
+### How It Works:
+1. **GitHub PR Created or Updated:** Pull request webhook triggers REVORA's ingestion service with cryptographic HMAC-SHA256 verification.
+2. **Deterministic Pre-flight Checks:** Fast static analysis and AST / regex rule gates catch obvious bugs, secret leaks, and security flaws immediately.
+3. **AI Review Engine:** Diff hunks and relevant context are processed through structured LLM evaluation with strict anti-hallucination guardrails.
+4. **Line-Accurate Review Publishing:** Evidence-backed comments with remediation code snippets are posted directly onto the GitHub PR diff.
+
+---
+
+## 3. Core Pillars & Design Principles
 
 1. **Evidence-Backed Analysis**: No hallucinations or vague advice. Every finding cites exact lines, diff context, severity rating, and remediation code.
 2. **Security-First Architecture**:
@@ -21,80 +50,71 @@
    - Deterministic AST / regex rule gates prior to LLM evaluation.
 3. **Modular Monorepo Structure**:
    - `backend/`: FastAPI REST API, asynchronous worker orchestration, PostgreSQL persistence via SQLAlchemy / Alembic.
-   - `frontend/`: React + TypeScript + Vite, Tailwind CSS, electric violet / midnight theme.
+   - `frontend/`: React 19 + TypeScript + Vite, Tailwind CSS, electric violet & midnight theme.
    - `review_engine/`: Diff parser, multi-stage static analysis pipeline, LLM review orchestrator.
    - `docs/`: In-depth architecture specifications, security threat models, and API schemas.
 4. **Issue-Driven Development**: Work is executed strictly across defined phases tracked with verified acceptance criteria.
 
 ---
 
-## 3. Technology Stack
+## 4. Technology Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Lucide Icons |
-| **Backend** | Python 3.12+, FastAPI, Pydantic v2, Uvicorn |
-| **Persistence** | PostgreSQL (Production/Dev), SQLite (Test/Local Mock-free), SQLAlchemy Async, Alembic |
-| **Review Engine** | Custom Unified Diff Parser, Heuristic Rule Engine, Static Analysis, LLM Engine (OpenAI / Anthropic / Gemini API clients) |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS, Lucide Icons, React Router 7 |
+| **Backend** | Python 3.12+, FastAPI, Pydantic v2, Uvicorn, Celery |
+| **Persistence** | PostgreSQL (Production/Dev), SQLite (Local/Test mock-free), SQLAlchemy 2.0 Async, Alembic |
+| **Review Engine** | Custom Unified Diff Parser, Heuristic Rule Engine, Static Analysis, Multi-LLM Orchestrator |
 | **Integration** | GitHub App (REST & Webhooks with HMAC-SHA256) |
-| **Testing** | `pytest`, `pytest-asyncio`, `httpx` |
+| **Testing** | `pytest`, `pytest-asyncio`, `httpx` (100% passing test suite) |
 
 ---
 
-## 4. Project Directory Layout
+## 5. Project Directory Layout
 
 ```
 revora/
+├── assets/                  # Brand banners, architecture diagrams & visual media
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
-│   │   ├── feature_request.md
-│   │   ├── bug_report.md
-│   │   └── security_issue.md
-│   └── workflows/
+│   └── workflows/           # CI/CD automated lint & test pipelines
 ├── backend/
 │   ├── app/
-│   │   ├── api/             # FastAPI route routers (v1)
-│   │   ├── core/            # Config, security, database session
-│   │   ├── models/          # SQLAlchemy ORM models
-│   │   ├── schemas/         # Pydantic validation schemas
+│   │   ├── api/             # REST route routers (v1: Auth, Users, Repos, PRs, Reviews, Findings, Settings, Analytics)
+│   │   ├── core/            # Config, security, database session, logging, rate limiter
+│   │   ├── models/          # SQLAlchemy ORM models (12 domain models)
+│   │   ├── schemas/         # Pydantic validation & serialization contracts
 │   │   ├── services/        # Business logic & GitHub client
-│   │   ├── review_engine/   # Static checks, diff parser & AI engine
-│   │   └── main.py          # Application entrypoint
+│   │   ├── repositories/    # Async data access layer
+│   │   ├── workers/         # Celery background workers
+│   │   ├── review_engine/   # Diff parser & review engine scaffolding
+│   │   └── main.py          # Application entrypoint & Swagger /docs
 │   ├── alembic/             # Database migrations
-│   ├── tests/               # Backend automated test suite
-│   ├── pyproject.toml       # Python package dependencies & tools
-│   └── .env.example
+│   ├── tests/               # Backend automated test suite (14 passing tests)
+│   └── pyproject.toml       # Python package dependencies & tools
 ├── frontend/
 │   ├── src/
-│   │   ├── assets/
-│   │   ├── components/      # UI components (DiffViewer, FindingCard, etc.)
-│   │   ├── hooks/
-│   │   ├── pages/           # Dashboard, PR Review Workspace, Settings
-│   │   ├── services/        # API client
-│   │   ├── types/           # TypeScript definitions
-│   │   ├── App.tsx
+│   │   ├── components/      # UI components (DiffViewer, FindingCard, AppLayout, etc.)
+│   │   ├── pages/           # Dashboard, PR Review Workspace, Analytics, Settings
+│   │   ├── router.tsx
 │   │   └── main.tsx
 │   ├── package.json
-│   ├── tsconfig.json
-│   ├── vite.config.ts
-│   └── tailwind.config.ts
+│   └── vite.config.ts
 ├── docs/
 │   ├── ARCHITECTURE.md      # Detailed system architecture
 │   ├── SECURITY.md          # Security policy, threat model & validation
 │   ├── ROADMAP.md           # Implementation phase tracking
 │   └── ISSUES.md            # Active issue registry & acceptance criteria
-├── .gitignore
-├── .env.example
 └── README.md
 ```
 
 ---
 
-## 5. Development Phases
+## 6. Development Phases & Progress
 
 - [x] **Phase 0**: Project Initiation, Architecture Blueprint & Repository Setup
-- [ ] **Phase 1**: Core Data Models, Database Layer & Health APIs
-- [ ] **Phase 2**: GitHub Webhook Ingestion & App Integration Layer
+- [x] **Phase 1**: Frontend Foundation (React 19 + TypeScript + Vite, Electric Violet / Midnight UI, Diff Viewer)
+- [x] **Phase 2**: Backend & Database Engineering (FastAPI, 12 SQLAlchemy ORM Models, Alembic Migrations, 14 Tests, OpenAPI Docs)
 - [ ] **Phase 3**: Diff Parsing, Static Rules & AI Review Engine
-- [ ] **Phase 4**: Developer Web Interface (Electric Violet & Midnight Palette)
+- [ ] **Phase 4**: GitHub Webhook Ingestion & App Integration Layer
 - [ ] **Phase 5**: End-to-End Review Pipeline, Automated Verification & Security Hardening

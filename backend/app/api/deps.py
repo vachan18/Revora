@@ -1,0 +1,73 @@
+"""API Dependencies and Security Guards."""
+
+from typing import Annotated, Optional
+from fastapi import Depends, Header, Query, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import get_db
+from app.core.exceptions import AuthenticationError, PermissionDeniedError
+from app.core.rate_limiter import check_rate_limit
+from app.core.security import Role, decode_access_token
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
+from app.schemas.auth import UserSession
+
+security_scheme = HTTPBearer(auto_error=False)
+
+
+async def get_current_session(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+) -> UserSession:
+    if not credentials:
+        raise AuthenticationError("Authorization header is missing or invalid.")
+
+    payload = decode_access_token(credentials.credentials)
+    user_id = payload.get("sub")
+    role = payload.get("role", "member")
+    org_id = payload.get("org_id")
+
+    if not user_id:
+        raise AuthenticationError("Malformed token.")
+
+    return UserSession(
+        user_id=user_id,
+        email=payload.get("email", ""),
+        role=role,
+        organization_id=org_id,
+    )
+
+
+async def get_current_user(
+    session_data: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    repo = UserRepository(db)
+    user = await repo.get_by_id(session_data.user_id)
+    if not user or not user.is_active:
+        raise AuthenticationError("User is inactive or not found.")
+    return user
+
+
+def require_role(allowed_roles: list[Role]):
+    async def role_checker(
+        current_session: UserSession = Depends(get_current_session),
+    ) -> UserSession:
+        if current_session.role not in [r.value for r in allowed_roles]:
+            raise PermissionDeniedError(
+                f"Requires one of roles: {[r.value for r in allowed_roles]}"
+            )
+        return current_session
+
+    return role_checker
+
+
+class PaginationParams:
+    def __init__(
+        self,
+        page: int = Query(1, ge=1, description="Page number"),
+        page_size: int = Query(20, ge=1, le=100, description="Page size"),
+    ):
+        self.page = page
+        self.page_size = page_size
+        self.skip = (page - 1) * page_size
+        self.limit = page_size
