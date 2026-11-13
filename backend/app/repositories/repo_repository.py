@@ -15,3 +15,4 @@ class RepoRepository(BaseRepository[Repository]):
         stmt = select(Repository).where(Repository.full_name == full_name)
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
+

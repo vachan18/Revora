@@ -17,3 +17,4 @@ async def check_health() -> HealthResponse:
         database="connected" if db_healthy else "disconnected",
         version="0.1.0",
     )
+

@@ -16,3 +16,4 @@ def process_review_job(self, job_id: str, repository_id: str, pull_request_id: s
         "status": "completed",
         "message": "Scaffold job executed successfully. AI review engine will be attached in next phase.",
     }
+

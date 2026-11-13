@@ -41,3 +41,4 @@ async def test_users_crud_and_rbac(client: AsyncClient, auth_headers: dict):
     list_data = list_res.json()
     assert list_data["total"] >= 1
     assert "items" in list_data
+

@@ -32,3 +32,4 @@ class Organization(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_org_slug_active", "slug", "is_active"),
     )
+

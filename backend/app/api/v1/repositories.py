@@ -72,3 +72,4 @@ async def update_repository(
     service = RepositoryService(db)
     repo = await service.update_repository(repository_id, payload)
     return RepositoryRead.model_validate(repo)
+

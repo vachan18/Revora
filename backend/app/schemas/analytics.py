@@ -27,3 +27,4 @@ class DashboardAnalyticsRead(BaseModel):
     severities: SeverityBreakdown
     categories: CategoryBreakdown
     active_repositories: int
+

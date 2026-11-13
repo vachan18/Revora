@@ -18,3 +18,4 @@ async def get_dashboard_analytics(
 ) -> DashboardAnalyticsRead:
     service = AnalyticsService(db)
     return await service.get_dashboard_analytics()
+

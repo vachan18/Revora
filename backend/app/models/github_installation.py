@@ -31,3 +31,4 @@ class GitHubInstallation(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_gh_install_org", "organization_id", "is_active"),
     )
+

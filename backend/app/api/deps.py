@@ -71,3 +71,4 @@ class PaginationParams:
         self.page_size = page_size
         self.skip = (page - 1) * page_size
         self.limit = page_size
+

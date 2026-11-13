@@ -77,3 +77,4 @@ async def update_finding(
     service = FindingService(db)
     finding = await service.update_finding(finding_id, payload)
     return FindingRead.model_validate(finding)
+

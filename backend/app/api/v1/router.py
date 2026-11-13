@@ -22,3 +22,4 @@ api_v1_router.include_router(reviews_router)
 api_v1_router.include_router(findings_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(analytics_router)
+

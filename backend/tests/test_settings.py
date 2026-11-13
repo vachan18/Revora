@@ -1,5 +1,5 @@
 """Test Settings and Analytics Endpoints."""
-
+ 
 import pytest
 from httpx import AsyncClient
 
@@ -67,3 +67,4 @@ async def test_settings_and_analytics(client: AsyncClient, auth_headers: dict):
     assert "total_reviews" in analytics_data
     assert "severities" in analytics_data
     assert "categories" in analytics_data
+

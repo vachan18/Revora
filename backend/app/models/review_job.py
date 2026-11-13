@@ -40,3 +40,4 @@ class ReviewJob(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_review_jobs_status_repo", "repository_id", "status"),
     )
+

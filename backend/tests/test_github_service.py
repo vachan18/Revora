@@ -18,3 +18,4 @@ def test_github_webhook_hmac_verification():
     assert GitHubService.verify_webhook_signature(payload, valid_sig) is True
     assert GitHubService.verify_webhook_signature(payload, "sha256=invalidsignature") is False
     assert GitHubService.verify_webhook_signature(payload, None) is False
+

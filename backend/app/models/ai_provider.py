@@ -29,3 +29,4 @@ class AIProvider(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_ai_provider_active", "provider_name", "is_active"),
     )
+

@@ -90,3 +90,4 @@ async def test_review_and_finding_workflow(client: AsyncClient, auth_headers: di
     )
     assert list_findings_res.status_code == 200
     assert list_findings_res.json()["total"] >= 1
+

@@ -12,3 +12,4 @@ FastAPI asynchronous REST API and worker execution service for the REVORA GitHub
 - `app.workers`: Celery background tasks
 - `app.integrations`: GitHub App client & webhook integrations
 - `app.review_engine`: Review orchestration scaffolding
+

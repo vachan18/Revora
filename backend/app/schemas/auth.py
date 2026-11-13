@@ -31,3 +31,4 @@ class UserSession(BaseModel):
     email: str
     role: str
     organization_id: Optional[str] = None
+

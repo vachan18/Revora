@@ -33,3 +33,4 @@ class User(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_users_org_role", "organization_id", "role"),
     )
+

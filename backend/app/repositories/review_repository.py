@@ -81,3 +81,4 @@ class FindingRepository(BaseRepository[ReviewFinding]):
             .all()
         )
         return items, total
+

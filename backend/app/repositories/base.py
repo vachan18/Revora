@@ -54,3 +54,4 @@ class BaseRepository(Generic[ModelType]):
     async def delete(self, instance: ModelType) -> None:
         await self.session.delete(instance)
         await self.session.commit()
+

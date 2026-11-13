@@ -78,3 +78,4 @@ class PullRequestService:
         stmt = select(PullRequestFile).where(PullRequestFile.pull_request_id == pr_id)
         res = await self.session.execute(stmt)
         return list(res.scalars().all())
+

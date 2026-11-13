@@ -59,3 +59,4 @@ async def get_review(
     service = ReviewService(db)
     review = await service.get_by_id(review_id)
     return ReviewRead.model_validate(review)
+

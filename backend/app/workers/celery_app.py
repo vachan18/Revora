@@ -19,3 +19,4 @@ celery_app.conf.update(
     task_time_limit=300,  # 5 min hard limit
     task_soft_time_limit=240,  # 4 min soft limit
 )
+

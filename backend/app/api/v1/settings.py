@@ -58,3 +58,4 @@ async def create_ai_provider(
 ) -> AIProviderRead:
     service = SettingsService(db)
     return await service.create_ai_provider(payload, current_session.organization_id)
+

@@ -41,3 +41,4 @@ def test_mask_secret():
     assert mask_secret("sk-1234567890abcdef") == "sk-1...cdef"
     assert mask_secret("short") == "********"
     assert mask_secret(None) == ""
+

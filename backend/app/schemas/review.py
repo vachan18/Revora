@@ -47,3 +47,4 @@ class ReviewRead(BaseModel):
     findings: Optional[List[FindingRead]] = None
 
     model_config = ConfigDict(from_attributes=True)
+

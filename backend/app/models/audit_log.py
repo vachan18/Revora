@@ -34,3 +34,4 @@ class AuditLog(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_audit_logs_action_created", "action", "created_at"),
     )
+

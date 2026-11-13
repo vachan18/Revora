@@ -31,7 +31,7 @@ jobs:
       - name: Run Backend Tests
         run: |
           if [ -d backend/tests ]; then
-            pytest backend/tests
+            cd backend && pytest -v
           else
             echo "Test suite placeholder - tests will run once Phase 1 is merged."
           fi

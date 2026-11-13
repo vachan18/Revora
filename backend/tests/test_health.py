@@ -20,3 +20,4 @@ async def test_root_redirect(client: AsyncClient):
     response = await client.get("/", follow_redirects=False)
     assert response.status_code in [302, 307]
     assert response.headers["location"] == "/docs"
+

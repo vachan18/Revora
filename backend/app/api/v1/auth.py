@@ -33,3 +33,4 @@ async def get_me(
     session: UserSession = Depends(get_current_session),
 ) -> UserSession:
     return session
+

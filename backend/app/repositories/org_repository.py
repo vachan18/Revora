@@ -15,3 +15,4 @@ class OrganizationRepository(BaseRepository[Organization]):
         stmt = select(Organization).where(Organization.slug == slug)
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
+

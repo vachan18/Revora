@@ -275,3 +275,4 @@ def downgrade() -> None:
     op.drop_table('github_installations')
     op.drop_table('users')
     op.drop_table('organizations')
+

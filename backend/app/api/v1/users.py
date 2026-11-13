@@ -73,3 +73,4 @@ async def update_user(
     service = UserService(db)
     user = await service.update_user(user_id, payload)
     return UserRead.model_validate(user)
+

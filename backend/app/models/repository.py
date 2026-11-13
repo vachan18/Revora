@@ -43,3 +43,4 @@ class Repository(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_repos_org_active", "organization_id", "is_active"),
     )
+

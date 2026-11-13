@@ -1,4 +1,4 @@
-"""Test Pull Request Endpoints."""
+m"""Test Pull Request Endpoints."""
 
 import pytest
 from httpx import AsyncClient
@@ -59,3 +59,4 @@ async def test_pull_request_flow(client: AsyncClient, auth_headers: dict):
     list_res = await client.get(f"/api/v1/pull-requests?repository_id={repo_id}", headers=auth_headers)
     assert list_res.status_code == 200
     assert list_res.json()["total"] >= 1
+

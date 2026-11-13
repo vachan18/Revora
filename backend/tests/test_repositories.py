@@ -44,3 +44,4 @@ async def test_repository_lifecycle(client: AsyncClient, auth_headers: dict):
     list_res = await client.get("/api/v1/repositories", headers=auth_headers)
     assert list_res.status_code == 200
     assert list_res.json()["total"] >= 1
+

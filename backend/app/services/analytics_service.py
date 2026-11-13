@@ -76,3 +76,4 @@ class AnalyticsService:
             ),
             active_repositories=active_repos,
         )
+

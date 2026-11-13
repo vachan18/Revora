@@ -25,3 +25,4 @@ class ReviewConfiguration(Base, TimestampMixin):
 
     # Relationships
     repository: Mapped["Repository"] = relationship("Repository", back_populates="review_configuration")
+

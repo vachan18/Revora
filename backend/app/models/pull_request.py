@@ -42,3 +42,4 @@ class PullRequest(Base, TimestampMixin):
         UniqueConstraint("repository_id", "pr_number", name="uq_repo_pr_number"),
         Index("ix_pr_repo_state", "repository_id", "state"),
     )
+

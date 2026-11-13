@@ -34,3 +34,4 @@ rate_limiter = InMemoryRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_M
 async def check_rate_limit(request: Request) -> None:
     client_ip = request.client.host if request.client else "127.0.0.1"
     rate_limiter.check(client_ip)
+

@@ -41,3 +41,4 @@ class ReviewFinding(Base, TimestampMixin):
         Index("ix_findings_sev_cat", "severity", "category"),
         Index("ix_findings_review_file", "review_id", "file_path"),
     )
+

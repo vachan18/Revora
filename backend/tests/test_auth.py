@@ -53,3 +53,4 @@ async def test_register_and_login_flow(client: AsyncClient):
         json={"email": "architect@revora.ai", "password": "WrongPassword!"},
     )
     assert bad_login_response.status_code == 401
+

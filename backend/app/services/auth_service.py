@@ -77,3 +77,4 @@ class AuthService:
             role=user.role,
             organization_id=user.organization_id,
         )
+

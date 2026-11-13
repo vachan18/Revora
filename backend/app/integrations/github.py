@@ -28,3 +28,4 @@ class GitHubService:
             digestmod=hashlib.sha256,
         )
         return hmac.compare_digest(mac.hexdigest(), expected_sig)
+

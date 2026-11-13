@@ -17,3 +17,4 @@ def test_rate_limiter_threshold():
     # 4th request must raise RateLimitExceededError
     with pytest.raises(RateLimitExceededError):
         limiter.check(key)
+

@@ -30,3 +30,4 @@ class PullRequestFile(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_pr_files_name", "pull_request_id", "filename"),
     )
+

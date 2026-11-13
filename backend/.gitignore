@@ -29,3 +29,4 @@ ENV/
 .coverage
 htmlcov/
 .env
+

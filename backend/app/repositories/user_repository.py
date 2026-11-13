@@ -15,3 +15,4 @@ class UserRepository(BaseRepository[User]):
         stmt = select(User).where(User.email == email.lower())
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
+
