@@ -8,6 +8,12 @@ REVORA is an automated, continuous code review and security intelligence platfor
 
 ## 2. Architecture Overview
 
+<div align="center">
+
+![REVORA Architecture & Review Workflow](../assets/architecture-workflow.jpg)
+
+</div>
+
 ```
                                       +------------------------+
                                       |     GitHub Platform    |
