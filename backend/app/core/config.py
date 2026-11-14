@@ -16,11 +16,15 @@ class Settings(BaseSettings):
     # Environment & Server
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "text"  # "text" or "json"
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     PROJECT_NAME: str = "REVORA"
     API_V1_STR: str = "/api/v1"
     FRONTEND_URL: str = "http://localhost:5173"
+    UAT_DOMAIN: Optional[str] = None
+    OTEL_ENABLED: bool = False
+    OTEL_SERVICE_NAME: str = "revora-backend"
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://localhost:3000",

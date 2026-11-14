@@ -26,3 +26,9 @@ class HealthResponse(BaseModel):
     database: str
     version: str
 
+
+class ReadinessResponse(BaseModel):
+    status: str
+    environment: str
+    checks: dict
+

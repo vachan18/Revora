@@ -3,21 +3,102 @@ version: '3.8'
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: revora-postgres
+    container_name: revora-postgres-local
     restart: unless-stopped
     environment:
-      POSTGRES_USER: revora_user
-      POSTGRES_PASSWORD: revora_dev_password
-      POSTGRES_DB: revora_db
+      POSTGRES_USER: ${POSTGRES_USER:-revora_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-revora_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-revora_db}
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U revora_user -d revora_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-revora_user} -d ${POSTGRES_DB:-revora_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - revora-local-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: revora-redis-local
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_dev_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - revora-local-net
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-backend-local
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8000
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-revora_user}:${POSTGRES_PASSWORD:-revora_dev_password}@postgres:5432/${POSTGRES_DB:-revora_db}
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-revora_super_secret_dev_key_32_characters_minimum}
+      - FRONTEND_URL=http://localhost:5173
+      - CORS_ORIGINS=["http://localhost:5173","http://localhost:3000","http://127.0.0.1:5173"]
+      - LOG_LEVEL=DEBUG
+      - LOG_FORMAT=text
+    volumes:
+      - ../backend/app:/app/app
+      - ../backend/alembic:/app/alembic
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - revora-local-net
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: revora-frontend-local
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - revora-local-net
 
 volumes:
-  postgres_data:
+  postgres_dev_data:
+    name: revora_postgres_dev_data
+  redis_dev_data:
+    name: revora_redis_dev_data
+
+networks:
+  revora-local-net:
+    name: revora-local-net
+    driver: bridge

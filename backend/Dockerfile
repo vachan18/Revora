@@ -1,0 +1,68 @@
+# ==============================================================================
+# REVORA Backend Dockerfile
+# Multi-stage production build for Python 3.12 FastAPI application
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Stage 1: Build virtual environment and wheel dependencies
+# ------------------------------------------------------------------------------
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+# Install system compilation dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create dedicated virtual environment
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install packaging tools and dependencies
+COPY pyproject.toml README.md ./
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir .
+
+# ------------------------------------------------------------------------------
+# Stage 2: Minimal runtime image
+# ------------------------------------------------------------------------------
+FROM python:3.12-slim AS runner
+
+# Create non-privileged service user and group
+RUN groupadd -g 10001 revora && \
+    useradd -u 10001 -g revora -s /bin/sh -d /app revora
+
+# Install runtime curl for health checks and libpq
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy virtualenv from builder
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    ENVIRONMENT=uat \
+    APP_HOST=0.0.0.0 \
+    APP_PORT=8000
+
+# Copy application code and database migration files
+COPY --chown=revora:revora app/ /app/app/
+COPY --chown=revora:revora alembic/ /app/alembic/
+COPY --chown=revora:revora alembic.ini /app/alembic.ini
+
+# Switch to non-root user
+USER revora
+
+EXPOSE 8000
+
+# Health check probe against liveness endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8000/api/v1/health/live || exit 1
+
+ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
