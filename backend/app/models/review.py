@@ -30,6 +30,7 @@ class Review(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(50), default="pending", nullable=False)  # pending, in_progress, completed, failed
     conclusion: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # approved, changes_requested, comment, neutral
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    github_review_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, index=True)
     duration_ms: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     total_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     critical_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

@@ -91,3 +91,24 @@
   - Sparse line reconstruction guarantees 100% line mapping accuracy on diff hunks.
   - Static findings and AI findings combine seamlessly without duplicate clutter.
   - False-positive dismissal with audit trail and justification.
+
+---
+
+### [Phase 6] REVORA GitHub Review Automation
+- [x] Task 6.1: GitHub Pull Request Reviews API integration (`create_pull_request_review`, `get_pull_request_comments`)
+- [x] Task 6.2: Diff line position validation (`validate_comment_positions`) preventing HTTP 422 errors
+- [x] Task 6.3: Actionable inline review comment formatter with GitHub suggestion blocks (`GitHubReviewFormatter`)
+- [x] Task 6.4: Structured review summary with severity distribution, limitations disclosure, and recommended actions
+- [x] Task 6.5: Re-review comment deduplication via deterministic fingerprints (`<!-- revora-fingerprint: ... -->`)
+- [x] Task 6.6: Automated resolution tracking for findings fixed in subsequent commits (`ReReviewTracker`)
+- [x] Task 6.7: Low-confidence provisional advisory policy (< 0.70 confidence never published as definite flaw)
+- [x] Task 6.8: GitHub rate-limit handling with exponential backoff and transient network retry
+- [x] Task 6.9: Webhook lifecycle automation (`pull_request.opened` and `pull_request.synchronize` dispatching review jobs)
+- [x] Task 6.10: Database tracking migration `0004_add_github_review_tracking.py` (`github_review_id`, `github_comment_id`)
+- [x] Task 6.11: Review job execution and status endpoints (`/api/v1/reviews/jobs/...`)
+- [x] Task 6.12: Comprehensive unit & integration testing and documentation (`docs/GITHUB_REVIEW_AUTOMATION.md`)
+- **Acceptance Criteria**:
+  - Reviews published directly to GitHub PRs with inline comments and summaries.
+  - Zero duplicate comments on re-reviews; resolved findings automatically marked.
+  - Non-intrusive comment-only policy; never auto-merges or auto-approves.
+  - 100% green pass rate across test suite.

@@ -193,7 +193,7 @@ class BanditScanner(BaseStaticScanner):
     def _check_sql_injection(self, file_path: str, lines: List[str], findings: List[EngineFinding]):
         """Detect B608 SQL Injection in string concatenations, modulo formatting, and f-strings."""
         sql_pattern = re.compile(
-            r"(?:SELECT|INSERT|UPDATE|DELETE)\s+.*(?:\%s\s*\%|\+\s*[a-zA-Z0-9_]+|\{[a-zA-Z0-9_]+\})",
+            r"(?:SELECT|INSERT|UPDATE|DELETE)\s+.*(?:\%s['\"]?\s*\%|['\"]\s*\%\s*[a-zA-Z0-9_]+|\+\s*[a-zA-Z0-9_]+|\{[a-zA-Z0-9_]+\})",
             re.IGNORECASE,
         )
         for idx, line in enumerate(lines, start=1):

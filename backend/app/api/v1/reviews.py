@@ -103,6 +103,83 @@ async def trigger_review(
     return ReviewRead.model_validate(review)
 
 
+@router.post("/jobs/{job_id}/execute", status_code=status.HTTP_200_OK)
+async def execute_review_job(
+    job_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Manually run and publish a review job to GitHub."""
+    from app.services.github_review_publisher import GitHubReviewPublisher
+    publisher = GitHubReviewPublisher(db)
+    return await publisher.execute_review_job(job_id)
+
+
+@router.get("/jobs/{job_id}/status", status_code=status.HTTP_200_OK)
+async def get_review_job_status(
+    job_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve execution status, attempt count, and error state for a review job."""
+    from app.models.review_job import ReviewJob
+    job = await db.get(ReviewJob, job_id)
+    if not job:
+        from app.core.exceptions import NotFoundError
+        raise NotFoundError("ReviewJob", job_id)
+    return {
+        "job_id": job.id,
+        "review_id": job.review_id,
+        "repository_id": job.repository_id,
+        "pull_request_id": job.pull_request_id,
+        "status": job.status,
+        "attempt_count": job.attempt_count,
+        "error_message": job.error_message,
+        "started_at": job.started_at,
+        "completed_at": job.completed_at,
+    }
+
+
+@router.post("/pr/{pull_request_id}/publish", status_code=status.HTTP_200_OK)
+async def publish_pr_review(
+    pull_request_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Manually trigger a complete review and publish results directly to GitHub."""
+    from app.models.pull_request import PullRequest
+    from app.models.review import Review
+    from app.models.review_job import ReviewJob
+    from app.services.github_review_publisher import GitHubReviewPublisher
+
+    pr = await db.get(PullRequest, pull_request_id)
+    if not pr:
+        from app.core.exceptions import NotFoundError
+        raise NotFoundError("PullRequest", pull_request_id)
+
+    review = Review(
+        pull_request_id=pr.id,
+        repository_id=pr.repository_id,
+        commit_sha=pr.head_sha,
+        status="pending",
+    )
+    db.add(review)
+    await db.flush()
+
+    job = ReviewJob(
+        repository_id=pr.repository_id,
+        pull_request_id=pr.id,
+        review_id=review.id,
+        status="queued",
+    )
+    db.add(job)
+    await db.commit()
+    await db.refresh(job)
+
+    publisher = GitHubReviewPublisher(db)
+    return await publisher.execute_review_job(job.id)
+
+
 @router.get("/{review_id}", response_model=ReviewRead, status_code=status.HTTP_200_OK)
 async def get_review(
     review_id: str,

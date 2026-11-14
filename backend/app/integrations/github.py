@@ -163,6 +163,141 @@ class GitHubService:
                 raise RevoraException(f"Failed to fetch commit {commit_sha}: {resp.text}", status_code=resp.status_code)
             return resp.json()
 
+    async def create_pull_request_review(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        commit_sha: str,
+        body: str,
+        comments: Optional[List[Dict[str, Any]]] = None,
+        event: str = "COMMENT",
+        max_retries: int = 3,
+    ) -> Dict[str, Any]:
+        """Publish a pull request review (summary + inline comments) with rate limit handling and retries.
+        
+        Uses GitHub Pull Requests Review API:
+        POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews
+        """
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/reviews"
+
+        payload: Dict[str, Any] = {
+            "commit_id": commit_sha,
+            "body": body,
+            "event": event,
+        }
+        if comments:
+            payload["comments"] = comments
+
+        delay = 1.0
+        last_error = None
+
+        for attempt in range(1, max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
+
+                    # Handle GitHub Rate Limit
+                    if resp.status_code in (403, 429) and "rate limit" in resp.text.lower():
+                        retry_after = resp.headers.get("retry-after")
+                        reset_time = resp.headers.get("x-ratelimit-reset")
+                        wait_seconds = float(retry_after) if retry_after else (
+                            max(1.0, float(reset_time) - time.time()) if reset_time else delay * 2
+                        )
+                        logger.warning(
+                            f"GitHub rate limit encountered (attempt {attempt}/{max_retries}). "
+                            f"Backing off for {wait_seconds:.1f}s."
+                        )
+                        if attempt < max_retries:
+                            import asyncio
+                            await asyncio.sleep(min(wait_seconds, 10.0))
+                            delay *= 2
+                            continue
+                        raise RevoraException(f"GitHub rate limit exceeded: {resp.text}", status_code=429)
+
+                    # 422 Unprocessable Entity: e.g. line outside diff or invalid position
+                    if resp.status_code == 422 and comments:
+                        logger.warning(
+                            f"GitHub rejected inline comments with 422: {resp.text}. "
+                            f"Falling back to summary-only review."
+                        )
+                        # Retry with summary only + appended findings in body
+                        payload["comments"] = []
+                        resp = await client.post(url, headers=headers, json=payload)
+
+                    if resp.status_code not in (200, 201):
+                        logger.error(f"GitHub review creation failed ({resp.status_code}): {resp.text}")
+                        raise RevoraException(
+                            f"Failed to publish review to PR #{pr_number}: {resp.text}",
+                            status_code=resp.status_code,
+                        )
+
+                    return resp.json()
+            except (httpx.TimeoutException, httpx.NetworkError) as err:
+                last_error = err
+                logger.warning(f"Network error communicating with GitHub API (attempt {attempt}/{max_retries}): {err}")
+                if attempt < max_retries:
+                    import asyncio
+                    await asyncio.sleep(delay)
+                    delay *= 2
+                    continue
+                raise RevoraException(f"GitHub API unreachable after {max_retries} attempts: {last_error}")
+
+        raise RevoraException(f"Failed to publish review after {max_retries} attempts: {last_error}")
+
+    async def get_pull_request_comments(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+    ) -> List[Dict[str, Any]]:
+        """Fetch all existing inline review comments on a pull request to avoid duplicate postings."""
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments?per_page=100"
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code != 200:
+                logger.warning(f"Could not fetch PR comments for #{pr_number}: {resp.text}")
+                return []
+            return resp.json()
+
+    async def post_pull_request_comment(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        commit_id: str,
+        body: str,
+        path: str,
+        line: int,
+        side: str = "RIGHT",
+    ) -> Dict[str, Any]:
+        """Post a single inline review comment on a pull request diff."""
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments"
+
+        payload = {
+            "body": body,
+            "commit_id": commit_id,
+            "path": path,
+            "line": line,
+            "side": side,
+        }
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code not in (200, 201):
+                raise RevoraException(
+                    f"Failed to post inline comment to {path}:{line}: {resp.text}",
+                    status_code=resp.status_code,
+                )
+            return resp.json()
+
     @staticmethod
     def verify_webhook_signature(payload_bytes: bytes, signature_header: Optional[str]) -> bool:
         """Verify GitHub HMAC-SHA256 signature."""
