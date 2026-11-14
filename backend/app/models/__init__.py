@@ -14,6 +14,9 @@ from app.models.review_configuration import ReviewConfiguration
 from app.models.review_job import ReviewJob
 from app.models.audit_log import AuditLog
 from app.models.webhook_delivery import WebhookDelivery
+from app.models.fix_proposal import FixProposal
+from app.models.test_suggestion import TestSuggestion
+from app.models.mcp_audit_log import McpAuditLog
 
 __all__ = [
     "Base",
@@ -33,5 +36,8 @@ __all__ = [
     "ReviewJob",
     "AuditLog",
     "WebhookDelivery",
+    "FixProposal",
+    "TestSuggestion",
+    "McpAuditLog",
 ]
 

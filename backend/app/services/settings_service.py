@@ -53,6 +53,16 @@ class SettingsService:
             config.max_files_limit = data.max_files_limit
         if data.custom_instructions is not None:
             config.custom_instructions = data.custom_instructions
+        if data.publish_comments_enabled is not None:
+            config.publish_comments_enabled = data.publish_comments_enabled
+        if data.enabled_categories is not None:
+            config.enabled_categories = data.enabled_categories
+        if data.ai_providers is not None:
+            config.ai_providers = data.ai_providers
+        if data.language_rules is not None:
+            config.language_rules = data.language_rules
+        if data.strictness_level is not None:
+            config.strictness_level = data.strictness_level
 
         self.session.add(config)
         await self.session.commit()

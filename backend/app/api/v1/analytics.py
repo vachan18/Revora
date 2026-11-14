@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import check_rate_limit, get_current_session
 from app.core.database import get_db
 from app.schemas.analytics import DashboardAnalyticsRead
+from app.schemas.developer_intelligence import DeveloperIntelligenceReport
 from app.schemas.auth import UserSession
 from app.services.analytics_service import AnalyticsService
 
@@ -18,4 +19,15 @@ async def get_dashboard_analytics(
 ) -> DashboardAnalyticsRead:
     service = AnalyticsService(db)
     return await service.get_dashboard_analytics()
+
+
+@router.get("/repositories/{repository_id}/developer-intelligence", response_model=DeveloperIntelligenceReport, status_code=status.HTTP_200_OK)
+async def get_repository_developer_intelligence(
+    repository_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> DeveloperIntelligenceReport:
+    """Retrieve verified developer intelligence metrics, recurring defects, and empirically derived model accuracy."""
+    service = AnalyticsService(db)
+    return await service.get_repository_developer_intelligence(repository_id)
 
