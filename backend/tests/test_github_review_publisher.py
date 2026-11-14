@@ -9,6 +9,8 @@ from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_configuration import ReviewConfiguration
 from app.models.review_job import ReviewJob
+from app.review_engine.pipeline import ReviewPipeline
+from app.review_engine.providers.mock_provider import MockAIProvider
 from app.services.github_review_publisher import GitHubReviewPublisher
 from app.integrations.github import GitHubService, github_service
 
@@ -16,11 +18,12 @@ from app.integrations.github import GitHubService, github_service
 SAMPLE_DIFF = """diff --git a/app/auth.py b/app/auth.py
 --- a/app/auth.py
 +++ b/app/auth.py
-@@ -10,4 +10,6 @@ def authenticate(user_id):
-     # Auth check
+@@ -1,5 +1,7 @@
+ def authenticate(user_id):
+-    pass
 +    sql = "SELECT * FROM users WHERE id = '%s'" % user_id
-+    cursor.execute(sql)
-     return True
++    eval(sql)
++    return True
 """
 
 
@@ -104,7 +107,10 @@ async def test_execute_review_job_success_publishes_to_github(db_session):
             "body": "REVORA Review Summary",
         }
 
-        publisher = GitHubReviewPublisher(db_session)
+        publisher = GitHubReviewPublisher(
+            db_session,
+            pipeline=ReviewPipeline(provider=MockAIProvider()),
+        )
         result = await publisher.execute_review_job(job.id)
 
         # Assertions

@@ -36,9 +36,9 @@ class GitHubReviewPublisher:
         Severity.INFO: 1,
     }
 
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, pipeline: Optional[ReviewPipeline] = None):
         self.session = session
-        self.pipeline = ReviewPipeline()
+        self.pipeline = pipeline or ReviewPipeline()
 
     async def execute_review_job(self, job_id: str) -> Dict[str, Any]:
         """Execute a queued review job end-to-end and publish results to GitHub."""
