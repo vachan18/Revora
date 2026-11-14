@@ -389,14 +389,18 @@ class GitHubService:
 
     @staticmethod
     def verify_webhook_signature(payload_bytes: bytes, signature_header: Optional[str]) -> bool:
-        """Verify GitHub HMAC-SHA256 signature."""
+        """Verify GitHub HMAC-SHA256 signature using constant-time comparison."""
         if not settings.GITHUB_WEBHOOK_SECRET or not signature_header:
             return False
 
         if not signature_header.startswith("sha256="):
             return False
 
-        expected_sig = signature_header.split("sha256=")[1]
+        parts = signature_header.split("sha256=")
+        if len(parts) < 2 or not parts[1].strip():
+            return False
+
+        expected_sig = parts[1].strip()
         mac = hmac.new(
             settings.GITHUB_WEBHOOK_SECRET.encode("utf-8"),
             msg=payload_bytes,

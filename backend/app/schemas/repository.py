@@ -20,10 +20,14 @@ class RepositoryCreate(RepositoryBase):
     organization_id: str
     installation_id: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class RepositoryUpdate(BaseModel):
     is_active: Optional[bool] = None
     default_branch: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class RepositoryRead(RepositoryBase):
@@ -35,4 +39,3 @@ class RepositoryRead(RepositoryBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-

@@ -12,10 +12,14 @@ class TestGenerateRequest(BaseModel):
     include_security_tests: bool = True
     include_edge_cases: bool = True
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class TestReviewRequest(BaseModel):
     action: str = Field(..., pattern="^(accept|reject)$")  # accept or reject
     feedback_notes: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class TestSuggestionRead(BaseModel):

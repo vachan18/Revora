@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import check_rate_limit, get_current_session
+from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_session
 from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserSession
@@ -16,7 +16,7 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depends(check_rate_limit)])
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(check_auth_rate_limit)])
 async def register(
     payload: RegisterRequest,
     db: AsyncSession = Depends(get_db),
@@ -25,7 +25,7 @@ async def register(
     return await service.register(payload)
 
 
-@router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
+@router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
 async def login(
     payload: LoginRequest,
     db: AsyncSession = Depends(get_db),

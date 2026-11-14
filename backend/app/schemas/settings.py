@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.security import validate_url_ssrf_safe
 
 
 class ReviewConfigurationUpdate(BaseModel):
@@ -18,6 +20,8 @@ class ReviewConfigurationUpdate(BaseModel):
     ai_providers: Optional[str] = Field(None, description="comma-separated list of enabled AI providers")
     language_rules: Optional[str] = Field(None, description="JSON string of language-specific rules")
     strictness_level: Optional[str] = Field(None, description="lenient, balanced, strict")
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class ReviewConfigurationRead(BaseModel):
@@ -47,6 +51,15 @@ class AIProviderCreate(BaseModel):
     api_base_url: Optional[str] = None
     is_default: bool = False
 
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("api_base_url")
+    @classmethod
+    def validate_api_base_url(cls, v: Optional[str]) -> Optional[str]:
+        if v:
+            validate_url_ssrf_safe(v)
+        return v
+
 
 class AIProviderRead(BaseModel):
     id: str
@@ -58,7 +71,5 @@ class AIProviderRead(BaseModel):
     is_active: bool
     is_default: bool
     created_at: datetime
-    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-

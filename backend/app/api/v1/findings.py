@@ -5,7 +5,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
+from app.api.deps import (
+    PaginationParams,
+    check_rate_limit,
+    get_current_session,
+    require_role,
+    verify_repository_access,
+)
 from app.core.database import get_db
 from app.core.security import Role
 from app.review_engine.static.manager import StaticAnalysisManager
@@ -90,6 +96,7 @@ async def get_finding(
 ) -> FindingRead:
     service = FindingService(db)
     finding = await service.get_by_id(finding_id)
+    await verify_repository_access(finding.repository_id, current_session, db)
     return FindingRead.model_validate(finding)
 
 
@@ -101,6 +108,8 @@ async def update_finding(
     db: AsyncSession = Depends(get_db),
 ) -> FindingRead:
     service = FindingService(db)
+    finding = await service.get_by_id(finding_id)
+    await verify_repository_access(finding.repository_id, current_session, db)
     finding = await service.update_finding(finding_id, payload)
     return FindingRead.model_validate(finding)
 
@@ -114,6 +123,8 @@ async def dismiss_finding(
 ) -> FindingRead:
     """Dismiss a finding as a false positive or accepted risk with required explanation."""
     service = FindingService(db)
+    finding = await service.get_by_id(finding_id)
+    await verify_repository_access(finding.repository_id, current_session, db)
     finding = await service.dismiss_finding(finding_id, payload.dismissal_reason)
     return FindingRead.model_validate(finding)
 
@@ -126,6 +137,8 @@ async def confirm_finding(
 ) -> FindingRead:
     """Confirm a static or AI finding as an active verified security flaw."""
     service = FindingService(db)
+    finding = await service.get_by_id(finding_id)
+    await verify_repository_access(finding.repository_id, current_session, db)
     finding = await service.confirm_finding(finding_id)
     return FindingRead.model_validate(finding)
 

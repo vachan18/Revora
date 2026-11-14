@@ -5,14 +5,16 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, verify_repository_access
 from app.core.database import get_db
 from app.models.user import User
+from app.schemas.auth import UserSession
 from app.schemas.test_suggestion import (
     TestGenerateRequest,
     TestReviewRequest,
     TestSuggestionRead,
 )
+from app.services.pull_request_service import PullRequestService
 from app.services.test_suggestion_service import TestSuggestionService
 
 router = APIRouter(tags=["AI Test Generation"])
@@ -26,6 +28,12 @@ async def generate_tests(
     db: AsyncSession = Depends(get_db),
 ):
     """Generate unit and security test fixtures for changed functions in a Pull Request."""
+    pr_service = PullRequestService(db)
+    pr = await pr_service.get_by_id(pull_request_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(pr.repository_id, session, db)
+
     service = TestSuggestionService(db)
     framework = body.framework if body and body.framework else "pytest"
     include_sec = body.include_security_tests if body else True
@@ -46,6 +54,12 @@ async def list_tests_for_pr(
     db: AsyncSession = Depends(get_db),
 ):
     """List all generated test fixtures for a Pull Request."""
+    pr_service = PullRequestService(db)
+    pr = await pr_service.get_by_id(pull_request_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(pr.repository_id, session, db)
+
     service = TestSuggestionService(db)
     return await service.get_tests_for_pr(pull_request_id)
 
@@ -59,6 +73,11 @@ async def review_test_suggestion(
 ):
     """Review and accept or reject a generated test suggestion."""
     service = TestSuggestionService(db)
+    suggestion = await service.get_test_by_id(test_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(suggestion.repository_id, session, db)
+
     return await service.review_test_suggestion(
         suggestion_id=test_id,
         action=body.action,

@@ -1,4 +1,4 @@
-"""API Dependencies and Security Guards."""
+"""API Dependencies, Security Guards, and Authorization Checks."""
 
 from typing import Optional
 
@@ -7,10 +7,17 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.exceptions import AuthenticationError, PermissionDeniedError
-from app.core.rate_limiter import check_rate_limit
+from app.core.exceptions import AuthenticationError, NotFoundError, PermissionDeniedError
+from app.core.rate_limiter import (
+    check_auth_rate_limit,
+    check_rate_limit,
+    check_webhook_rate_limit,
+    get_client_ip,
+)
 from app.core.security import Role, decode_access_token
+from app.models.repository import Repository
 from app.models.user import User
+from app.repositories.repo_repository import RepoRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import UserSession
 
@@ -63,6 +70,20 @@ def require_role(allowed_roles: list[Role]):
     return role_checker
 
 
+async def verify_repository_access(
+    repo_id: str,
+    current_session: UserSession,
+    db: AsyncSession,
+) -> Repository:
+    """Validate that repository exists and current user has access within multi-tenant boundaries (OWASP BOLA Protection)."""
+    repo = await RepoRepository(db).get_by_id(repo_id)
+    if not repo:
+        raise NotFoundError("Repository", repo_id)
+    if current_session.organization_id and repo.organization_id != current_session.organization_id:
+        raise PermissionDeniedError(f"Access to repository '{repo_id}' in another organization is denied.")
+    return repo
+
+
 class PaginationParams:
     def __init__(
         self,
@@ -81,5 +102,8 @@ __all__ = [
     "require_role",
     "PaginationParams",
     "check_rate_limit",
+    "check_auth_rate_limit",
+    "check_webhook_rate_limit",
+    "get_client_ip",
+    "verify_repository_access",
 ]
-

@@ -5,12 +5,13 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import check_webhook_rate_limit
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError
 from app.core.logging import logger
 from app.services.webhook_service import WebhookService
 
-router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
+router = APIRouter(prefix="/webhooks", tags=["Webhooks"], dependencies=[Depends(check_webhook_rate_limit)])
 
 
 @router.post("/github", status_code=status.HTTP_200_OK)
