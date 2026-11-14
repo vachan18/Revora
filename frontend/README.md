@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# REVORA — Frontend Application
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Modern, high-performance web dashboard for the REVORA GitHub Pull Request Review & Security Intelligence Platform, built with React 19, TypeScript, Vite 8, and Tailwind CSS v4.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Review Detail & Diff Viewer**: Side-by-side and unified diff visualization with syntax highlighting, inline finding comments, and AI fix proposals.
+- **Developer Intelligence & Analytics**: Interactive charts showing review turnaround time, recurring vulnerability trends, and model agreement metrics.
+- **Repository Management**: Monitored repository configuration, review policy customization, and GitHub App installation status.
+- **Security & Finding Management**: Triage and filter security vulnerabilities, false-positive labeling, and human approval controls for proposed code fixes.
+- **Electric Violet & Midnight Design**: Professional dark-themed UI built with Tailwind CSS and Lucide icons.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the Oxlint configuration
+## Quick Start (Local Development)
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+```bash
+# 1. Install dependencies
+npm ci
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+# 2. Start Vite development server
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Dashboard is accessible at:
+`http://127.0.0.1:5173`
+
+---
+
+## Testing, Linting & Building
+
+```bash
+# Run unit and integration tests (Vitest)
+npm test
+
+# Run code linter (Oxlint)
+npm run lint
+
+# Production build check
+npm run build
+```
