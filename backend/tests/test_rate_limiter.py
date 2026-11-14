@@ -1,6 +1,7 @@
 """Test Rate Limiting."""
 
 import pytest
+
 from app.core.exceptions import RateLimitExceededError
 from app.core.rate_limiter import InMemoryRateLimiter
 

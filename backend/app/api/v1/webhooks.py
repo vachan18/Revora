@@ -1,6 +1,7 @@
 """GitHub Webhook API Router."""
 
 from typing import Any, Dict, Optional
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -1,13 +1,16 @@
 """Bandit Python AST Security Scanner."""
 
 import ast
-import json
-import os
 import re
 import uuid
-from typing import List, Optional, Set
-from app.core.logging import logger
-from app.review_engine.schemas import EngineFinding, FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
+from typing import List, Set
+
+from app.review_engine.schemas import (
+    EngineFinding,
+    FindingStatus,
+    SecurityCategory,
+    ValidationStatus,
+)
 from app.review_engine.static.base import BaseStaticScanner, ScannerTool, ScanTarget
 from app.review_engine.static.rules.bandit_rules import BANDIT_RULES
 from app.review_engine.static.sandbox import SafeSandbox
@@ -100,7 +103,7 @@ class BanditASTVisitor(ast.NodeVisitor):
 
     def visit_Assert(self, node: ast.Assert):
         # B101: Assert in non-test files
-        if not ("test" in self.file_path.lower()):
+        if "test" not in self.file_path.lower():
             self._add_finding("B101", node.lineno, node.end_lineno or node.lineno)
         self.generic_visit(node)
 

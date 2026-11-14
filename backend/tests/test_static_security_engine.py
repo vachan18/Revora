@@ -1,13 +1,14 @@
 """Comprehensive Automated Test Suite for REVORA Phase 5 Static Analysis & Security Intelligence."""
 
 import os
+
 import pytest
+
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.mock_provider import MockAIProvider
 from app.review_engine.schemas import FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
 from app.review_engine.static.base import ScanTarget
-from app.review_engine.static.context_validator import ContextValidator
 from app.review_engine.static.manager import StaticAnalysisManager
 from app.review_engine.static.sandbox import SafeSandbox, SandboxSecurityViolation
 from app.review_engine.static.scanners.bandit_scanner import BanditScanner
@@ -17,7 +18,6 @@ from app.review_engine.static.scanners.ruff_scanner import RuffScanner
 from app.review_engine.static.scanners.secret_scanner import SecretScanner
 from app.review_engine.static.scanners.semgrep_scanner import SemgrepScanner
 from app.review_engine.validator import FindingValidator
-
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "security")
 

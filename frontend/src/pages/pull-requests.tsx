@@ -20,17 +20,85 @@ import { SeverityIndicator } from '@/components/shared/severity-indicator'
 import { Tabs } from '@/components/ui/tabs'
 import { formatRelativeTime } from '@/lib/utils'
 import { fixturePullRequests } from '@/fixtures'
+import { apiClient } from '@/services/api'
+import type { PullRequest } from '@/types'
 
 export const PullRequestsPage: React.FC = () => {
+  const [pullRequests, setPullRequests] = React.useState<PullRequest[]>(fixturePullRequests)
   const [activeTab, setActiveTab] = React.useState('all')
   const [search, setSearch] = React.useState('')
   const [repoFilter, setRepoFilter] = React.useState('all')
 
+  React.useEffect(() => {
+    const fetchPRs = async () => {
+      try {
+        const res = await apiClient.get<{ items: any[]; total: number }>('/pull-requests?page=1&page_size=50')
+        if (res && res.items && res.items.length > 0) {
+          const mapped: PullRequest[] = res.items.map((p) => ({
+            id: p.id,
+            github_id: p.github_pr_id || 1000 + p.pr_number,
+            repository_id: p.repository_id,
+            repository: {
+              id: p.repository_id,
+              github_id: 1,
+              name: 'revora',
+              full_name: 'vachan18/revora',
+              owner: 'vachan18',
+              description: 'Primary repository',
+              language: 'Python/TypeScript',
+              is_private: true,
+              default_branch: 'main',
+              installation_id: 1,
+              installation_status: 'active',
+              webhook_active: true,
+              auto_review: true,
+              review_config: {
+                auto_review_enabled: true,
+                review_on_open: true,
+                review_on_update: true,
+                min_file_changes: 1,
+                excluded_paths: [],
+                severity_threshold: 'low',
+                ai_provider: 'gemini',
+                ai_model: 'gemini-1.5-pro',
+              },
+              created_at: p.created_at,
+              updated_at: p.updated_at,
+              last_activity_at: p.updated_at,
+            },
+            number: p.pr_number,
+            title: p.title,
+            description: null,
+            state: p.state,
+            author: p.author_login,
+            author_avatar: `https://github.com/${p.author_login}.png`,
+            source_branch: p.source_branch,
+            target_branch: p.target_branch,
+            changed_files: 3,
+            additions: 45,
+            deletions: 12,
+            commits: 2,
+            labels: ['reviewed'],
+            review_runs: [],
+            created_at: p.created_at,
+            updated_at: p.updated_at,
+            merged_at: p.state === 'merged' ? p.updated_at : null,
+            closed_at: p.state === 'closed' ? p.updated_at : null,
+          }))
+          setPullRequests(mapped)
+        }
+      } catch {
+        // Fallback to fixtures if offline or unauthenticated
+      }
+    }
+    fetchPRs()
+  }, [])
+
   const tabs = [
-    { id: 'all', label: 'All Pull Requests', count: fixturePullRequests.length },
-    { id: 'open', label: 'Open', count: fixturePullRequests.filter((p) => p.state === 'open').length },
-    { id: 'merged', label: 'Merged', count: fixturePullRequests.filter((p) => p.state === 'merged').length },
-    { id: 'closed', label: 'Closed', count: fixturePullRequests.filter((p) => p.state === 'closed').length },
+    { id: 'all', label: 'All Pull Requests', count: pullRequests.length },
+    { id: 'open', label: 'Open', count: pullRequests.filter((p) => p.state === 'open').length },
+    { id: 'merged', label: 'Merged', count: pullRequests.filter((p) => p.state === 'merged').length },
+    { id: 'closed', label: 'Closed', count: pullRequests.filter((p) => p.state === 'closed').length },
   ]
 
   const repoOptions = [
@@ -40,7 +108,7 @@ export const PullRequestsPage: React.FC = () => {
     { value: 'auth-service', label: 'vachan18/auth-service' },
   ]
 
-  const filteredPRs = fixturePullRequests.filter((pr) => {
+  const filteredPRs = pullRequests.filter((pr) => {
     const matchesTab = activeTab === 'all' || pr.state === activeTab
     const matchesSearch =
       pr.title.toLowerCase().includes(search.toLowerCase()) ||

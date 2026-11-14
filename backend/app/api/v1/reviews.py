@@ -1,18 +1,26 @@
 """Review API."""
 
 from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
 from app.core.database import get_db
 from app.core.security import Role
-from app.schemas.auth import UserSession
-from app.schemas.common import PaginatedResponse
-from app.schemas.finding import FindingRead
-from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.factory import get_ai_provider
-from app.review_engine.schemas import EngineFinding, ReviewCategory, ReviewEngineResult, ReviewSummary, Severity, ValidationStatus
+from app.review_engine.schemas import (
+    EngineFinding,
+    ReviewCategory,
+    ReviewEngineResult,
+    ReviewSummary,
+    Severity,
+    ValidationStatus,
+)
+from app.schemas.auth import UserSession
+from app.schemas.common import PaginatedResponse
+from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead
 from app.services.review_service import ReviewService
 
 router = APIRouter(prefix="/reviews", tags=["Reviews"], dependencies=[Depends(check_rate_limit)])
@@ -43,10 +51,11 @@ async def scan_static(
     current_session: UserSession = Depends(get_current_session),
 ) -> ReviewEngineResult:
     """Execute deterministic static analysis suite (Bandit, Ruff, ESLint, Semgrep, Secrets, Dependencies) on unified diff."""
+    import time
+
     from app.review_engine.parser.diff_parser import DiffParser
     from app.review_engine.static.manager import StaticAnalysisManager
     from app.review_engine.validator import FindingValidator
-    import time
 
     start_time = time.perf_counter()
     parsed_diff = DiffParser.parse_diff(payload.diff_text)
@@ -199,7 +208,7 @@ async def get_review_engine_result(
 ) -> ReviewEngineResult:
     service = ReviewService(db)
     review = await service.get_by_id(review_id)
-    
+
     # Map stored ReviewFindings to EngineFindings
     engine_findings = []
     for f in review.findings or []:

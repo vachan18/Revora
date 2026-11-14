@@ -1,3 +1,4 @@
+# ruff: noqa: F821
 # Controlled Safe Context Fixture for False-Positive Dismissal & Context Validation
 
 # This commented-out call must be dismissed as false positive:

@@ -7,8 +7,8 @@ placeholders, or mock fixtures).
 
 import re
 from typing import List, Optional
-from app.review_engine.schemas import EngineFinding, FindingStatus, Severity
 
+from app.review_engine.schemas import EngineFinding, FindingStatus, Severity
 
 TEST_PATH_PATTERNS = [
     r"(?:^|[/\\])(?:tests?|__tests__|fixtures?|mocks?|spec|testing)[/\\]",

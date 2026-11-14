@@ -3,18 +3,15 @@
 import hashlib
 import hmac
 import json
-from unittest.mock import AsyncMock, patch
+
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
 
 from app.core.config import settings
 from app.integrations.github import github_service
-from app.models.organization import Organization
-from app.models.repository import Repository
-from app.models.pull_request import PullRequest
 
 
 def generate_test_rsa_key() -> str:

@@ -1,6 +1,7 @@
 """Celery Background Worker Tasks."""
 
 import logging
+
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger("revora.workers")

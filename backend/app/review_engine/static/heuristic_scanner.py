@@ -3,7 +3,14 @@
 import re
 import uuid
 from typing import List, Tuple
-from app.review_engine.schemas import EngineFinding, ParsedDiff, ParsedFileDiff, ReviewCategory, Severity, ValidationStatus
+
+from app.review_engine.schemas import (
+    EngineFinding,
+    ParsedDiff,
+    ReviewCategory,
+    Severity,
+    ValidationStatus,
+)
 
 STATIC_RULES: List[Tuple[str, str, Severity, ReviewCategory, str, str, str]] = [
     # (Regex pattern, Title, Severity, Category, Description, Impact, Remediation)

@@ -3,8 +3,10 @@
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Dict, Optional
+
 import bcrypt
 from jose import JWTError, jwt
+
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
 

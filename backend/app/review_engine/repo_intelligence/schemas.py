@@ -1,6 +1,7 @@
 """Repository Intelligence Schemas (Phase 7.2)."""
 
-from typing import Dict, List, Optional
+from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 

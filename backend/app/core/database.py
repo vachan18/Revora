@@ -1,12 +1,14 @@
 """SQLAlchemy Database Configuration and Async Session Management."""
 
 from typing import AsyncGenerator
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+
 from app.core.config import settings
 from app.core.logging import logger
 

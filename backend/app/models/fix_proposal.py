@@ -2,14 +2,16 @@
 
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:
-    from app.models.review_finding import ReviewFinding
-    from app.models.repository import Repository
     from app.models.pull_request import PullRequest
+    from app.models.repository import Repository
+    from app.models.review_finding import ReviewFinding
 
 
 class FixProposal(Base, TimestampMixin):

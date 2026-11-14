@@ -1,6 +1,7 @@
 """Semgrep Multi-Language Semantic Rules Knowledge Base."""
 
-from typing import Dict, Any
+from typing import Any, Dict
+
 from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
 
 SEMGREP_RULES: Dict[str, Dict[str, Any]] = {

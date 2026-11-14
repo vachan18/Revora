@@ -1,8 +1,10 @@
 """Audit Log Database Model."""
 
 from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy import ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:

@@ -2,7 +2,8 @@
 
 import os
 import re
-from typing import List, Optional, Tuple
+from typing import List, Optional
+
 from app.review_engine.schemas import DiffHunk, ParsedDiff, ParsedFileDiff
 
 LANGUAGE_MAP = {

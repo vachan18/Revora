@@ -1,7 +1,9 @@
 """Authentication Service."""
 
 from typing import Optional
+
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import AuthenticationError, ConflictError
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.organization import Organization

@@ -1,6 +1,7 @@
 """Health and System Status API."""
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
+
 from app.core.config import settings
 from app.core.database import check_db_connection
 from app.schemas.common import HealthResponse

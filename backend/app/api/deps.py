@@ -1,9 +1,11 @@
 """API Dependencies and Security Guards."""
 
-from typing import Annotated, Optional
-from fastapi import Depends, Header, Query, Request
+from typing import Optional
+
+from fastapi import Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
 from app.core.rate_limiter import check_rate_limit
@@ -71,4 +73,13 @@ class PaginationParams:
         self.page_size = page_size
         self.skip = (page - 1) * page_size
         self.limit = page_size
+
+
+__all__ = [
+    "get_current_session",
+    "get_current_user",
+    "require_role",
+    "PaginationParams",
+    "check_rate_limit",
+]
 

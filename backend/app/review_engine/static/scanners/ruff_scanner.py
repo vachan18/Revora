@@ -5,9 +5,17 @@ import json
 import os
 import re
 import uuid
-from typing import List, Optional, Set
+from typing import List, Set
+
 from app.core.logging import logger
-from app.review_engine.schemas import EngineFinding, FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
+from app.review_engine.schemas import (
+    EngineFinding,
+    FindingStatus,
+    ReviewCategory,
+    SecurityCategory,
+    Severity,
+    ValidationStatus,
+)
 from app.review_engine.static.base import BaseStaticScanner, ScannerTool, ScanTarget
 from app.review_engine.static.rules.ruff_rules import RUFF_RULES
 from app.review_engine.static.sandbox import SafeSandbox

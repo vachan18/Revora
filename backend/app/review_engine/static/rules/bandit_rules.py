@@ -1,6 +1,7 @@
 """Bandit Python Security Rules Knowledge Base and Mappings."""
 
-from typing import Dict, Any
+from typing import Any, Dict
+
 from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
 
 BANDIT_RULES: Dict[str, Dict[str, Any]] = {

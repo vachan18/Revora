@@ -1,8 +1,8 @@
 """Unit & Integration Tests for Developer Intelligence & Labeled Analytics (Phase 7.7)."""
 
 import pytest
-from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.organization import Organization
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository

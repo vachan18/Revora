@@ -1,9 +1,10 @@
 """Authentication API."""
 
 from typing import Any, Dict
+
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
-import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import check_rate_limit, get_current_session

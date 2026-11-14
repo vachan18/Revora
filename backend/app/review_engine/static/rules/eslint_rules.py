@@ -1,6 +1,7 @@
 """ESLint JavaScript & TypeScript Security and Quality Rules Knowledge Base."""
 
-from typing import Dict, Any
+from typing import Any, Dict
+
 from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
 
 ESLINT_RULES: Dict[str, Dict[str, Any]] = {

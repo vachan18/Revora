@@ -1,6 +1,7 @@
 """Ruff Python Linter, Security (Flake8-Bandit), and Quality Rules Knowledge Base."""
 
-from typing import Dict, Any
+from typing import Any, Dict
+
 from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
 
 RUFF_RULES: Dict[str, Dict[str, Any]] = {

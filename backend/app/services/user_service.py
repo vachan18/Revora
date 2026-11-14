@@ -1,7 +1,9 @@
 """User Management Service."""
 
 from typing import List, Optional, Tuple
+
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import get_password_hash
 from app.models.user import User

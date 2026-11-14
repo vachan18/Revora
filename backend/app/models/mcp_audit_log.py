@@ -1,8 +1,10 @@
 """Model Context Protocol (MCP) Audit Log Model (Phase 7)."""
 
 from typing import Optional
+
 from sqlalchemy import Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 

@@ -7,6 +7,7 @@ limitations disclosures, and deduplication fingerprints.
 
 import hashlib
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
+
 from app.review_engine.schemas import EngineFinding, ParsedDiff, ParsedFileDiff, ReviewSummary, Severity
 
 
@@ -32,7 +33,7 @@ class GitHubReviewFormatter:
         """Format an inline GitHub review comment for a single finding."""
         sev_badge = cls.SEVERITY_BADGES.get(finding.severity, "🟡 **MEDIUM**")
         cat_name = finding.category.value if hasattr(finding.category, "value") else str(finding.category)
-        
+
         # Build header line with metadata
         meta_parts = [sev_badge, f"**Category:** {cat_name.title()}"]
         if finding.cwe_id:
@@ -141,9 +142,9 @@ class GitHubReviewFormatter:
                 target_line = f.line_start
             else:
                 # Check any line between start and end
-                for l in range(f.line_start, f.line_end + 1):
-                    if l in changed_lines:
-                        target_line = l
+                for line_idx in range(f.line_start, f.line_end + 1):
+                    if line_idx in changed_lines:
+                        target_line = line_idx
                         break
 
             if target_line is not None:

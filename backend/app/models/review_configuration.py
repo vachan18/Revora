@@ -1,8 +1,10 @@
 """Review Configuration Database Model."""
 
 from typing import TYPE_CHECKING, Optional
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:

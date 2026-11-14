@@ -1,15 +1,14 @@
 """Tests for AI Fix Suggestions and Human Approval Workflow (Phase 7.3)."""
 
 import pytest
-from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import RevoraException
 from app.models.organization import Organization
-from app.models.repository import Repository
 from app.models.pull_request import PullRequest
+from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
-from app.models.fix_proposal import FixProposal
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.providers.mock_provider import MockAIProvider
 from app.services.fix_proposal_service import FixProposalService

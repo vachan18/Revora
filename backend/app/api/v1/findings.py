@@ -1,16 +1,18 @@
 """Findings API."""
 
 from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
 from app.core.database import get_db
 from app.core.security import Role
+from app.review_engine.static.manager import StaticAnalysisManager
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingCreate, FindingDismissRequest, FindingRead, FindingUpdate
 from app.services.finding_service import FindingService
-from app.review_engine.static.manager import StaticAnalysisManager
 
 router = APIRouter(prefix="/findings", tags=["Findings"], dependencies=[Depends(check_rate_limit)])
 

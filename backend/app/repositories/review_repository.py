@@ -1,12 +1,13 @@
 """Review and Finding Repository."""
 
 from typing import List, Optional, Tuple
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
-from app.models.review_job import ReviewJob
 from app.repositories.base import BaseRepository
 
 

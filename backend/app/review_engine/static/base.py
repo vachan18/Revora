@@ -3,8 +3,10 @@
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import List, Optional, Set
+
 from pydantic import BaseModel, Field
-from app.review_engine.schemas import DiffHunk, EngineFinding, ParsedDiff, ParsedFileDiff
+
+from app.review_engine.schemas import DiffHunk, EngineFinding, ParsedDiff
 
 
 class ScannerTool(str, Enum):

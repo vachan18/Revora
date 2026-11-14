@@ -1,8 +1,10 @@
 """Organization Repository."""
 
 from typing import Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.organization import Organization
 from app.repositories.base import BaseRepository
 

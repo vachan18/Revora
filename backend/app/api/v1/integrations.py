@@ -1,6 +1,7 @@
 """GitHub Integration API Router."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +10,6 @@ from app.api.deps import check_rate_limit, get_current_session, require_role
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
-from app.core.logging import logger
 from app.core.security import Role
 from app.integrations.github import github_service
 from app.models.github_installation import GitHubInstallation

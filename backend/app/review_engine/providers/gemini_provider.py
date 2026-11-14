@@ -1,8 +1,9 @@
 """Google Gemini API Provider for REVORA Review Engine."""
 
-import json
 from typing import Optional
+
 import httpx
+
 from app.core.config import settings
 from app.core.exceptions import RevoraException
 from app.core.logging import logger
@@ -32,7 +33,7 @@ class GeminiProvider(BaseAIProvider):
             raise RevoraException("GEMINI_API_KEY is not configured.", status_code=500)
 
         url = f"{GEMINI_BASE_URL}/{self.model_name}:generateContent?key={self.api_key}"
-        
+
         contents = [{"role": "user", "parts": [{"text": prompt}]}]
         body = {
             "contents": contents,
@@ -54,7 +55,7 @@ class GeminiProvider(BaseAIProvider):
             if resp.status_code != 200:
                 logger.error(f"Gemini API error ({resp.status_code}): {resp.text}")
                 raise RevoraException(f"Gemini API returned error: {resp.text}", status_code=resp.status_code)
-            
+
             data = resp.json()
             try:
                 candidates = data.get("candidates", [])

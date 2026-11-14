@@ -5,8 +5,10 @@ import hmac
 import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
+
 import httpx
 from jose import jwt
+
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError, RevoraException
 from app.core.logging import logger
@@ -296,6 +298,93 @@ class GitHubService:
                     f"Failed to post inline comment to {path}:{line}: {resp.text}",
                     status_code=resp.status_code,
                 )
+            return resp.json()
+
+    async def create_check_run(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        name: str,
+        head_sha: str,
+        status: str = "in_progress",
+        conclusion: Optional[str] = None,
+        output: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Create a GitHub Check Run (POST /repos/{owner}/{repo}/check-runs)."""
+        headers = await self._get_auth_headers(installation_id, custom_accept="application/vnd.github+json")
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/check-runs"
+        payload: Dict[str, Any] = {
+            "name": name,
+            "head_sha": head_sha,
+            "status": status,
+        }
+        if conclusion:
+            payload["conclusion"] = conclusion
+        if output:
+            payload["output"] = output
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code not in (200, 201):
+                logger.warning(f"Failed to create check run {name} on {owner}/{repo}: {resp.status_code} {resp.text}")
+                return {}
+            return resp.json()
+
+    async def update_check_run(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        check_run_id: int,
+        status: str = "completed",
+        conclusion: Optional[str] = "success",
+        output: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Update a GitHub Check Run (PATCH /repos/{owner}/{repo}/check-runs/{check_run_id})."""
+        headers = await self._get_auth_headers(installation_id, custom_accept="application/vnd.github+json")
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/check-runs/{check_run_id}"
+        payload: Dict[str, Any] = {
+            "status": status,
+            "conclusion": conclusion,
+        }
+        if output:
+            payload["output"] = output
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.patch(url, headers=headers, json=payload)
+            if resp.status_code not in (200, 201):
+                logger.warning(f"Failed to update check run {check_run_id} on {owner}/{repo}: {resp.status_code} {resp.text}")
+                return {}
+            return resp.json()
+
+    async def create_commit_status(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        commit_sha: str,
+        state: str,
+        target_url: Optional[str] = None,
+        description: Optional[str] = None,
+        context: str = "revora/security-review",
+    ) -> Dict[str, Any]:
+        """Post a commit status check (POST /repos/{owner}/{repo}/statuses/{sha})."""
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/statuses/{commit_sha}"
+        payload: Dict[str, Any] = {
+            "state": state,
+            "context": context,
+            "description": (description or "")[:140],
+        }
+        if target_url:
+            payload["target_url"] = target_url
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code not in (200, 201):
+                logger.warning(f"Failed to post commit status on {commit_sha}: {resp.status_code} {resp.text}")
+                return {}
             return resp.json()
 
     @staticmethod

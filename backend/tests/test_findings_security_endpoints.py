@@ -1,14 +1,7 @@
 """Test suite for Finding Management and Static Security API Endpoints."""
 
 import pytest
-from httpx import ASGITransport, AsyncClient
-from app.core.security import create_access_token
-from app.main import app
-from app.models.organization import Organization
-from app.models.repository import Repository
-from app.models.review import Review
-from app.models.review_finding import ReviewFinding
-from app.models.user import User
+from httpx import AsyncClient
 
 
 @pytest.mark.asyncio

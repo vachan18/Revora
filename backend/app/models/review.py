@@ -1,16 +1,18 @@
 """Review Database Model."""
 
 from typing import TYPE_CHECKING, List, Optional
+
 from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:
     from app.models.pull_request import PullRequest
     from app.models.repository import Repository
-    from app.models.user import User
     from app.models.review_finding import ReviewFinding
     from app.models.review_job import ReviewJob
+    from app.models.user import User
 
 
 class Review(Base, TimestampMixin):

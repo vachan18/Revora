@@ -2,8 +2,14 @@
 
 import re
 import uuid
-from typing import List, Optional, Set, Tuple
-from app.review_engine.schemas import EngineFinding, FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
+from typing import List, Set, Tuple
+
+from app.review_engine.schemas import (
+    EngineFinding,
+    FindingStatus,
+    SecurityCategory,
+    ValidationStatus,
+)
 from app.review_engine.static.base import BaseStaticScanner, ScannerTool, ScanTarget
 from app.review_engine.static.rules.semgrep_rules import SEMGREP_RULES
 from app.review_engine.static.sandbox import SafeSandbox

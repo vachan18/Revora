@@ -1,7 +1,9 @@
 """Multi-Model Review Consensus Engine Schemas and Data Models (Phase 7)."""
 
-from typing import Dict, List, Optional
+from typing import List, Optional
+
 from pydantic import BaseModel, Field
+
 from app.review_engine.schemas import EngineFinding, ReviewSummary
 
 
