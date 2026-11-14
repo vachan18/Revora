@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin, generate_uuid
 
@@ -38,6 +38,7 @@ class ReviewFinding(Base, TimestampMixin):
     owasp_category: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     finding_status: Mapped[str] = mapped_column(String(50), default="open", nullable=False, index=True)  # open, confirmed, dismissed_false_positive, resolved, provisional
     dismissal_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    github_comment_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, index=True)
 
     # Relationships
     review: Mapped["Review"] = relationship("Review", back_populates="findings")

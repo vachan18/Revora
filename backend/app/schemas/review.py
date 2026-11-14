@@ -38,6 +38,7 @@ class ReviewRead(BaseModel):
     status: str
     conclusion: Optional[str] = None
     summary: Optional[str] = None
+    github_review_id: Optional[int] = None
     duration_ms: Optional[int] = None
     total_findings: int
     critical_findings: int

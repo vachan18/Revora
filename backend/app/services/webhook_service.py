@@ -352,6 +352,23 @@ class WebhookService:
                 created_job = True
 
             await self.session.commit()
+
+            # 4. Dispatch background review job execution to publish review to GitHub
+            if created_job and job:
+                import asyncio
+                from app.core.database import AsyncSessionLocal
+
+                async def _run_publisher(j_id: str):
+                    try:
+                        async with AsyncSessionLocal() as bg_session:
+                            from app.services.github_review_publisher import GitHubReviewPublisher
+                            publisher = GitHubReviewPublisher(bg_session)
+                            await publisher.execute_review_job(j_id)
+                    except Exception as exc:
+                        logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
+
+                asyncio.create_task(_run_publisher(job.id))
+
             return {
                 "repository": repo_full_name,
                 "pr_number": pr_number,

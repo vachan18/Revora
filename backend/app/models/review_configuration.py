@@ -17,6 +17,7 @@ class ReviewConfiguration(Base, TimestampMixin):
         String(36), ForeignKey("repositories.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
     )
     auto_review_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    publish_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     rules_profile: Mapped[str] = mapped_column(String(50), default="strict", nullable=False)  # strict, balanced, relaxed
     min_severity_to_comment: Mapped[str] = mapped_column(String(50), default="low", nullable=False)
     ignore_paths: Mapped[Optional[str]] = mapped_column(Text, default="*.md,docs/**,dist/**,node_modules/**", nullable=True)
