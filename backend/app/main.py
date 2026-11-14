@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.database import check_db_connection
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
+from app.core.telemetry import telemetry_manager
 
 
 @asynccontextmanager
@@ -38,6 +39,9 @@ app = FastAPI(
 
 # Exception handlers
 register_exception_handlers(app)
+
+# Observability and Telemetry
+telemetry_manager.setup(app)
 
 # CORS Middleware
 app.add_middleware(

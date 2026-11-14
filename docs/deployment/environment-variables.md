@@ -1,0 +1,100 @@
+# REVORA — Environment Variables Reference
+
+This document provides a comprehensive specification of all environment variables supported across the **LOCAL** and **UAT** environments.
+
+> [!WARNING]
+> Never commit actual values for secret keys, webhook secrets, database credentials, or API keys to version control. Use `.env.example` as a template and provide secrets via environment injection.
+
+---
+
+## 1. Application & Server Configuration
+
+| Variable Name | Type | Default | Required in UAT | Description |
+|---|---|---|:---:|---|
+| `ENVIRONMENT` | string | `development` | Yes | Active runtime environment: `development` or `uat`. Activates strict logging and readiness checks. |
+| `PROJECT_NAME` | string | `REVORA` | No | Display name used in OpenAPI and logs. |
+| `APP_HOST` | string | `0.0.0.0` | No | Network interface binding. |
+| `APP_PORT` | integer | `8000` | No | Listening port for FastAPI backend. |
+| `API_V1_STR` | string | `/api/v1` | No | URL prefix for V1 REST endpoints. |
+| `FRONTEND_URL` | string | `http://localhost:5173` | Yes | Primary URL of the frontend UI; used for CORS and email links. |
+| `UAT_DOMAIN` | string | `None` | Yes (in UAT) | Domain name for the hosted UAT environment (e.g. `uat.revora.dev`). |
+| `CORS_ORIGINS` | JSON list | `["http://localhost:5173", ...]` | Yes | Allowed origins for cross-origin resource sharing. |
+| `LOG_LEVEL` | string | `INFO` | No | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
+| `LOG_FORMAT` | string | `text` | Yes (`json`) | Format of log messages: `text` (human-readable) or `json` (structured JSON). |
+
+---
+
+## 2. Database & Cache Configuration
+
+| Variable Name | Type | Default | Sensitive | Description |
+|---|---|---|:---:|---|
+| `DATABASE_URL` | string | `sqlite+aiosqlite:///./revora.db` | **Yes** | SQLAlchemy async connection URI. In UAT: `postgresql+asyncpg://<user>:<password>@postgres-uat:5432/<db>`. |
+| `DATABASE_ECHO` | boolean | `false` | No | If true, logs all raw SQL queries. Keep false in UAT for performance. |
+| `REDIS_URL` | string | `None` | **Yes** | Redis connection URI for rate limiting and task queues. Example: `redis://:<password>@redis-uat:6379/0`. |
+
+---
+
+## 3. Security, Authentication & Cryptography
+
+| Variable Name | Type | Default | Sensitive | Description |
+|---|---|---|:---:|---|
+| `SECRET_KEY` | string | `change-this-...` | **CRITICAL** | Secret key used for signing JWT access tokens and state parameters. Must be >= 32 characters. |
+| `ENCRYPTION_KEY` | string | `None` | **CRITICAL** | 32-byte Fernet key used to encrypt AI API keys and OAuth tokens stored at rest in the database. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | integer | `1440` (24h) | No | Validity duration of issued JWT authentication tokens. |
+
+---
+
+## 4. Rate Limiting Limits
+
+| Variable Name | Type | Default | Description |
+|---|---|---|---|
+| `RATE_LIMIT_TOKEN_PER_MINUTE` | integer | `300` | Maximum requests per minute for authenticated API bearer tokens. |
+| `RATE_LIMIT_IP_PER_MINUTE` | integer | `120` | Maximum requests per minute for unauthenticated public IP addresses. |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | integer | `20` | Maximum requests per minute per IP for `/api/v1/auth/login` and `/register`. |
+| `RATE_LIMIT_WEBHOOK_PER_MINUTE`| integer | `180` | Maximum webhook requests per minute per IP for `/api/v1/webhooks/github`. |
+
+---
+
+## 5. GitHub App & Webhook Credentials
+
+| Variable Name | Type | Default | Sensitive | Description |
+|---|---|---|:---:|---|
+| `GITHUB_APP_ID` | string | `None` | No | GitHub App identification number. |
+| `GITHUB_APP_PRIVATE_KEY_PATH` | string | `None` | **CRITICAL** | Path to the `.pem` private key file used for GitHub App installation token generation. |
+| `GITHUB_PRIVATE_KEY` | string | `None` | **CRITICAL** | Direct RSA private key string (alternative to file path for container injection). |
+| `GITHUB_WEBHOOK_SECRET` | string | `None` | **CRITICAL** | Secret HMAC string configured in GitHub App webhook settings for signature verification. |
+| `GITHUB_CLIENT_ID` | string | `None` | No | GitHub OAuth client ID for user login. |
+| `GITHUB_CLIENT_SECRET` | string | `None` | **CRITICAL** | GitHub OAuth client secret for user login. |
+
+---
+
+## 6. AI Providers & Model Settings
+
+| Variable Name | Type | Default | Sensitive | Description |
+|---|---|---|:---:|---|
+| `AI_PROVIDER` | string | `gemini` | No | Primary active AI provider: `gemini`, `openai`, `anthropic`, `groq`, or `ollama`. |
+| `AI_MODEL_NAME` | string | `gemini-1.5-pro`| No | Model name passed to the provider API. |
+| `GEMINI_API_KEY` | string | `None` | **CRITICAL** | Google AI Studio / Gemini API key. |
+| `OPENAI_API_KEY` | string | `None` | **CRITICAL** | OpenAI API key. |
+| `ANTHROPIC_API_KEY` | string | `None` | **CRITICAL** | Anthropic Claude API key. |
+| `GROQ_API_KEY` | string | `None` | **CRITICAL** | Groq Cloud API key. |
+| `OLLAMA_BASE_URL` | string | `http://localhost:11434` | No | Base URL for local Ollama instances. |
+
+---
+
+## 7. Review Engine Guardrails & Limits
+
+| Variable Name | Type | Default | Description |
+|---|---|---|---|
+| `MAX_DIFF_FILES_PER_PR` | integer | `100` | Maximum number of changed files analyzed in a single PR diff. |
+| `MAX_DIFF_LINES_PER_PR` | integer | `5000` | Maximum total lines of diff analyzed to avoid prompt overflow and excessive latency. |
+| `CONFIDENCE_THRESHOLD_TO_COMMENT` | float | `0.75` | Minimum AI confidence score required before publishing an inline GitHub review comment. |
+
+---
+
+## 8. Observability & Telemetry
+
+| Variable Name | Type | Default | Description |
+|---|---|---|---|
+| `OTEL_ENABLED` | boolean | `false` | Enables OpenTelemetry tracing instrumentation. |
+| `OTEL_SERVICE_NAME` | string | `revora-backend` | Service name tag applied to emitted OpenTelemetry spans. |

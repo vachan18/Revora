@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  postgres-uat:
+    image: postgres:16-alpine
+    container_name: revora-postgres-uat
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${UAT_POSTGRES_USER:-revora_uat_user}
+      POSTGRES_PASSWORD: ${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${UAT_POSTGRES_DB:-revora_uat_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_uat_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${UAT_POSTGRES_USER:-revora_uat_user} -d ${UAT_POSTGRES_DB:-revora_uat_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - revora-uat-net
+
+  redis-uat:
+    image: redis:7-alpine
+    container_name: revora-redis-uat
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_uat_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - revora-uat-net
+
+  backend-uat:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-backend-uat
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=uat
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8000
+      - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
+      - REDIS_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
+      - FRONTEND_URL=${UAT_FRONTEND_URL:-https://uat.revora.dev}
+      - UAT_DOMAIN=${UAT_DOMAIN:-uat.revora.dev}
+      - CORS_ORIGINS=["${UAT_FRONTEND_URL:-https://uat.revora.dev}"]
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - OTEL_ENABLED=${OTEL_ENABLED:-false}
+      - OTEL_SERVICE_NAME=revora-backend-uat
+      - GITHUB_APP_ID=${UAT_GITHUB_APP_ID}
+      - GITHUB_PRIVATE_KEY=${UAT_GITHUB_PRIVATE_KEY}
+      - GITHUB_WEBHOOK_SECRET=${UAT_GITHUB_WEBHOOK_SECRET}
+    depends_on:
+      postgres-uat:
+        condition: service_healthy
+      redis-uat:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - revora-uat-net
+
+  frontend-uat:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: revora-frontend-uat
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend-uat:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - revora-uat-net
+
+volumes:
+  postgres_uat_data:
+    name: revora_postgres_uat_data
+  redis_uat_data:
+    name: revora_redis_uat_data
+
+networks:
+  revora-uat-net:
+    name: revora-uat-net
+    driver: bridge
