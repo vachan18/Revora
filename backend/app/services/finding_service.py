@@ -33,6 +33,12 @@ class FindingService:
             message=data.message,
             remediation_snippet=data.remediation_snippet,
             confidence_score=data.confidence_score,
+            source=data.source,
+            rule_id=data.rule_id,
+            cwe_id=data.cwe_id,
+            owasp_category=data.owasp_category,
+            finding_status=data.finding_status,
+            dismissal_reason=data.dismissal_reason,
             is_resolved=False,
         )
         return await self.finding_repo.create(finding)
@@ -42,7 +48,66 @@ class FindingService:
         if data.is_resolved is not None:
             finding.is_resolved = data.is_resolved
             finding.resolved_at = datetime.now(timezone.utc) if data.is_resolved else None
+        if data.finding_status is not None:
+            finding.finding_status = data.finding_status
+        if data.dismissal_reason is not None:
+            finding.dismissal_reason = data.dismissal_reason
         return await self.finding_repo.update(finding)
+
+    async def dismiss_finding(self, finding_id: str, dismissal_reason: str) -> ReviewFinding:
+        """Dismiss a finding as a false positive or accepted risk with justification."""
+        finding = await self.get_by_id(finding_id)
+        finding.finding_status = "dismissed_false_positive"
+        finding.dismissal_reason = dismissal_reason
+        finding.is_resolved = True
+        finding.resolved_at = datetime.now(timezone.utc)
+        return await self.finding_repo.update(finding)
+
+    async def confirm_finding(self, finding_id: str) -> ReviewFinding:
+        """Confirm a finding as an active security flaw requiring developer fix."""
+        finding = await self.get_by_id(finding_id)
+        finding.finding_status = "confirmed"
+        return await self.finding_repo.update(finding)
+
+    async def get_security_telemetry(self, repository_id: Optional[str] = None) -> dict:
+        """Retrieve aggregated security telemetry across scanners and categories."""
+        from sqlalchemy import func, select
+        query = select(ReviewFinding)
+        if repository_id:
+            query = query.where(ReviewFinding.repository_id == repository_id)
+
+        all_findings = list((await self.session.execute(query)).scalars().all())
+
+        by_severity = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+        by_category = {}
+        by_source = {}
+        by_status = {}
+        by_cwe = {}
+
+        for f in all_findings:
+            sev = f.severity.lower() if f.severity else "medium"
+            by_severity[sev] = by_severity.get(sev, 0) + 1
+
+            cat = f.category or "general"
+            by_category[cat] = by_category.get(cat, 0) + 1
+
+            src = f.source or "unknown"
+            by_source[src] = by_source.get(src, 0) + 1
+
+            status = f.finding_status or "open"
+            by_status[status] = by_status.get(status, 0) + 1
+
+            if f.cwe_id:
+                by_cwe[f.cwe_id] = by_cwe.get(f.cwe_id, 0) + 1
+
+        return {
+            "total_findings": len(all_findings),
+            "findings_by_severity": by_severity,
+            "findings_by_category": by_category,
+            "findings_by_source": by_source,
+            "findings_by_status": by_status,
+            "findings_by_cwe": by_cwe,
+        }
 
     async def list_findings(
         self,

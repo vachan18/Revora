@@ -109,3 +109,20 @@ export class ApiClientError extends Error {
 
 export const apiClient = new ApiClient(API_BASE_URL)
 
+// ─── Security & Static Analysis API Methods ─────────────────────────────────
+
+export interface DismissFindingPayload {
+  dismissal_reason: string
+}
+
+export const securityApi = {
+  getMetrics: () => apiClient.get<Record<string, unknown>>('/findings/security/metrics'),
+  getScannerStatus: () => apiClient.get<Record<string, unknown>>('/findings/scanners/status'),
+  dismissFinding: (id: string, reason: string) =>
+    apiClient.post(`/findings/${id}/dismiss`, { dismissal_reason: reason }),
+  confirmFinding: (id: string) =>
+    apiClient.post(`/findings/${id}/confirm`),
+  runStaticScan: (payload: { diff_content?: string; files?: Record<string, string> }) =>
+    apiClient.post('/reviews/scan-static', payload),
+}
+

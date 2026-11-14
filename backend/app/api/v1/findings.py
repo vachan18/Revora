@@ -8,10 +8,34 @@ from app.core.database import get_db
 from app.core.security import Role
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
-from app.schemas.finding import FindingCreate, FindingRead, FindingUpdate
+from app.schemas.finding import FindingCreate, FindingDismissRequest, FindingRead, FindingUpdate
 from app.services.finding_service import FindingService
+from app.review_engine.static.manager import StaticAnalysisManager
 
 router = APIRouter(prefix="/findings", tags=["Findings"], dependencies=[Depends(check_rate_limit)])
+
+
+@router.get("/security/metrics", status_code=status.HTTP_200_OK)
+async def get_security_metrics(
+    repository_id: Optional[str] = Query(None),
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Aggregated security metrics, CWE breakdown, and scanner detection metrics."""
+    service = FindingService(db)
+    return await service.get_security_telemetry(repository_id=repository_id)
+
+
+@router.get("/scanners/status", status_code=status.HTTP_200_OK)
+async def get_scanners_status(
+    current_session: UserSession = Depends(get_current_session),
+) -> dict:
+    """List all registered static analysis scanners, tools, and language coverage."""
+    mgr = StaticAnalysisManager()
+    return {
+        "status": "active",
+        "scanners": mgr.get_scanner_status(),
+    }
 
 
 @router.get("", response_model=PaginatedResponse[FindingRead], status_code=status.HTTP_200_OK)
@@ -76,5 +100,30 @@ async def update_finding(
 ) -> FindingRead:
     service = FindingService(db)
     finding = await service.update_finding(finding_id, payload)
+    return FindingRead.model_validate(finding)
+
+
+@router.post("/{finding_id}/dismiss", response_model=FindingRead, status_code=status.HTTP_200_OK)
+async def dismiss_finding(
+    finding_id: str,
+    payload: FindingDismissRequest,
+    current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
+    db: AsyncSession = Depends(get_db),
+) -> FindingRead:
+    """Dismiss a finding as a false positive or accepted risk with required explanation."""
+    service = FindingService(db)
+    finding = await service.dismiss_finding(finding_id, payload.dismissal_reason)
+    return FindingRead.model_validate(finding)
+
+
+@router.post("/{finding_id}/confirm", response_model=FindingRead, status_code=status.HTTP_200_OK)
+async def confirm_finding(
+    finding_id: str,
+    current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
+    db: AsyncSession = Depends(get_db),
+) -> FindingRead:
+    """Confirm a static or AI finding as an active verified security flaw."""
+    service = FindingService(db)
+    finding = await service.confirm_finding(finding_id)
     return FindingRead.model_validate(finding)
 

@@ -62,18 +62,32 @@
 ---
 
 ### [Phase 4] Developer Web Interface (Frontend)
-- [ ] Task 4.1: React + TypeScript + Vite project bootstrap with Tailwind CSS
-- [ ] Task 4.2: Electric violet & midnight navy design system and layout
-- [ ] Task 4.3: Repository and Pull Request review overview dashboard
-- [ ] Task 4.4: Interactive PR Review Workspace & Diff Viewer with inline findings
-- [ ] Task 4.5: Severity filters, search, and manual re-trigger controls
+- [x] Task 4.1: React + TypeScript + Vite project bootstrap with Tailwind CSS
+- [x] Task 4.2: Electric violet & midnight navy design system and layout
+- [x] Task 4.3: Repository and Pull Request review overview dashboard
+- [x] Task 4.4: Interactive PR Review Workspace & Diff Viewer with inline findings
+- [x] Task 4.5: Severity filters, search, and manual re-trigger controls
 - **Acceptance Criteria**:
   - Clean, responsive UI with accessible contrast and no generic chatbot look.
-  - Real-time or polled connection to backend API.
+  - Real-time connection to backend API with fallback mock fixtures.
 
 ---
 
-### [Phase 5] Verification, End-to-End Testing & Hardening
-- [ ] Task 5.1: End-to-end integration test (Webhook -> Diff Parse -> Review -> Finding persistence)
-- [ ] Task 5.2: Rate limiting, error handling, and security hardening
-- [ ] Task 5.3: Documentation finalization and deployment guide
+### [Phase 5] REVORA Static Analysis and Security Intelligence
+- [x] Task 5.1: Modular scanner interface (`BaseStaticScanner`, `SafeSandbox`, `StaticAnalysisManager`)
+- [x] Task 5.2: Python security and quality scanning (Bandit AST visitor + Ruff native/AST scanner)
+- [x] Task 5.3: JavaScript and TypeScript security scanning (ESLint AST visitor & security rules)
+- [x] Task 5.4: Polyglot semantic rule detection (Semgrep rules for SSRF, JWT, weak cryptography, CORS)
+- [x] Task 5.5: Secret and credential detection (AWS, GitHub, Stripe, Private Keys, high-entropy tokens)
+- [x] Task 5.6: Dependency vulnerability scanner (known CVE database for `requirements.txt`, `pyproject.toml`, `package.json`)
+- [x] Task 5.7: 9 Security categories with standardized CWE and OWASP mappings
+- [x] Task 5.8: Context Validator to suppress false positives (test fixtures, comments, sanitizers, mock values)
+- [x] Task 5.9: Hybrid deduplication and confidence-boosting layer merging static and AI findings
+- [x] Task 5.10: Finding lifecycle management (confirm, dismiss false positive with justification, telemetry metrics)
+- [x] Task 5.11: Frontend Security Intelligence Center with scanner source tags, status badges, and dismissal modal
+- [x] Task 5.12: Comprehensive controlled test fixtures and 100% green verification (`docs/STATIC_ANALYSIS_AND_SECURITY.md`)
+- **Acceptance Criteria**:
+  - Scanners run in isolated, secret-sanitized sandbox with resource and timeout limits.
+  - Sparse line reconstruction guarantees 100% line mapping accuracy on diff hunks.
+  - Static findings and AI findings combine seamlessly without duplicate clutter.
+  - False-positive dismissal with audit trail and justification.

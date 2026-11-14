@@ -1,0 +1,6 @@
+# Controlled Requirements Manifest for Dependency Vulnerability Scanner
+django==2.2.0
+pyyaml==5.1
+requests==2.18.4
+unpinned-legacy-package
+

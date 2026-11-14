@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from app.core.logging import logger
 from app.review_engine.schemas import (
     EngineFinding,
+    FindingStatus,
     ParsedDiff,
     ParsedFileDiff,
     ReviewCategory,
@@ -147,8 +148,7 @@ class FindingValidator:
 
     @classmethod
     def deduplicate_findings(cls, findings: List[EngineFinding]) -> List[EngineFinding]:
-        """Deduplicate findings based on file path, overlapping line ranges, and category."""
-        deduped: List[EngineFinding] = []
+        """Deduplicate and intelligently merge findings across static scanners and AI models."""
         seen_keys: Dict[Tuple[str, int, str], EngineFinding] = {}
 
         for finding in findings:
@@ -163,12 +163,59 @@ class FindingValidator:
 
             if key in seen_keys:
                 existing = seen_keys[key]
-                # Keep finding with higher confidence score or richer description
-                if finding.confidence_score > existing.confidence_score:
-                    seen_keys[key] = finding
-                elif finding.confidence_score == existing.confidence_score:
-                    if len(finding.technical_evidence or "") > len(existing.technical_evidence or ""):
+
+                # If one is static and one is AI, combine them into an enriched verified finding!
+                is_existing_static = "static" in existing.source or existing.source in {"bandit", "ruff", "eslint", "semgrep", "secret_scanner", "dependency_scanner"}
+                is_finding_static = "static" in finding.source or finding.source in {"bandit", "ruff", "eslint", "semgrep", "secret_scanner", "dependency_scanner"}
+
+                if is_existing_static != is_finding_static:
+                    # One is deterministic static, one is AI reasoning
+                    static_f = existing if is_existing_static else finding
+                    ai_f = finding if is_existing_static else existing
+
+                    combined_source = f"{static_f.source} + {ai_f.source}"
+                    combined_confidence = min(0.99, max(static_f.confidence_score, ai_f.confidence_score) + 0.05)
+
+                    # Prefer AI remediation snippet if available, else static
+                    rem_snippet = ai_f.remediation_snippet or static_f.remediation_snippet
+                    rem_text = ai_f.suggested_remediation or static_f.suggested_remediation
+
+                    # Enrich description
+                    desc = f"{static_f.description}\n\n**AI Contextual Analysis:**\n{ai_f.description}" if ai_f.description != static_f.description else static_f.description
+
+                    stat_sev = static_f.severity.value if hasattr(static_f.severity, "value") else str(static_f.severity)
+                    chosen_sev = static_f.severity if stat_sev in {"critical", "high"} else ai_f.severity
+
+                    merged = EngineFinding(
+                        finding_id=static_f.finding_id or existing.finding_id,
+                        category=static_f.category,
+                        security_category=static_f.security_category or ai_f.security_category,
+                        severity=chosen_sev,
+                        file_path=static_f.file_path,
+                        line_start=static_f.line_start,
+                        line_end=max(static_f.line_end, ai_f.line_end),
+                        title=static_f.title if len(static_f.title) > len(ai_f.title) else ai_f.title,
+                        description=desc,
+                        technical_evidence=static_f.technical_evidence or ai_f.technical_evidence,
+                        potential_impact=static_f.potential_impact or ai_f.potential_impact,
+                        suggested_remediation=rem_text,
+                        confidence_score=combined_confidence,
+                        validation_status=ValidationStatus.VALIDATED,
+                        remediation_snippet=rem_snippet,
+                        source=combined_source,
+                        rule_id=static_f.rule_id or ai_f.rule_id,
+                        cwe_id=static_f.cwe_id or ai_f.cwe_id,
+                        owasp_category=static_f.owasp_category or ai_f.owasp_category,
+                        finding_status=FindingStatus.CONFIRMED,
+                    )
+                    seen_keys[key] = merged
+                else:
+                    # Both same type: keep finding with higher confidence or longer evidence
+                    if finding.confidence_score > existing.confidence_score:
                         seen_keys[key] = finding
+                    elif finding.confidence_score == existing.confidence_score:
+                        if len(finding.technical_evidence or "") > len(existing.technical_evidence or ""):
+                            seen_keys[key] = finding
             else:
                 seen_keys[key] = finding
 

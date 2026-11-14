@@ -37,6 +37,37 @@ async def analyze_diff(
     return result
 
 
+@router.post("/scan-static", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
+async def scan_static(
+    payload: AnalyzeDiffRequest,
+    current_session: UserSession = Depends(get_current_session),
+) -> ReviewEngineResult:
+    """Execute deterministic static analysis suite (Bandit, Ruff, ESLint, Semgrep, Secrets, Dependencies) on unified diff."""
+    from app.review_engine.parser.diff_parser import DiffParser
+    from app.review_engine.static.manager import StaticAnalysisManager
+    from app.review_engine.validator import FindingValidator
+    import time
+
+    start_time = time.perf_counter()
+    parsed_diff = DiffParser.parse_diff(payload.diff_text)
+    mgr = StaticAnalysisManager()
+    static_findings = await mgr.scan_diff(parsed_diff)
+    validated = FindingValidator.validate_line_references(static_findings, parsed_diff)
+    final_findings = FindingValidator.deduplicate_findings(validated)
+    duration_ms = int((time.perf_counter() - start_time) * 1000)
+    summary = FindingValidator.calculate_summary(
+        findings=final_findings,
+        duration_ms=duration_ms,
+        provider_used="deterministic-static-engine",
+        model_used="bandit+ruff+eslint+semgrep+secrets+deps",
+    )
+    return ReviewEngineResult(
+        commit_sha=payload.commit_sha or "HEAD",
+        findings=final_findings,
+        summary=summary,
+    )
+
+
 @router.get("", response_model=PaginatedResponse[ReviewRead], status_code=status.HTTP_200_OK)
 async def list_reviews(
     pagination: PaginationParams = Depends(),

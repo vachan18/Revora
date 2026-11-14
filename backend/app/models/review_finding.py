@@ -32,6 +32,12 @@ class ReviewFinding(Base, TimestampMixin):
     confidence_score: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     is_resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(100), default="static", nullable=False, index=True)
+    rule_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
+    cwe_id: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)
+    owasp_category: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    finding_status: Mapped[str] = mapped_column(String(50), default="open", nullable=False, index=True)  # open, confirmed, dismissed_false_positive, resolved, provisional
+    dismissal_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relationships
     review: Mapped["Review"] = relationship("Review", back_populates="findings")

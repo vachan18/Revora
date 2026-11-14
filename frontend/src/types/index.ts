@@ -102,6 +102,9 @@ export interface ReviewRun {
   findings: Finding[]
 }
 
+export type FindingStatus = 'open' | 'confirmed' | 'dismissed_false_positive' | 'resolved' | 'provisional'
+export type FindingSource = 'bandit' | 'ruff' | 'eslint' | 'semgrep' | 'secret_scanner' | 'dependency_scanner' | 'ai-review-engine' | string
+
 export interface Finding {
   id: string
   review_run_id: string
@@ -117,6 +120,12 @@ export interface Finding {
   confidence: number
   is_resolved: boolean
   resolved_at: string | null
+  source?: FindingSource
+  rule_id?: string | null
+  cwe_id?: string | null
+  owasp_category?: string | null
+  finding_status?: FindingStatus
+  dismissal_reason?: string | null
 }
 
 // ─── Security ───────────────────────────────────────────────────────────────
