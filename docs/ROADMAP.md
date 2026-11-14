@@ -112,3 +112,23 @@
   - Zero duplicate comments on re-reviews; resolved findings automatically marked.
   - Non-intrusive comment-only policy; never auto-merges or auto-approves.
   - 100% green pass rate across test suite.
+
+---
+
+### [Phase 7] REVORA Advanced Intelligence Features
+- [x] Task 7.1: Multi-model review engine with concurrent execution, agreement tracking, divergence detection, and statutory consensus disclaimer (`app/review_engine/multi_model/`)
+- [x] Task 7.2: Bounded repository intelligence extraction (manifest inspection, style conventions, AST symbol extraction, token budgeting) (`app/review_engine/repo_intelligence/`)
+- [x] Task 7.3: AI fix suggestions & patch proposal engine with unified diffs, side-effect analysis, and human approval gate (`app/review_engine/fix_suggestions/`, `app/models/fix_proposal.py`)
+- [x] Task 7.4: AI test generation engine with multi-framework generation (Pytest, Vitest, Jest) and human review workflow (`app/review_engine/test_generator/`, `app/models/test_suggestion.py`)
+- [x] Task 7.5: Granular repository review configuration (enabled categories, min severity, excluded glob paths, language rules, strictness levels) (`app/models/review_configuration.py`)
+- [x] Task 7.6: Model Context Protocol (MCP) server integration with JSON-RPC 2.0, RBAC scopes, tool schemas, and audit logging (`app/mcp/`, `app/models/mcp_audit_log.py`)
+- [x] Task 7.7: Developer intelligence & labeled analytics (hotspots, recurring issues, turnaround latency, empirical false-positive rate and accuracy) (`app/schemas/developer_intelligence.py`, `app/services/analytics_service.py`)
+- [x] Task 7.8: Alembic migration `0005_add_phase7_advanced_intelligence.py` for all Phase 7 database models
+- [x] Task 7.9: Comprehensive unit & integration testing suite across all Phase 7 intelligence modules (100% green pass)
+- [x] Task 7.10: Phase 7 Architectural Documentation (`docs/ADVANCED_INTELLIGENCE.md`)
+- **Acceptance Criteria**:
+  - Model agreement is never interpreted as proof of correctness.
+  - Entire repositories are never sent to an LLM; bounded retrieval respects strict token budgets.
+  - AI fix proposals require human approval before applying; unauthorized execution is blocked with HTTP 403.
+  - Model accuracy and false-positive metrics are calculated strictly from labeled developer outcomes without synthetic estimates.
+  - 100% green pass rate across full backend test suite (74 tests) and clean production frontend build.

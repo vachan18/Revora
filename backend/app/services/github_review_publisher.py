@@ -6,6 +6,7 @@ and publishes structured review results through the GitHub Pull Requests Reviews
 """
 
 from datetime import datetime, timezone
+import fnmatch
 from typing import Any, Dict, List, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,13 +120,34 @@ class GitHubReviewPublisher:
                 parsed_diff=parsed_diff,
             )
 
-            # 7. Apply Minimum Severity Filter (from configuration)
+            # 7. Apply Granular Repository Review Configuration Filters (Phase 7.5)
+            # A. Path Exclusions
+            ignore_patterns = [p.strip() for p in (config.ignore_paths or "").split(",") if p.strip()] if config else []
+            # B. Category Filter
+            enabled_cats = [c.strip().lower() for c in (config.enabled_categories or "").split(",") if c.strip()] if config and config.enabled_categories else None
+            # C. Minimum Severity Filter
             min_sev = config.min_severity_to_comment if config else "low"
             min_rank = self.SEVERITY_ORDER.get(Severity(min_sev.lower()), 1)
-            filtered_inline = [
-                (f, line) for f, line in inline_candidates
-                if self.SEVERITY_ORDER.get(f.severity, 3) >= min_rank
-            ]
+            # D. Review Strictness Threshold
+            strictness = (config.strictness_level if config else "balanced").lower()
+            min_confidence = 0.50 if strictness == "strict" else (0.85 if strictness == "lenient" else 0.70)
+
+            filtered_inline = []
+            for f, line in inline_candidates:
+                # Check path exclusions
+                if any(fnmatch.fnmatch(f.file_path, pat) for pat in ignore_patterns):
+                    continue
+                # Check category enablement
+                f_cat = f.category.value if hasattr(f.category, "value") else str(f.category)
+                if enabled_cats and f_cat.lower() not in enabled_cats:
+                    continue
+                # Check minimum severity
+                if self.SEVERITY_ORDER.get(f.severity, 3) < min_rank:
+                    continue
+                # Check strictness confidence threshold
+                if f.confidence_score < min_confidence:
+                    continue
+                filtered_inline.append((f, line))
 
             # 8. Re-Review Deduplication & Resolved Issue Tracking
             existing_comments: List[Dict[str, Any]] = []

@@ -24,6 +24,12 @@ class ReviewConfiguration(Base, TimestampMixin):
     max_files_limit: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
     custom_instructions: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+    # Advanced Intelligence Configuration (Phase 7)
+    enabled_categories: Mapped[Optional[str]] = mapped_column(Text, default="security,performance,architecture,bug,code_quality", nullable=True)
+    ai_providers: Mapped[Optional[str]] = mapped_column(String(255), default="gemini", nullable=True)  # comma-separated list of providers
+    language_rules: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON string of language specific settings
+    strictness_level: Mapped[str] = mapped_column(String(50), default="balanced", nullable=False)  # lenient, balanced, strict
+
     # Relationships
     repository: Mapped["Repository"] = relationship("Repository", back_populates="review_configuration")
 
