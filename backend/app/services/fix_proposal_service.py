@@ -2,12 +2,14 @@
 
 from datetime import datetime, timezone
 from typing import List, Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import RevoraException
 from app.models.fix_proposal import FixProposal
-from app.models.review_finding import ReviewFinding
 from app.models.review import Review
+from app.models.review_finding import ReviewFinding
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
 

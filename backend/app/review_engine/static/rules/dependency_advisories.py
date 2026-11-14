@@ -1,8 +1,9 @@
 """Dependency Vulnerability Advisories and Unsafe Package Knowledge Base."""
 
 import re
-from typing import Dict, List, Optional, Tuple
-from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
+from typing import List, Optional, Tuple
+
+from app.review_engine.schemas import Severity
 
 # Known high-severity package vulnerabilities
 # (Package Name, Affected Version Condition, CVE, Title, Severity, Description, Fixed Version)

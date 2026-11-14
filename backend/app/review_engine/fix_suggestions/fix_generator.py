@@ -3,7 +3,8 @@
 import difflib
 import json
 import re
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
+
 from app.core.logging import logger
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
@@ -24,7 +25,7 @@ class FixProposalGenerator:
     ) -> Dict[str, str]:
         """Generate code replacement snippet, unified diff, explanation, and potential side-effects."""
         original_snippet = finding.technical_evidence or f"Line {finding.line_start}"
-        
+
         # If finding already has structured remediation or snippet from scanners
         default_proposed = finding.remediation_snippet or finding.suggested_remediation
 

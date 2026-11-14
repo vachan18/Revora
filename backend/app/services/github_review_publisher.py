@@ -5,11 +5,13 @@ diff lines, eliminates duplicate comments across re-reviews, tracks resolved iss
 and publishes structured review results through the GitHub Pull Requests Reviews API.
 """
 
-from datetime import datetime, timezone
 import fnmatch
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import RevoraException
 from app.core.logging import logger
 from app.integrations.github import github_service
@@ -23,7 +25,7 @@ from app.review_engine.github_formatter import GitHubReviewFormatter
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.re_review_tracker import ReReviewTracker
-from app.review_engine.schemas import EngineFinding, Severity
+from app.review_engine.schemas import Severity
 
 
 class GitHubReviewPublisher:
@@ -75,6 +77,33 @@ class GitHubReviewPublisher:
                 install = i_res.scalar_one_or_none()
                 if install and install.is_active:
                     install_id = install.installation_id
+
+            check_run_id: Optional[int] = None
+            if install_id:
+                try:
+                    cr = await github_service.create_check_run(
+                        installation_id=install_id,
+                        owner=repo.owner_login,
+                        repo=repo.name,
+                        name="revora/security-review",
+                        head_sha=pr.head_sha,
+                        status="in_progress",
+                        output={
+                            "title": "Review in Progress",
+                            "summary": "REVORA automated security and code intelligence review in progress.",
+                        },
+                    )
+                    check_run_id = cr.get("id")
+                    await github_service.create_commit_status(
+                        installation_id=install_id,
+                        owner=repo.owner_login,
+                        repo=repo.name,
+                        commit_sha=pr.head_sha,
+                        state="pending",
+                        description="REVORA analysis in progress...",
+                    )
+                except Exception as e:
+                    logger.warning(f"Could not initialize check run or commit status: {e}")
 
             # 3. Retrieve PR Diff from GitHub (or fallback to existing diff)
             diff_text = ""
@@ -228,7 +257,46 @@ class GitHubReviewPublisher:
                     # Don't fail the whole job if only GitHub API submission had issues; record error
                     job.error_message = f"GitHub API error: {str(e)}"
 
-            # 11. Finalize Job and Review state in DB
+            # 11. Finalize Check Run and Commit Status
+            if install_id:
+                try:
+                    has_blocking = any(
+                        f.severity in (Severity.CRITICAL, Severity.HIGH)
+                        for f in engine_result.findings
+                    )
+                    conclusion = "failure" if has_blocking else "success"
+                    state = "failure" if has_blocking else "success"
+                    desc = (
+                        f"REVORA detected {len(engine_result.findings)} issue(s) (Blocking Critical/High findings)."
+                        if has_blocking
+                        else f"REVORA checks passed ({len(engine_result.findings)} non-blocking issue(s))."
+                    )
+
+                    if check_run_id:
+                        await github_service.update_check_run(
+                            installation_id=install_id,
+                            owner=repo.owner_login,
+                            repo=repo.name,
+                            check_run_id=check_run_id,
+                            status="completed",
+                            conclusion=conclusion,
+                            output={
+                                "title": f"REVORA Review: {conclusion.upper()}",
+                                "summary": desc,
+                            },
+                        )
+                    await github_service.create_commit_status(
+                        installation_id=install_id,
+                        owner=repo.owner_login,
+                        repo=repo.name,
+                        commit_sha=pr.head_sha,
+                        state=state,
+                        description=desc,
+                    )
+                except Exception as e:
+                    logger.warning(f"Failed to finalize check run or commit status: {e}")
+
+            # 12. Finalize Job and Review state in DB
             job.status = "completed"
             job.completed_at = datetime.now(timezone.utc)
             review.status = "completed"

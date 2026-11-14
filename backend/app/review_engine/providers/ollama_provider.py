@@ -1,8 +1,9 @@
 """Ollama Local Model Provider for REVORA Review Engine."""
 
-import json
 from typing import Optional
+
 import httpx
+
 from app.core.config import settings
 from app.core.exceptions import RevoraException
 from app.core.logging import logger

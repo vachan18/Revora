@@ -1,8 +1,10 @@
 """Pull Request Repository."""
 
 from typing import Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.pull_request import PullRequest
 from app.repositories.base import BaseRepository
 

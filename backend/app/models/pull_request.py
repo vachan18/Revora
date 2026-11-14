@@ -2,13 +2,15 @@
 
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
+
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:
-    from app.models.repository import Repository
     from app.models.pull_request_file import PullRequestFile
+    from app.models.repository import Repository
     from app.models.review import Review
     from app.models.review_job import ReviewJob
 

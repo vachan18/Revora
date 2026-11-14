@@ -2,9 +2,9 @@
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.organization import Organization
 from app.models.repository import Repository
-from app.models.review_configuration import ReviewConfiguration
 from app.schemas.settings import ReviewConfigurationUpdate
 from app.services.settings_service import SettingsService
 

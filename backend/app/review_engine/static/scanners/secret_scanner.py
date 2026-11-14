@@ -3,7 +3,15 @@
 import re
 import uuid
 from typing import List, Optional, Set
-from app.review_engine.schemas import EngineFinding, FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
+
+from app.review_engine.schemas import (
+    EngineFinding,
+    FindingStatus,
+    ReviewCategory,
+    SecurityCategory,
+    Severity,
+    ValidationStatus,
+)
 from app.review_engine.static.base import BaseStaticScanner, ScannerTool, ScanTarget
 from app.review_engine.static.rules.secret_rules import SECRET_PATTERNS, calculate_shannon_entropy
 from app.review_engine.static.sandbox import SafeSandbox

@@ -132,3 +132,18 @@
   - AI fix proposals require human approval before applying; unauthorized execution is blocked with HTTP 403.
   - Model accuracy and false-positive metrics are calculated strictly from labeled developer outcomes without synthetic estimates.
   - 100% green pass rate across full backend test suite (74 tests) and clean production frontend build.
+
+---
+
+### [Phase 8] Automated E2E Pipeline, Bug Remediation & System Verification
+- [x] Task 8.1: Full end-to-end integration test (`tests/test_p8_full_webhook_pipeline_e2e.py`) validating Webhook -> Event Dispatch -> SafeSandbox -> Scanners -> AI Review -> DB Persistence -> GitHub Comments & Check Runs -> Re-review on synchronize
+- [x] Task 8.2: Commit Status Check and Check Run integration (`tests/test_commit_status_check_run.py`) reporting `pending`, `in_progress`, and blocking PR merges on Critical/High vulnerabilities
+- [x] Task 8.3: Frontend Vitest test suite (`frontend/src/__tests__/`) and automated CI integration in `.github/workflows/ci.yml`
+- [x] Task 8.4: Live frontend-to-backend REST API integration across `DashboardPage`, `PullRequestsPage`, `PRDetailPage`, `SecurityPage` with graceful fallback
+- [x] Task 8.5: Full system audit and resolution of all discovered typing, linter, and integration bugs (0 unresolved bugs)
+- [x] Task 8.6: Comprehensive QA reports in `docs/quality-assurance/` (`phase-audit-report.md`, `bug-fix-report.md`, `security-audit-report.md`, `final-readiness-report.md`)
+- **Acceptance Criteria**:
+  - Full automated review pipeline executes cleanly in CI.
+  - Zero critical or high-severity bugs remaining.
+  - 100% green pass rate across 76 backend tests and 4 frontend tests.
+  - Complete readiness sign-off achieved for Phase 9.

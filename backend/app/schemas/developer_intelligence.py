@@ -1,6 +1,7 @@
 """Developer Intelligence & Verified Review Analytics Schemas (Phase 7.7)."""
 
 from typing import Dict, List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -36,7 +37,7 @@ class DeveloperIntelligenceReport(BaseModel):
     recurring_issues: List[RecurringIssue] = Field(default_factory=list)
     severity_breakdown: Dict[str, int] = Field(default_factory=dict)
     security_findings_total: int
-    
+
     # Ground-truth accuracy derived strictly from user-labeled outcomes
     total_labeled_findings: int
     overall_false_positive_rate: Optional[float] = None

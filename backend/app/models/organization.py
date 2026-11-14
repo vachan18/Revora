@@ -1,16 +1,18 @@
 """Organization Database Model."""
 
 from typing import TYPE_CHECKING, List
+
 from sqlalchemy import Boolean, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:
-    from app.models.user import User
-    from app.models.repository import Repository
-    from app.models.github_installation import GitHubInstallation
-    from app.models.audit_log import AuditLog
     from app.models.ai_provider import AIProvider
+    from app.models.audit_log import AuditLog
+    from app.models.github_installation import GitHubInstallation
+    from app.models.repository import Repository
+    from app.models.user import User
 
 
 class Organization(Base, TimestampMixin):

@@ -1,7 +1,5 @@
 """Unit Tests for Bounded Repository Intelligence & Context Retrieval (Phase 7.2)."""
 
-import os
-import pytest
 from app.review_engine.repo_intelligence.analyzer import RepoIntelligenceAnalyzer
 from app.review_engine.repo_intelligence.schemas import RepositoryIntelligence
 

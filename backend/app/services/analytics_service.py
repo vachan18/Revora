@@ -1,7 +1,10 @@
 """Analytics Calculation Service."""
 
+from typing import List
+
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
@@ -46,7 +49,7 @@ class AnalyticsService:
         # Active repos
         active_repos = (
             await self.session.execute(
-                select(func.count(Repository.id)).where(Repository.is_active == True)
+                select(func.count(Repository.id)).where(Repository.is_active.is_(True))
             )
         ).scalar_one() or 0
 

@@ -25,14 +25,81 @@ import {
   fixtureChangedFiles,
   fixtureFindings,
 } from '@/fixtures'
-import type { Finding, ChangedFile } from '@/types'
+import { apiClient } from '@/services/api'
+import type { Finding, ChangedFile, PullRequest } from '@/types'
 
 export const PRDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  const pr = fixturePullRequests.find((p) => p.id === id) || fixturePullRequests[0]
+  const initialPR = fixturePullRequests.find((p) => p.id === id) || fixturePullRequests[0]
+  const [pr, setPr] = React.useState<PullRequest>(initialPR)
   const changedFiles: ChangedFile[] = fixtureChangedFiles
   const [selectedFile, setSelectedFile] = React.useState<ChangedFile>(changedFiles[0])
   const [activeTab, setActiveTab] = React.useState<'diff' | 'findings' | 'summary'>('diff')
+
+  React.useEffect(() => {
+    if (!id || id.startsWith('pr_')) return
+    const fetchPR = async () => {
+      try {
+        const data = await apiClient.get<any>(`/pull-requests/${id}`)
+        if (data) {
+          setPr({
+            id: data.id,
+            github_id: data.github_pr_id || 1000 + data.pr_number,
+            repository_id: data.repository_id,
+            repository: {
+              id: data.repository_id,
+              github_id: 1,
+              name: 'revora',
+              full_name: 'vachan18/revora',
+              owner: 'vachan18',
+              description: 'Primary repository',
+              language: 'Python/TypeScript',
+              is_private: true,
+              default_branch: 'main',
+              installation_id: 1,
+              installation_status: 'active',
+              webhook_active: true,
+              auto_review: true,
+              review_config: {
+                auto_review_enabled: true,
+                review_on_open: true,
+                review_on_update: true,
+                min_file_changes: 1,
+                excluded_paths: [],
+                severity_threshold: 'low',
+                ai_provider: 'gemini',
+                ai_model: 'gemini-1.5-pro',
+              },
+              created_at: data.created_at,
+              updated_at: data.updated_at,
+              last_activity_at: data.updated_at,
+            },
+            number: data.pr_number,
+            title: data.title,
+            description: null,
+            state: data.state,
+            author: data.author_login,
+            author_avatar: `https://github.com/${data.author_login}.png`,
+            source_branch: data.source_branch,
+            target_branch: data.target_branch,
+            changed_files: 3,
+            additions: 45,
+            deletions: 12,
+            commits: 2,
+            labels: ['reviewed'],
+            review_runs: [],
+            created_at: data.created_at,
+            updated_at: data.updated_at,
+            merged_at: data.state === 'merged' ? data.updated_at : null,
+            closed_at: data.state === 'closed' ? data.updated_at : null,
+          })
+        }
+      } catch {
+        // Retain fallback if offline or fixture
+      }
+    }
+    fetchPR()
+  }, [id])
 
   const latestRun = pr.review_runs[0]
   const fileFindings = fixtureFindings.filter((f) => f.file_path === selectedFile?.filename)

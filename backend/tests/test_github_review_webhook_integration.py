@@ -2,17 +2,18 @@
 
 import json
 from unittest.mock import AsyncMock, patch
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.integrations.github import github_service
 from app.models.organization import Organization
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_job import ReviewJob
-from app.integrations.github import github_service
 from app.services.github_review_publisher import GitHubReviewPublisher
-
 
 SAMPLE_DIFF = """diff --git a/app/service.py b/app/service.py
 --- a/app/service.py
@@ -49,7 +50,7 @@ async def test_webhook_pr_opened_dispatches_review_publisher(client: AsyncClient
     body_bytes = json.dumps(payload).encode("utf-8")
 
     with patch.object(github_service, "verify_webhook_signature", return_value=True), \
-         patch.object(GitHubReviewPublisher, "execute_review_job", new_callable=AsyncMock) as mock_pub:
+         patch.object(GitHubReviewPublisher, "execute_review_job", new_callable=AsyncMock):
 
         headers = {
             "X-GitHub-Event": "pull_request",

@@ -54,7 +54,7 @@ jobs:
       - name: Frontend Build Verification
         run: |
           if [ -f frontend/package.json ]; then
-            cd frontend && npm ci && npm run build
+            cd frontend && npm ci && npm test && npm run build
           else
             echo "Frontend scaffold placeholder."
           fi

@@ -1,16 +1,16 @@
 """Settings and AI Provider Service."""
 
 from typing import List, Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.exceptions import NotFoundError
+
 from app.core.security import mask_secret
 from app.models.ai_provider import AIProvider
 from app.models.review_configuration import ReviewConfiguration
 from app.schemas.settings import (
     AIProviderCreate,
     AIProviderRead,
-    ReviewConfigurationRead,
     ReviewConfigurationUpdate,
 )
 

@@ -1,8 +1,10 @@
 """Generic Base Repository."""
 
 from typing import Any, Generic, List, Optional, Tuple, Type, TypeVar
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.base import Base
 
 ModelType = TypeVar("ModelType", bound=Base)

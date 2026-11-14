@@ -1,9 +1,11 @@
+# ruff: noqa: E722, F841
 # Controlled Python Test Fixture for Static Security & Quality Scanners
 import hashlib
-import os
 import pickle
 import subprocess
+
 import yaml
+
 
 def execute_user_command(user_input):
     # Command injection vulnerability via shell=True (Bandit B602, Ruff S602)

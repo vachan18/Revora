@@ -1,16 +1,13 @@
 """ESLint JavaScript & TypeScript Security and Quality Scanner."""
 
-import json
-import os
 import re
 import uuid
-from typing import List, Optional, Set
-from app.core.logging import logger
-from app.review_engine.schemas import EngineFinding, FindingStatus, ReviewCategory, SecurityCategory, Severity, ValidationStatus
+from typing import List, Set
+
+from app.review_engine.schemas import EngineFinding, FindingStatus, SecurityCategory, ValidationStatus
 from app.review_engine.static.base import BaseStaticScanner, ScannerTool, ScanTarget
 from app.review_engine.static.rules.eslint_rules import ESLINT_RULES
 from app.review_engine.static.sandbox import SafeSandbox
-
 
 JS_PATTERNS = [
     # (Regex pattern, Rule ID)

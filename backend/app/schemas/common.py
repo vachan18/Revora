@@ -1,7 +1,8 @@
 """Shared Pydantic Schemas."""
 
-from typing import Generic, List, Optional, TypeVar
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Generic, List, TypeVar
+
+from pydantic import BaseModel, Field
 
 T = TypeVar("T")
 

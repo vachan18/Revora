@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { SeverityIndicator } from '@/components/shared/severity-indicator'
 import { fixtureSecurityFindings } from '@/fixtures'
+import { apiClient } from '@/services/api'
 import type { SecurityFinding, FindingStatus } from '@/types'
 
 export const SecurityPage: React.FC = () => {
@@ -35,7 +36,50 @@ export const SecurityPage: React.FC = () => {
   const [selectedFinding, setSelectedFinding] = React.useState<SecurityFinding | null>(null)
   const [dismissalReason, setDismissalReason] = React.useState('')
 
-  const handleConfirm = (findingId: string) => {
+  React.useEffect(() => {
+    const fetchFindings = async () => {
+      try {
+        const res = await apiClient.get<{ items: any[]; total: number }>('/findings?page=1&page_size=100')
+        if (res && res.items && res.items.length > 0) {
+          const mapped: SecurityFinding[] = res.items.map((item) => ({
+            id: item.id,
+            review_run_id: item.review_id || 'run_live',
+            file_path: item.file_path,
+            line_start: item.line_start,
+            line_end: item.line_end,
+            severity: item.severity,
+            category: item.category,
+            title: item.title,
+            description: item.message,
+            suggestion: item.remediation_snippet || 'Review and remediate according to security guidelines.',
+            code_snippet: item.remediation_snippet || null,
+            is_resolved: item.is_resolved || false,
+            resolved_at: item.resolved_at || null,
+            source: item.source || 'static',
+            rule_id: item.rule_id,
+            cwe_id: item.cwe_id || 'CWE-79',
+            cve_id: null,
+            owasp_category: item.owasp_category || 'A03:2021-Injection',
+            remediation_effort: item.severity === 'critical' ? 'high' : 'medium',
+            finding_status: item.finding_status || 'open',
+            dismissal_reason: item.dismissal_reason,
+            confidence: item.confidence_score || 0.9,
+          }))
+          setFindings(mapped)
+        }
+      } catch {
+        // Fallback to fixtures if offline or unauthenticated
+      }
+    }
+    fetchFindings()
+  }, [])
+
+  const handleConfirm = async (findingId: string) => {
+    try {
+      await apiClient.post(`/findings/${findingId}/confirm`)
+    } catch {
+      // Optimistic local state update
+    }
     setFindings((prev) =>
       prev.map((f) => (f.id === findingId ? { ...f, finding_status: 'confirmed' as FindingStatus } : f))
     )
@@ -47,15 +91,21 @@ export const SecurityPage: React.FC = () => {
     setDismissDialogOpen(true)
   }
 
-  const handleDismissSubmit = () => {
+  const handleDismissSubmit = async () => {
     if (!selectedFinding) return
+    const reason = dismissalReason || 'Dismissed as false positive by security reviewer.'
+    try {
+      await apiClient.post(`/findings/${selectedFinding.id}/dismiss`, { dismissal_reason: reason })
+    } catch {
+      // Optimistic local state update
+    }
     setFindings((prev) =>
       prev.map((f) =>
         f.id === selectedFinding.id
           ? {
               ...f,
               finding_status: 'dismissed_false_positive' as FindingStatus,
-              dismissal_reason: dismissalReason || 'Dismissed as false positive by security reviewer.',
+              dismissal_reason: reason,
             }
           : f
       )

@@ -1,8 +1,10 @@
 """FastAPI REST/HTTP Endpoint for Model Context Protocol (MCP) (Phase 7.6)."""
 
-from typing import List, Optional
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
 from app.mcp.schemas import McpRequest, McpResponse
 from app.mcp.server import McpServer

@@ -1,7 +1,10 @@
 """Integration tests for GitHubReviewPublisher and GitHub review automation."""
 
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
+
+from app.integrations.github import GitHubService, github_service
 from app.models.github_installation import GitHubInstallation
 from app.models.organization import Organization
 from app.models.pull_request import PullRequest
@@ -12,8 +15,6 @@ from app.models.review_job import ReviewJob
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.mock_provider import MockAIProvider
 from app.services.github_review_publisher import GitHubReviewPublisher
-from app.integrations.github import GitHubService, github_service
-
 
 SAMPLE_DIFF = """diff --git a/app/auth.py b/app/auth.py
 --- a/app/auth.py

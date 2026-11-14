@@ -7,8 +7,10 @@ findings that were resolved between commit iterations.
 import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Set, Tuple
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.logging import logger
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding

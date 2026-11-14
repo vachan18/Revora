@@ -1,29 +1,24 @@
 """Unit and Integration Tests for REVORA AI Review Engine (Phase 4)."""
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.main import app
+
 from app.models.organization import Organization
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository
-from app.models.user import User
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.providers.mock_provider import MockAIProvider
 from app.review_engine.schemas import (
     EngineFinding,
-    ParsedDiff,
-    ParsedFileDiff,
     ReviewCategory,
     Severity,
     ValidationStatus,
 )
 from app.review_engine.static.heuristic_scanner import HeuristicScanner
 from app.review_engine.validator import FindingValidator
-
 
 SAMPLE_VULNERABLE_DIFF = """diff --git a/backend/app/auth.py b/backend/app/auth.py
 new file mode 100644
@@ -109,7 +104,7 @@ class TestHeuristicScanner:
 class TestFindingValidator:
     def test_validate_line_references(self):
         parsed = DiffParser.parse_diff(SAMPLE_VULNERABLE_DIFF)
-        
+
         # Valid finding on changed line 4
         valid_finding = EngineFinding(
             category=ReviewCategory.SECURITY,
@@ -314,9 +309,10 @@ class TestReviewPipeline:
 
         assert result.summary.total_findings > 0
         # Verify review created in DB
+        from sqlalchemy import select
+
         from app.models.review import Review
         from app.models.review_finding import ReviewFinding
-        from sqlalchemy import select
 
         stmt = select(Review).where(Review.pull_request_id == pr.id)
         res = await db_session.execute(stmt)

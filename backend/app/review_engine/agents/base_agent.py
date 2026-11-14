@@ -1,8 +1,8 @@
 """Base Review Agent for specialized code inspection."""
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
-from app.review_engine.schemas import EngineFinding, ParsedFileDiff
+
+from app.review_engine.schemas import ParsedFileDiff
 
 
 class BaseReviewAgent(ABC):
@@ -18,7 +18,7 @@ class BaseReviewAgent(ABC):
 
     def build_file_prompt(self, file_diff: ParsedFileDiff) -> str:
         """Format diff context for the agent."""
-        changed_lines_str = ", ".join(str(l) for l in file_diff.all_changed_lines[:50])
+        changed_lines_str = ", ".join(str(line_num) for line_num in file_diff.all_changed_lines[:50])
         if len(file_diff.all_changed_lines) > 50:
             changed_lines_str += f" ... (+{len(file_diff.all_changed_lines) - 50} more)"
 

@@ -2,7 +2,9 @@
 
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
+
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import NotFoundError
 from app.models.review_finding import ReviewFinding
 from app.repositories.review_repository import FindingRepository
@@ -71,7 +73,7 @@ class FindingService:
 
     async def get_security_telemetry(self, repository_id: Optional[str] = None) -> dict:
         """Retrieve aggregated security telemetry across scanners and categories."""
-        from sqlalchemy import func, select
+        from sqlalchemy import select
         query = select(ReviewFinding)
         if repository_id:
             query = query.where(ReviewFinding.repository_id == repository_id)

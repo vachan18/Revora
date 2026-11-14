@@ -1,11 +1,11 @@
 """Unit tests for ReReviewTracker."""
 
 import pytest
+
+from app.models.pull_request import PullRequest
+from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
-from app.models.repository import Repository
-from app.models.pull_request import PullRequest
-from app.review_engine.github_formatter import GitHubReviewFormatter
 from app.review_engine.re_review_tracker import ReReviewTracker
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity, ValidationStatus
 

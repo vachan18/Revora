@@ -1,8 +1,10 @@
 """GitHub Installation Database Model."""
 
 from typing import TYPE_CHECKING, List, Optional
+
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:

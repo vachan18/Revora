@@ -1,6 +1,5 @@
 """Unit tests for GitHubReviewFormatter."""
 
-import pytest
 from app.review_engine.github_formatter import GitHubReviewFormatter
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.schemas import EngineFinding, ReviewCategory, ReviewSummary, Severity, ValidationStatus

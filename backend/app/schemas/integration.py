@@ -1,7 +1,9 @@
 """GitHub Integration Pydantic Schemas."""
 
 from typing import List, Optional
+
 from pydantic import BaseModel
+
 from app.schemas.repository import RepositoryRead
 
 

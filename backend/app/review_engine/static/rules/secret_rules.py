@@ -1,9 +1,9 @@
 """Secret Detection Rule Definitions and Entropy Utilities."""
 
 import math
-import re
-from typing import Dict, List, Tuple
-from app.review_engine.schemas import ReviewCategory, SecurityCategory, Severity
+from typing import List, Tuple
+
+from app.review_engine.schemas import Severity
 
 # (Rule ID, Regex Pattern, Title, Severity, CWE, OWASP, Description, Remediation)
 SECRET_PATTERNS: List[Tuple[str, str, str, Severity, str, str, str, str]] = [

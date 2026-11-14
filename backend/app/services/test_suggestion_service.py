@@ -2,8 +2,10 @@
 
 from datetime import datetime, timezone
 from typing import List, Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import RevoraException
 from app.integrations.github import github_service
 from app.models.pull_request import PullRequest
@@ -51,7 +53,7 @@ class TestSuggestionService:
                 pr_number=pr.pr_number,
             )
         except Exception:
-            diff_text = f"diff --git a/app/service.py b/app/service.py\n--- a/app/service.py\n+++ b/app/service.py\n@@ -1,2 +1,5 @@\n+def handle_request(req):\n+    return req.data\n"
+            diff_text = "diff --git a/app/service.py b/app/service.py\n--- a/app/service.py\n+++ b/app/service.py\n@@ -1,2 +1,5 @@\n+def handle_request(req):\n+    return req.data\n"
 
         parsed = DiffParser.parse_diff(diff_text)
         test_payloads = await self.generator.generate_tests_for_diff(

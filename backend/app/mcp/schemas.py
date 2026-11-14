@@ -1,6 +1,7 @@
 """Model Context Protocol (MCP) Schemas and Tool Definitions (Phase 7.6)."""
 
 from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel, Field
 
 

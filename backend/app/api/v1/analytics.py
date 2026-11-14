@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.deps import check_rate_limit, get_current_session
 from app.core.database import get_db
 from app.schemas.analytics import DashboardAnalyticsRead
-from app.schemas.developer_intelligence import DeveloperIntelligenceReport
 from app.schemas.auth import UserSession
+from app.schemas.developer_intelligence import DeveloperIntelligenceReport
 from app.services.analytics_service import AnalyticsService
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"], dependencies=[Depends(check_rate_limit)])

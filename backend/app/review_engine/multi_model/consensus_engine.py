@@ -3,7 +3,8 @@
 import asyncio
 import time
 import uuid
-from typing import Dict, List, Optional, Set, Tuple
+from typing import List, Optional, Tuple
+
 from app.core.logging import logger
 from app.review_engine.multi_model.schemas import (
     ConsolidatedFinding,
@@ -12,8 +13,7 @@ from app.review_engine.multi_model.schemas import (
 )
 from app.review_engine.orchestrator import ReviewOrchestrator
 from app.review_engine.providers.base import BaseAIProvider
-from app.review_engine.providers.factory import get_ai_provider
-from app.review_engine.schemas import EngineFinding, ParsedDiff, ParsedFileDiff
+from app.review_engine.schemas import EngineFinding, ParsedFileDiff
 
 
 class ConsensusEngine:
@@ -136,8 +136,6 @@ class MultiModelReviewEngine:
         """Run all configured AI providers concurrently against the review context."""
         if not self.providers:
             raise ValueError("No AI providers configured for multi-model review.")
-
-        start_time = time.perf_counter()
 
         async def _run_single_provider(provider: BaseAIProvider) -> ModelExecutionResult:
             p_start = time.perf_counter()

@@ -1,5 +1,5 @@
 """Test Settings and Analytics Endpoints."""
- 
+
 import pytest
 from httpx import AsyncClient
 

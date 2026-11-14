@@ -2,6 +2,7 @@
 
 import json
 from typing import Any, Dict, Optional
+
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -356,6 +357,7 @@ class WebhookService:
             # 4. Dispatch background review job execution to publish review to GitHub
             if created_job and job:
                 import asyncio
+
                 from app.core.database import AsyncSessionLocal
 
                 async def _run_publisher(j_id: str):

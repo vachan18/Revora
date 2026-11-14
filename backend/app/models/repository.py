@@ -1,17 +1,19 @@
 """Repository Database Model."""
 
 from typing import TYPE_CHECKING, List, Optional
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String, UniqueConstraint
+
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import Base, TimestampMixin, generate_uuid
 
 if TYPE_CHECKING:
-    from app.models.organization import Organization
     from app.models.github_installation import GitHubInstallation
+    from app.models.organization import Organization
     from app.models.pull_request import PullRequest
+    from app.models.review import Review
     from app.models.review_configuration import ReviewConfiguration
     from app.models.review_job import ReviewJob
-    from app.models.review import Review
 
 
 class Repository(Base, TimestampMixin):

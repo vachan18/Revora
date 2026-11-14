@@ -5,6 +5,7 @@ import json
 import os
 import re
 from typing import Dict, List, Optional, Set
+
 from app.core.logging import logger
 from app.review_engine.repo_intelligence.schemas import (
     CodingConvention,
@@ -138,8 +139,6 @@ class RepoIntelligenceAnalyzer:
         languages: Set[str],
     ):
         """Parse dependency manifests and extract frameworks."""
-        lower_text = text.lower()
-
         if "package.json" in path:
             languages.add("TypeScript/JavaScript")
             try:

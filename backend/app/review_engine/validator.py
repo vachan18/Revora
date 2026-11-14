@@ -3,7 +3,8 @@
 import json
 import re
 import uuid
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Tuple
+
 from app.core.logging import logger
 from app.review_engine.schemas import (
     EngineFinding,
@@ -250,7 +251,7 @@ class FindingValidator:
 
         # Generate summary markdown
         lines = [
-            f"### REVORA AI Code Review Summary",
+            "### REVORA AI Code Review Summary",
             f"**Conclusion:** `{conclusion.upper()}` | **Total Findings:** `{total}` | **Analysis Latency:** `{duration_ms}ms`",
             f"- **Critical:** {crit} | **High:** {high} | **Medium:** {med} | **Low:** {low} | **Info:** {info}",
             f"- **Provider:** `{provider_used}` ({model_used})\n",

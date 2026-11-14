@@ -85,7 +85,7 @@ async def test_review_and_finding_workflow(client: AsyncClient, auth_headers: di
 
     # 5. List Findings with filters
     list_findings_res = await client.get(
-        f"/api/v1/findings?severity=critical&category=security",
+        "/api/v1/findings?severity=critical&category=security",
         headers=auth_headers,
     )
     assert list_findings_res.status_code == 200

@@ -1,6 +1,7 @@
 """Test Security Utilities."""
 
 import pytest
+
 from app.core.exceptions import AuthenticationError
 from app.core.security import (
     Role,
