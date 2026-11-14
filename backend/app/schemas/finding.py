@@ -28,15 +28,21 @@ class FindingCreate(FindingBase):
     review_id: str
     repository_id: str
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class FindingUpdate(BaseModel):
     is_resolved: Optional[bool] = None
     finding_status: Optional[str] = None
     dismissal_reason: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class FindingDismissRequest(BaseModel):
     dismissal_reason: str = Field(..., min_length=3, description="Reason for dismissing finding as false positive or accepted risk")
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class FindingRead(FindingBase):
@@ -49,4 +55,3 @@ class FindingRead(FindingBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-

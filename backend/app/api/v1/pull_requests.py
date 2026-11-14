@@ -5,7 +5,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
+from app.api.deps import (
+    PaginationParams,
+    check_rate_limit,
+    get_current_session,
+    require_role,
+    verify_repository_access,
+)
 from app.core.database import get_db
 from app.core.security import Role
 from app.schemas.auth import UserSession
@@ -65,6 +71,7 @@ async def get_pull_request(
 ) -> PullRequestRead:
     service = PullRequestService(db)
     pr = await service.get_by_id(pull_request_id)
+    await verify_repository_access(pr.repository_id, current_session, db)
     return PullRequestRead.model_validate(pr)
 
 
@@ -76,6 +83,8 @@ async def update_pull_request(
     db: AsyncSession = Depends(get_db),
 ) -> PullRequestRead:
     service = PullRequestService(db)
+    pr = await service.get_by_id(pull_request_id)
+    await verify_repository_access(pr.repository_id, current_session, db)
     pr = await service.update_pull_request(pull_request_id, payload)
     return PullRequestRead.model_validate(pr)
 
@@ -87,6 +96,8 @@ async def list_pull_request_files(
     db: AsyncSession = Depends(get_db),
 ) -> List[PullRequestFileRead]:
     service = PullRequestService(db)
+    pr = await service.get_by_id(pull_request_id)
+    await verify_repository_access(pr.repository_id, current_session, db)
     files = await service.list_files_for_pr(pull_request_id)
     return [PullRequestFileRead.model_validate(f) for f in files]
 

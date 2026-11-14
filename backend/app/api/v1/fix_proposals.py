@@ -5,9 +5,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, verify_repository_access
 from app.core.database import get_db
 from app.models.user import User
+from app.schemas.auth import UserSession
 from app.schemas.fix_proposal import (
     ApplyFixResult,
     FixProposalCreate,
@@ -55,7 +56,11 @@ async def get_fix_proposal(
 ):
     """Retrieve details and diff patch for a fix proposal."""
     service = FixProposalService(db)
-    return await service.get_proposal_by_id(proposal_id)
+    proposal = await service.get_proposal_by_id(proposal_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(proposal.repository_id, session, db)
+    return proposal
 
 
 @router.post("/fix-proposals/{proposal_id}/review", response_model=FixProposalRead)
@@ -67,6 +72,10 @@ async def review_fix_proposal(
 ):
     """Approve or reject a fix proposal. Human approval is mandatory before application."""
     service = FixProposalService(db)
+    proposal = await service.get_proposal_by_id(proposal_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(proposal.repository_id, session, db)
     return await service.review_proposal(
         proposal_id=proposal_id,
         action=body.action,
@@ -83,6 +92,10 @@ async def apply_fix_proposal(
 ):
     """Apply an approved code change. Strictly enforces approved status."""
     service = FixProposalService(db)
+    proposal = await service.get_proposal_by_id(proposal_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(proposal.repository_id, session, db)
     updated = await service.apply_proposal(proposal_id=proposal_id, applied_by=current_user.email)
     return ApplyFixResult(
         proposal_id=updated.id,

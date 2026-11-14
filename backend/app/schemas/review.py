@@ -14,6 +14,8 @@ class ReviewCreate(BaseModel):
     commit_sha: str
     triggered_by_user_id: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class ReviewJobRead(BaseModel):
     id: str
@@ -60,3 +62,4 @@ class AnalyzeDiffRequest(BaseModel):
     provider: Optional[str] = None
     model_name: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")

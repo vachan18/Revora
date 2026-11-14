@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class McpToolParameter(BaseModel):
@@ -23,6 +23,8 @@ class McpRequest(BaseModel):
     id: Optional[str] = "1"
     method: str  # tools/list or tools/call
     params: Optional[Dict[str, Any]] = Field(default_factory=dict)
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class McpResponse(BaseModel):

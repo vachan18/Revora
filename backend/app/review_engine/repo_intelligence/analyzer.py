@@ -65,9 +65,12 @@ class RepoIntelligenceAnalyzer:
             "backend/pyproject.toml", "frontend/package.json"
         ]
 
+        abs_root = os.path.abspath(root_path)
         for mf in manifest_files:
             file_text = contents.get(mf)
-            full_path = os.path.join(root_path, mf)
+            full_path = os.path.abspath(os.path.join(root_path, mf))
+            if not full_path.startswith(abs_root):
+                continue
             if file_text is None and os.path.exists(full_path):
                 try:
                     with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -96,7 +99,9 @@ class RepoIntelligenceAnalyzer:
         # 4. Extract symbols from changed files
         for fpath in changed[:5]:
             code = contents.get(fpath)
-            full_code_path = os.path.join(root_path, fpath)
+            full_code_path = os.path.abspath(os.path.join(root_path, fpath))
+            if not full_code_path.startswith(abs_root):
+                continue
             if code is None and os.path.exists(full_code_path):
                 try:
                     with open(full_code_path, "r", encoding="utf-8", errors="ignore") as f:

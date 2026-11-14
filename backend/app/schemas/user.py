@@ -17,11 +17,15 @@ class UserCreate(UserBase):
     password: str
     organization_id: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class UserRead(UserBase):
@@ -31,4 +35,3 @@ class UserRead(UserBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-

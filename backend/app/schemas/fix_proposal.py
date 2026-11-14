@@ -10,10 +10,14 @@ class FixProposalCreate(BaseModel):
     finding_id: str
     custom_instructions: Optional[str] = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class FixProposalReviewRequest(BaseModel):
     action: str = Field(..., pattern="^(approve|reject)$")  # approve or reject
     review_notes: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class FixProposalRead(BaseModel):

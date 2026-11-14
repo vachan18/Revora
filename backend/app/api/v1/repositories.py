@@ -5,7 +5,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
+from app.api.deps import (
+    PaginationParams,
+    check_rate_limit,
+    get_current_session,
+    require_role,
+    verify_repository_access,
+)
 from app.core.database import get_db
 from app.core.security import Role
 from app.schemas.auth import UserSession
@@ -59,8 +65,7 @@ async def get_repository(
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> RepositoryRead:
-    service = RepositoryService(db)
-    repo = await service.get_by_id(repository_id)
+    repo = await verify_repository_access(repository_id, current_session, db)
     return RepositoryRead.model_validate(repo)
 
 
@@ -71,6 +76,7 @@ async def update_repository(
     current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
     db: AsyncSession = Depends(get_db),
 ) -> RepositoryRead:
+    await verify_repository_access(repository_id, current_session, db)
     service = RepositoryService(db)
     repo = await service.update_repository(repository_id, payload)
     return RepositoryRead.model_validate(repo)
