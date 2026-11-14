@@ -257,9 +257,25 @@ export const PRDetailPage: React.FC = () => {
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <SeverityIndicator severity={finding.severity} />
                         <span className="text-xs font-semibold text-white">{finding.title}</span>
+                        {finding.source && (
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {finding.source} {finding.rule_id ? `(${finding.rule_id})` : ''}
+                          </Badge>
+                        )}
+                        {finding.finding_status && (
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            finding.finding_status === 'confirmed'
+                              ? 'bg-success/20 text-success'
+                              : finding.finding_status === 'dismissed_false_positive'
+                              ? 'bg-muted/20 text-muted line-through'
+                              : 'bg-warning/15 text-warning'
+                          }`}>
+                            {finding.finding_status}
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-mono text-muted">
                         Line {finding.line_start}-{finding.line_end}

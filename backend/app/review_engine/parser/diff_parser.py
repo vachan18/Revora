@@ -54,6 +54,13 @@ class DiffParser:
 
         for chunk in raw_files:
             if not chunk.strip().startswith("diff --git"):
+                # Handle unified diff without 'diff --git' prefix
+                if ("--- " in chunk or "+++ " in chunk) and "@@ " in chunk:
+                    parsed_file = cls._parse_file_chunk(chunk)
+                    if parsed_file:
+                        parsed_files.append(parsed_file)
+                        total_adds += parsed_file.additions
+                        total_dels += parsed_file.deletions
                 continue
 
             parsed_file = cls._parse_file_chunk(chunk)

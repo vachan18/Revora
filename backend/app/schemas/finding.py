@@ -15,6 +15,12 @@ class FindingBase(BaseModel):
     message: str
     remediation_snippet: Optional[str] = None
     confidence_score: float = 1.0
+    source: str = "static"
+    rule_id: Optional[str] = None
+    cwe_id: Optional[str] = None
+    owasp_category: Optional[str] = None
+    finding_status: str = "open"  # open, confirmed, dismissed_false_positive, resolved, provisional
+    dismissal_reason: Optional[str] = None
 
 
 class FindingCreate(FindingBase):
@@ -24,6 +30,12 @@ class FindingCreate(FindingBase):
 
 class FindingUpdate(BaseModel):
     is_resolved: Optional[bool] = None
+    finding_status: Optional[str] = None
+    dismissal_reason: Optional[str] = None
+
+
+class FindingDismissRequest(BaseModel):
+    dismissal_reason: str = Field(..., min_length=3, description="Reason for dismissing finding as false positive or accepted risk")
 
 
 class FindingRead(FindingBase):
