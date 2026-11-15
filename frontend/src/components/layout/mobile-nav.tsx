@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
+import { useTelemetry } from '@/hooks/useTelemetry'
 
 interface MobileNavProps {
   open: boolean
@@ -24,17 +25,24 @@ interface MobileNavProps {
 
 export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
   const { user } = useUser()
+  const { criticalCount, highCount } = useTelemetry()
+  const totalThreats = criticalCount + highCount
   if (!open) return null
 
   const navItems = [
-    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
     { label: 'Repositories', to: '/repositories', icon: <GitBranch className="w-4 h-4" /> },
     { label: 'Pull Requests', to: '/pull-requests', icon: <GitPullRequest className="w-4 h-4" /> },
-    { label: 'Security Center', to: '/security', icon: <Shield className="w-4 h-4" /> },
+    {
+      label: 'Security Center',
+      to: '/security',
+      icon: <Shield className="w-4 h-4" />,
+      badge: totalThreats > 0 ? String(totalThreats) : undefined,
+    },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },
     { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" /> },
-    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" /> },
+    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true },
   ]
 
   return (
@@ -66,6 +74,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.end}
                 onClick={onClose}
                 className={({ isActive }) =>
                   cn(
@@ -80,6 +89,11 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
                   <>
                     <span className={isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary'}>{item.icon}</span>
                     <span>{item.label}</span>
+                    {item.badge && (
+                      <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
+                        {item.badge}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>
