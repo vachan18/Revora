@@ -344,7 +344,7 @@ async def stream_review_progress(
         if review_status_val == "failed":
             yield f"event: review_failed\ndata: {json.dumps({'stage': 'review_failed', 'progress': 100, 'review_id': review_id_val, 'status': 'failed', 'error': 'Review execution failed or timed out.'})}\n\n"
         else:
-            yield f"event: review_completed\ndata: {json.dumps({'stage': 'review_completed', 'progress': 100, 'review_id': review_id_val, 'status': 'completed', 'conclusion': conclusion_val, 'total_findings': total_findings_val, 'critical_count': critical_findings_val, 'high_count': high_findings_val, 'summary': summary_val, 'duration_ms': duration_ms_val})}\n\n"
+            yield f"event: review_completed\ndata: {json.dumps({'stage': 'review_completed', 'progress': 100, 'review_id': review_id_val, 'status': review_status_val or 'completed', 'conclusion': conclusion_val, 'total_findings': total_findings_val, 'critical_count': critical_findings_val, 'high_count': high_findings_val, 'summary': summary_val, 'duration_ms': duration_ms_val})}\n\n"
 
     return StreamingResponse(
         event_generator(),

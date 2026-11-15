@@ -42,9 +42,10 @@ export const ReviewsPage: React.FC = () => {
         id: r.id,
         pull_request_id: r.pull_request_id,
         status: r.status || 'completed',
+        conclusion: r.conclusion,
         trigger: 'auto',
-        ai_provider: 'gemini',
-        ai_model: 'gemini-2.5-pro',
+        ai_provider: r.ai_provider || 'groq',
+        ai_model: r.ai_model || 'llama-3.3-70b-versatile',
         started_at: r.created_at || new Date().toISOString(),
         completed_at: r.updated_at || null,
         duration_ms: r.duration_ms || 1200,
@@ -96,7 +97,7 @@ export const ReviewsPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-5 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -143,6 +144,13 @@ export const ReviewsPage: React.FC = () => {
                         {matchingPR ? matchingPR.title : `Review Job #${run.id.slice(0, 8)}`}
                       </Link>
                       <StatusBadge status={run.status} />
+                      <Badge
+                        variant={run.critical_count > 0 ? 'error' : 'success'}
+                        size="sm"
+                        className="font-mono text-[10px]"
+                      >
+                        Gate: {run.critical_count > 0 ? 'BLOCKED' : (run.conclusion || 'PASSED').toUpperCase()}
+                      </Badge>
                     </div>
 
                     <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">

@@ -87,6 +87,7 @@ export interface ReviewRun {
   id: string
   pull_request_id: string
   status: ReviewRunStatus
+  conclusion?: string | null
   trigger: 'auto' | 'manual'
   ai_provider: string
   ai_model: string

@@ -223,7 +223,7 @@ export const RepositoriesPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-3 shadow-card">
+            <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-3 shadow-card">
               <Skeleton className="h-6 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -269,24 +269,29 @@ export const RepositoriesPage: React.FC = () => {
                     {/* Installation Status Badge */}
                     {repo.installation_id ? (
                       <Badge variant="success" className="gap-1">
-                        <Layers className="w-3 h-3" /> App Installed
+                        <Layers className="w-3 h-3" /> GitHub App: Connected
                       </Badge>
                     ) : (
                       <Badge variant="warning" className="gap-1">
-                        <Layers className="w-3 h-3" /> No App Linked
+                        <Layers className="w-3 h-3" /> GitHub App: Disconnected
                       </Badge>
                     )}
 
                     {/* Webhook Status Badge */}
                     {repo.webhook_active ? (
                       <Badge variant="mint" className="gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> Webhook Active
+                        <CheckCircle2 className="w-3 h-3" /> Webhook: Active
                       </Badge>
                     ) : (
                       <Badge variant="error" className="gap-1">
-                        <XCircle className="w-3 h-3" /> Webhook Inactive
+                        <XCircle className="w-3 h-3" /> Webhook: Inactive
                       </Badge>
                     )}
+
+                    {/* Permissions & Security Badge */}
+                    <span className="text-[10px] font-mono text-ink-secondary bg-canvas px-2 py-0.5 rounded-md border border-border">
+                      {repo.installation_id ? 'Permissions: Checks, PRs (Read/Write)' : 'Permissions: Webhook Read-Only'}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-4 text-xs text-ink-secondary flex-wrap">
@@ -298,19 +303,38 @@ export const RepositoriesPage: React.FC = () => {
                     <span>•</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-ink-secondary" />
-                      Last Sync: {repo.last_sync_at || repo.updated_at ? formatRelativeTime(repo.last_sync_at || repo.updated_at) : 'Never'}
+                      Last Synchronized: {repo.last_sync_at || repo.updated_at ? formatRelativeTime(repo.last_sync_at || repo.updated_at) : 'Never'}
                     </span>
                   </div>
+
+                  {!repo.installation_id && (
+                    <div className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20 px-2.5 py-1 rounded-md border border-amber-200 dark:border-amber-800/40">
+                      Auto-review is restricted because GitHub App permissions are not linked. Install the REVORA GitHub App on this organization to enable automated PR feedback.
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 self-end md:self-center shrink-0">
-                  <Button
-                    onClick={() => handleToggleAutoReview(repo.id, repo.auto_review)}
-                    variant={repo.auto_review ? 'subtle' : 'secondary'}
-                    size="sm"
-                  >
-                    {repo.auto_review ? 'Auto-Review ON' : 'Auto-Review OFF'}
-                  </Button>
+                  <div className="flex flex-col items-end gap-1">
+                    <Button
+                      onClick={() => handleToggleAutoReview(repo.id, repo.auto_review)}
+                      variant={repo.auto_review && repo.installation_id ? 'subtle' : 'secondary'}
+                      size="sm"
+                      disabled={!repo.installation_id}
+                      title={!repo.installation_id ? 'Auto-review requires GitHub App installation' : undefined}
+                    >
+                      {repo.installation_id
+                        ? repo.auto_review
+                          ? 'Auto-Review ON'
+                          : 'Auto-Review OFF'
+                        : 'Auto-Review Unavailable'}
+                    </Button>
+                    {!repo.installation_id && (
+                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                        App link required
+                      </span>
+                    )}
+                  </div>
                   <a
                     href={`https://github.com/${repo.full_name}`}
                     target="_blank"

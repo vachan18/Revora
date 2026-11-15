@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { SeverityIndicator } from '@/components/shared/severity-indicator'
 import { Tabs } from '@/components/ui/tabs'
@@ -18,8 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
 import { formatRelativeTime } from '@/lib/utils'
-import { pullRequestApi, repositoryApi } from '@/services/api'
-import type { PullRequest, Repository } from '@/types'
+import { pullRequestApi, repositoryApi, reviewApi } from '@/services/api'
+import type { PullRequest, Repository, ReviewRun } from '@/types'
 
 export const PullRequestsPage: React.FC = () => {
   const [pullRequests, setPullRequests] = useState<PullRequest[]>([])
@@ -35,15 +36,42 @@ export const PullRequestsPage: React.FC = () => {
     setIsLoading(true)
     setErrorMessage(null)
     try {
-      const [prsRes, reposRes] = await Promise.all([
+      const [prsRes, reposRes, reviewsRes] = await Promise.all([
         pullRequestApi.list({ page_size: 50 }),
         repositoryApi.list({ page_size: 50 }).catch(() => ({ items: [], total: 0 })),
+        reviewApi.list({ page_size: 100 }).catch(() => ({ items: [], total: 0 })),
       ])
 
       const rawRepos = (reposRes as any)?.items || (reposRes as any)?.data || []
       const repoMap = new Map<string, any>()
       rawRepos.forEach((r: any) => repoMap.set(r.id, r))
       setRepositories(rawRepos as Repository[])
+
+      const rawReviews = (reviewsRes as any)?.items || (reviewsRes as any)?.data || []
+      const reviewsByPR = new Map<string, ReviewRun[]>()
+      rawReviews.forEach((r: any) => {
+        const prId = r.pull_request_id
+        if (!reviewsByPR.has(prId)) reviewsByPR.set(prId, [])
+        reviewsByPR.get(prId)!.push({
+          id: r.id,
+          pull_request_id: r.pull_request_id,
+          status: r.status || 'completed',
+          conclusion: r.conclusion,
+          trigger: 'auto',
+          ai_provider: r.ai_provider || 'groq',
+          ai_model: r.ai_model || 'llama-3.3-70b-versatile',
+          started_at: r.created_at || new Date().toISOString(),
+          completed_at: r.updated_at || null,
+          duration_ms: r.duration_ms || 1200,
+          total_findings: r.total_findings || 0,
+          critical_count: r.critical_findings || 0,
+          high_count: r.high_findings || 0,
+          medium_count: 0,
+          low_count: 0,
+          summary: r.summary || null,
+          findings: [],
+        })
+      })
 
       const rawPRs = prsRes?.items || prsRes?.data || []
       const mapped: PullRequest[] = rawPRs.map((p: any) => {
@@ -68,13 +96,15 @@ export const PullRequestsPage: React.FC = () => {
             min_file_changes: 1,
             excluded_paths: [],
             severity_threshold: 'low',
-            ai_provider: 'gemini',
-            ai_model: 'gemini-2.5-pro',
+            ai_provider: 'groq',
+            ai_model: 'llama-3.3-70b-versatile',
           },
           created_at: p.created_at,
           updated_at: p.updated_at,
           last_activity_at: p.updated_at,
         }
+
+        const prRuns = reviewsByPR.get(p.id) || []
 
         return {
           id: p.id,
@@ -94,7 +124,7 @@ export const PullRequestsPage: React.FC = () => {
           deletions: 12,
           commits: 2,
           labels: ['reviewed'],
-          review_runs: [],
+          review_runs: prRuns,
           created_at: p.created_at,
           updated_at: p.updated_at,
           merged_at: p.state === 'merged' ? p.updated_at : null,
@@ -187,10 +217,10 @@ export const PullRequestsPage: React.FC = () => {
             <button
               key={s}
               onClick={() => setSeverityFilter(key)}
-              className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'bg-surface text-ink-secondary border border-border hover:bg-violet-soft hover:text-ink'
+                  ? 'bg-[#1F2023] text-white dark:bg-[#E5E5E6] dark:text-[#08090A] shadow-xs'
+                  : 'bg-surface text-ink-secondary border border-border hover:bg-black/5 dark:hover:bg-white/5 hover:text-ink'
               }`}
             >
               {s}
@@ -202,7 +232,7 @@ export const PullRequestsPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-5 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -246,6 +276,27 @@ export const PullRequestsPage: React.FC = () => {
                         {pr.title}
                       </Link>
                       <StatusBadge status={latestRun ? latestRun.status : pr.state} />
+                      {latestRun ? (
+                        latestRun.status === 'completed' ? (
+                          latestRun.critical_count > 0 ? (
+                            <Badge variant="error" size="sm">
+                              Gate: Blocked ({latestRun.critical_count} Critical)
+                            </Badge>
+                          ) : (
+                            <Badge variant="success" size="sm">
+                              Gate: Passed ({latestRun.total_findings} findings)
+                            </Badge>
+                          )
+                        ) : (
+                          <Badge variant="violet" size="sm">
+                            Review {latestRun.status}
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge variant="outline" size="sm">
+                          Awaiting Review
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">

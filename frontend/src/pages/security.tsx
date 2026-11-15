@@ -215,7 +215,7 @@ export const SecurityPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-3 shadow-card">
+            <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-3 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -229,12 +229,16 @@ export const SecurityPage: React.FC = () => {
         />
       ) : filteredFindings.length === 0 ? (
         <EmptyState
-          icon={<ShieldCheck className="w-6 h-6 text-emerald-600" />}
-          title={search || severityFilter !== 'all' ? 'No matching security findings' : 'Zero Security Vulnerabilities'}
+          icon={<ShieldCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />}
+          title={
+            search || severityFilter !== 'all' || statusFilter !== 'all'
+              ? 'No matching security findings'
+              : 'No Open Security Vulnerabilities Cataloged'
+          }
           description={
-            search || severityFilter !== 'all'
-              ? 'No security findings match the active search and severity filters.'
-              : 'All repositories and pull requests are clean. No active CWE vulnerabilities or secret leaks detected.'
+            search || severityFilter !== 'all' || statusFilter !== 'all'
+              ? 'No security findings match the active search or severity filters. Reset filters to inspect all findings.'
+              : 'Zero active CWE vulnerabilities or exposed secrets currently cataloged across monitored branches. Automated SAST engines and AI models will catalog detections as pull requests are audited.'
           }
         />
       ) : (

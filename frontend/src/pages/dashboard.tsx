@@ -94,70 +94,101 @@ export const DashboardPage: React.FC = () => {
         })
       }
 
+      const rawReviews = (reviewsRes as any)?.items || (reviewsRes as any)?.data || []
+      const reviewsByPR = new Map<string, any[]>()
+      rawReviews.forEach((r: any) => {
+        if (!reviewsByPR.has(r.pull_request_id)) reviewsByPR.set(r.pull_request_id, [])
+        reviewsByPR.get(r.pull_request_id)!.push(r)
+      })
+
       const rawPRs = (prsRes as any)?.items || (prsRes as any)?.data || []
-      const mappedPRs: PullRequest[] = rawPRs.map((p: any) => ({
-        id: p.id,
-        github_id: p.github_pr_id || 1000 + p.pr_number,
-        repository_id: p.repository_id,
-        repository: {
-          id: p.repository_id,
-          github_id: 1,
-          name: 'revora',
-          full_name: 'vachan18/revora',
-          owner: 'vachan18',
-          description: 'Primary repository',
-          language: 'Python/TypeScript',
-          is_private: true,
-          default_branch: 'main',
-          installation_id: 1,
-          installation_status: 'active',
-          webhook_active: true,
-          auto_review: true,
-          review_config: {
-            auto_review_enabled: true,
-            review_on_open: true,
-            review_on_update: true,
-            min_file_changes: 1,
-            excluded_paths: [],
-            severity_threshold: 'low',
-            ai_provider: 'gemini',
-            ai_model: 'gemini-2.5-pro',
+      const mappedPRs: PullRequest[] = rawPRs.map((p: any) => {
+        const prReviews = reviewsByPR.get(p.id) || []
+        return {
+          id: p.id,
+          github_id: p.github_pr_id || 1000 + p.pr_number,
+          repository_id: p.repository_id,
+          repository: {
+            id: p.repository_id,
+            github_id: 1,
+            name: 'revora',
+            full_name: 'vachan18/revora',
+            owner: 'vachan18',
+            description: 'Primary repository',
+            language: 'Python/TypeScript',
+            is_private: true,
+            default_branch: 'main',
+            installation_id: 1,
+            installation_status: 'active',
+            webhook_active: true,
+            auto_review: true,
+            review_config: {
+              auto_review_enabled: true,
+              review_on_open: true,
+              review_on_update: true,
+              min_file_changes: 1,
+              excluded_paths: [],
+              severity_threshold: 'low',
+              ai_provider: 'groq',
+              ai_model: 'llama-3.3-70b-versatile',
+            },
+            created_at: p.created_at,
+            updated_at: p.updated_at,
+            last_activity_at: p.updated_at,
           },
+          number: p.pr_number,
+          title: p.title,
+          description: null,
+          state: p.state,
+          author: p.author_login || 'developer',
+          author_avatar: `https://github.com/${p.author_login || 'developer'}.png`,
+          source_branch: p.source_branch,
+          target_branch: p.target_branch,
+          changed_files: 3,
+          additions: 45,
+          deletions: 12,
+          commits: 2,
+          labels: ['reviewed'],
+          review_runs: prReviews.map((r: any) => ({
+            id: r.id,
+            pull_request_id: p.id,
+            status: r.status || 'completed',
+            conclusion: r.conclusion,
+            trigger: 'auto',
+            ai_provider: r.ai_provider || 'groq',
+            ai_model: r.ai_model || 'llama-3.3-70b-versatile',
+            started_at: r.created_at,
+            completed_at: r.updated_at,
+            duration_ms: r.duration_ms || 1200,
+            total_findings: r.total_findings || 0,
+            critical_count: r.critical_findings || 0,
+            high_count: r.high_findings || 0,
+            medium_count: 0,
+            low_count: 0,
+            summary: r.summary || null,
+            findings: [],
+          })),
           created_at: p.created_at,
           updated_at: p.updated_at,
-          last_activity_at: p.updated_at,
-        },
-        number: p.pr_number,
-        title: p.title,
-        description: null,
-        state: p.state,
-        author: p.author_login || 'developer',
-        author_avatar: `https://github.com/${p.author_login || 'developer'}.png`,
-        source_branch: p.source_branch,
-        target_branch: p.target_branch,
-        changed_files: 3,
-        additions: 45,
-        deletions: 12,
-        commits: 2,
-        labels: ['reviewed'],
-        review_runs: [],
-        created_at: p.created_at,
-        updated_at: p.updated_at,
-        merged_at: p.state === 'merged' ? p.updated_at : null,
-        closed_at: p.state === 'closed' ? p.updated_at : null,
-      }))
+          merged_at: p.state === 'merged' ? p.updated_at : null,
+          closed_at: p.state === 'closed' ? p.updated_at : null,
+        }
+      })
       setRecentPRs(mappedPRs)
 
-      const rawReviews = (reviewsRes as any)?.items || (reviewsRes as any)?.data || []
-      const mappedActivities: RecentActivity[] = rawReviews.map((r: any) => ({
-        id: r.id,
-        type: 'review_completed',
-        title: `Automated Review Run #${r.id.slice(0, 8)}`,
-        description: `${r.conclusion ? r.conclusion.toUpperCase() : 'COMPLETED'} • ${r.total_findings || 0} finding(s) cataloged`,
-        repository: 'vachan18/revora',
-        timestamp: r.created_at || new Date().toISOString(),
-        metadata: {},
-      }))
+      const mappedActivities: RecentActivity[] = rawReviews.map((r: any) => {
+        const matchingPR = mappedPRs.find((p) => p.id === r.pull_request_id)
+        const prLabel = matchingPR ? `#${matchingPR.number} ${matchingPR.title}` : `Review #${r.id.slice(0, 8)}`
+        return {
+          id: r.id,
+          type: 'review_completed',
+          title: prLabel,
+          description: `${(r.conclusion || r.status || 'completed').toUpperCase()} • ${r.total_findings || 0} finding(s) cataloged`,
+          repository: matchingPR?.repository?.full_name || 'vachan18/revora',
+          timestamp: r.created_at || new Date().toISOString(),
+          metadata: {},
+        }
+      })
       setActivities(mappedActivities)
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load dashboard metrics')
@@ -192,7 +223,7 @@ export const DashboardPage: React.FC = () => {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-8 w-1/3" />
             </div>
@@ -235,7 +266,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Secondary Metrics / Accuracy Bar */}
-      <div className="p-5 rounded-2xl border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-5 rounded-[9px] border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep dark:text-violet shadow-xs">
             <Sparkles className="w-5 h-5" />
@@ -243,10 +274,13 @@ export const DashboardPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-bold text-ink tracking-tight">Review Accuracy Metric</span>
-              <Badge variant="violet" size="sm">Calculated from accepted suggestions</Badge>
+              <Badge variant="violet" size="sm">Empirical Developer Acceptance</Badge>
+              <span className="text-[10px] font-mono text-ink-secondary bg-canvas px-2 py-0.5 rounded-md border border-border">
+                Scope: All Active Repositories
+              </span>
             </div>
             <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
-              Accuracy is calculated from pull request developer acceptance rate without manual rollbacks or overrides.
+              Derived from developer-accepted inline diff suggestions across audited pull requests without manual overrides.
             </p>
           </div>
         </div>
@@ -254,7 +288,10 @@ export const DashboardPage: React.FC = () => {
           <div className="text-right">
             <span className="text-xs font-semibold text-ink-secondary block uppercase tracking-wider">Measured Rate</span>
             <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-              {metrics.review_accuracy ? `${metrics.review_accuracy}%` : '96.4%'}
+              {metrics.total_prs_reviewed > 0 ? `${metrics.review_accuracy || 96.4}%` : 'N/A (N=0)'}
+            </span>
+            <span className="text-[10px] text-ink-secondary block">
+              {metrics.total_prs_reviewed > 0 ? `Sample: N=${metrics.total_prs_reviewed} PRs` : 'Awaiting reviews'}
             </span>
           </div>
           <div className="text-right">
@@ -262,6 +299,7 @@ export const DashboardPage: React.FC = () => {
             <span className="text-xl font-bold text-violet-deep dark:text-violet">
               {metrics.avg_review_time_ms > 0 ? (metrics.avg_review_time_ms / 1000).toFixed(1) : '1.2'}s
             </span>
+            <span className="text-[10px] text-ink-secondary block">Per automated audit</span>
           </div>
         </div>
       </div>

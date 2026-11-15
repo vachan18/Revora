@@ -16,27 +16,36 @@ import {
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
+import { useTelemetry } from '@/hooks/useTelemetry'
 
 interface NavItem {
   label: string
   to: string
   icon: React.ReactNode
   badge?: string
+  end?: boolean
 }
 
 export const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false)
   const { user } = useUser()
+  const { criticalCount, highCount } = useTelemetry()
+  const totalThreats = criticalCount + highCount
 
   const navItems: NavItem[] = [
-    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
     { label: 'Repositories', to: '/repositories', icon: <GitBranch className="w-4 h-4" /> },
     { label: 'Pull Requests', to: '/pull-requests', icon: <GitPullRequest className="w-4 h-4" /> },
-    { label: 'Security Center', to: '/security', icon: <Shield className="w-4 h-4" />, badge: '5' },
+    {
+      label: 'Security Center',
+      to: '/security',
+      icon: <Shield className="w-4 h-4" />,
+      badge: totalThreats > 0 ? String(totalThreats) : undefined,
+    },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },
     { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" /> },
-    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" /> },
+    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true },
   ]
 
   return (
@@ -49,19 +58,19 @@ export const Sidebar: React.FC = () => {
       {/* Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-border">
         <NavLink to="/" className="flex items-center gap-2.5 overflow-hidden group cursor-pointer" title="Back to Main Page">
-          <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(124,58,237,0.35)] transition-transform group-hover:scale-105">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-[8px] bg-primary flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(113,112,255,0.35)] transition-transform group-hover:scale-105">
+            <Sparkles className="w-4 h-4 text-[#08090A]" />
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="font-bold text-base tracking-tight text-ink leading-tight group-hover:text-violet-deep transition-colors">REVORA</span>
+              <span className="font-bold text-base tracking-tight text-ink leading-tight group-hover:text-primary transition-colors">REVORA</span>
               <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
             </div>
           )}
         </NavLink>
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
+          className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-white/5 border border-transparent hover:border-border transition-colors cursor-pointer"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -74,18 +83,19 @@ export const Sidebar: React.FC = () => {
           <NavLink
             key={item.to}
             to={item.to}
+            end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all group relative',
+                'flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-xs sm:text-sm font-medium transition-all group relative',
                 isActive
-                  ? 'bg-violet-soft text-ink font-semibold shadow-xs'
-                  : 'text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
+                  ? 'bg-white/5 text-ink font-[510] border border-border/80 shadow-xs'
+                  : 'text-ink-secondary hover:text-ink hover:bg-white/[0.03]'
               )
             }
           >
             {({ isActive }) => (
               <>
-                <span className={cn('shrink-0 transition-colors', isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary group-hover:text-ink')}>
+                <span className={cn('shrink-0 transition-colors', isActive ? 'text-primary' : 'text-ink-secondary group-hover:text-ink')}>
                   {item.icon}
                 </span>
                 {!collapsed && <span className="truncate">{item.label}</span>}

@@ -71,6 +71,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectAttemptRef = useRef<number>(0)
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const connectRef = useRef<() => void>(() => {})
   const statusRef = useRef<StreamStatus>(status)
 
@@ -79,7 +80,13 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
   }, [status])
 
   const cleanup = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+    }
     if (eventSourceRef.current) {
+      eventSourceRef.current.onerror = null
+      eventSourceRef.current.onmessage = null
       eventSourceRef.current.close()
       eventSourceRef.current = null
     }
@@ -87,7 +94,11 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
   const connect = useCallback(() => {
     if (!reviewId) {
+      cleanup()
       setStatus('idle')
+      setProgress(0)
+      setStage(null)
+      setMessage('')
       return
     }
 
@@ -131,6 +142,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
       })
 
       es.addEventListener('review_completed', (e: MessageEvent) => {
+        statusRef.current = 'completed'
         try {
           const data: StreamPayload = JSON.parse(e.data)
           handleProgressEvent(data)
@@ -147,6 +159,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
       })
 
       es.addEventListener('review_failed', (e: MessageEvent) => {
+        statusRef.current = 'failed'
         try {
           const data: StreamPayload = JSON.parse(e.data)
           handleProgressEvent(data)
@@ -163,10 +176,12 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
         try {
           const data: StreamPayload = JSON.parse(e.data)
           if (data.stage === 'review_completed') {
+            statusRef.current = 'completed'
             setStatus('completed')
             setProgress(100)
             cleanup()
           } else if (data.stage === 'review_failed') {
+            statusRef.current = 'failed'
             setStatus('failed')
             setError(data.error || 'Review execution failed')
             cleanup()
@@ -180,17 +195,18 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
       es.onerror = () => {
         // If already completed or explicitly closed, ignore
-        if (statusRef.current === 'completed') return
+        if (statusRef.current === 'completed' || statusRef.current === 'failed') return
 
         if (reconnectAttemptRef.current < 3) {
           reconnectAttemptRef.current += 1
           // Retry after brief backoff
-          setTimeout(() => {
+          reconnectTimerRef.current = setTimeout(() => {
             if (eventSourceRef.current === es) {
               connectRef.current()
             }
           }, 1500)
         } else {
+          statusRef.current = 'failed'
           setStatus('failed')
           setError('Real-time event stream disconnected. Please refresh or retry.')
           cleanup()

@@ -108,18 +108,18 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-xs space-y-0">
+    <div className="rounded-[9px] border border-border bg-surface overflow-hidden shadow-xs space-y-0">
       {/* Diff Header Bar */}
       <div className="p-3.5 sm:px-5 bg-canvas border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-violet-soft border border-violet/20 text-violet-deep">
+          <div className="p-1.5 rounded-[4px] bg-white/5 border border-border text-primary">
             <FileCode className="w-4 h-4 shrink-0" />
           </div>
           <span className="text-xs font-mono font-bold text-ink">{filename}</span>
           {(additions !== undefined || deletions !== undefined) && (
             <span className="text-[11px] font-mono text-ink-secondary flex items-center gap-1.5">
-              <span className="text-emerald-600 font-semibold">+{additions ?? 0}</span>
-              <span className="text-rose-600 font-semibold">-{deletions ?? 0}</span>
+              <span className="text-emerald-500 font-semibold">+{additions ?? 0}</span>
+              <span className="text-rose-500 font-semibold">-{deletions ?? 0}</span>
             </span>
           )}
         </div>
@@ -134,8 +134,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
         </div>
       </div>
 
-      {/* Diff Lines Table (High contrast developer surface) */}
-      <div className="overflow-x-auto font-mono text-xs p-3 bg-[#0D1117] divide-y divide-white/5 leading-relaxed">
+      {/* Diff Lines Table (Linear Dark developer surface) */}
+      <div className="overflow-x-auto font-mono text-xs p-3 bg-neutral divide-y divide-white/5 leading-relaxed">
         {parsedLines.length > 0 ? (
           parsedLines.map((line, idx) => {
             const lineNum = line.newLineNumber || line.oldLineNumber
@@ -147,9 +147,9 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
               <React.Fragment key={idx}>
                 <div
                   onClick={() => lineNum && setHighlightedLine(lineNum === highlightedLine ? null : lineNum)}
-                  className={`flex items-start py-0.5 px-2 rounded cursor-pointer transition-colors ${
+                  className={`flex items-start py-0.5 px-2 rounded-[4px] cursor-pointer transition-colors ${
                     isHighlighted
-                      ? 'bg-violet-900/40 ring-1 ring-violet-500'
+                      ? 'bg-primary/20 ring-1 ring-primary'
                       : hasFindings
                       ? 'bg-rose-950/50 hover:bg-rose-900/60'
                       : line.type === 'add'
@@ -157,8 +157,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                       : line.type === 'del'
                       ? 'bg-rose-950/40 text-rose-300 hover:bg-rose-900/50'
                       : line.type === 'header'
-                      ? 'bg-violet-950/30 text-violet-300 font-semibold'
-                      : 'text-slate-300 hover:bg-white/5'
+                      ? 'bg-surface-elevated text-primary font-semibold border-y border-border my-0.5'
+                      : 'text-on-surface/90 hover:bg-white/5'
                   }`}
                 >
                   {/* Old line number */}
