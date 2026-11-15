@@ -49,5 +49,11 @@ test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
     // Verify dark mode is applied again
     await expect(html).toHaveClass(/dark/)
     await expect(html).toHaveAttribute('data-theme', 'dark')
+
+    // Verify clicking REVORA brand header navigates to the main page ('/')
+    const brandLink = page.locator('aside a[title="Back to Main Page"]')
+    await expect(brandLink).toBeVisible()
+    await brandLink.click()
+    await expect(page).toHaveURL('/')
   })
 })

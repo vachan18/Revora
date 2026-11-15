@@ -13,12 +13,12 @@ export const LandingPage: React.FC = () => {
 
       {/* Navigation */}
       <header className="h-20 border-b border-border/80 px-6 md:px-12 flex items-center justify-between max-w-7xl w-full mx-auto backdrop-blur-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-violet-deep flex items-center justify-center shadow-[0_2px_12px_rgba(124,58,237,0.35)]">
+        <Link to="/" className="flex items-center gap-3 group cursor-pointer" title="REVORA">
+          <div className="w-9 h-9 rounded-xl bg-violet-deep flex items-center justify-center shadow-[0_2px_12px_rgba(124,58,237,0.35)] transition-transform group-hover:scale-105">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-xl tracking-tight text-ink">REVORA</span>
-        </div>
+          <span className="font-bold text-xl tracking-tight text-ink group-hover:text-violet-deep transition-colors">REVORA</span>
+        </Link>
         <div className="flex items-center gap-3">
           <ThemeToggle />
           <Link to="/auth">
