@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.exceptions import AuthenticationError
 from app.core.logging import logger
 from app.integrations.github import github_service
@@ -356,20 +357,32 @@ class WebhookService:
 
             # 4. Dispatch background review job execution to publish review to GitHub
             if created_job and job:
-                import asyncio
-
-                from app.core.database import AsyncSessionLocal
-
-                async def _run_publisher(j_id: str):
+                dispatched_celery = False
+                # Attempt Celery worker dispatch if explicitly enabled or in hosted UAT/production container
+                if settings.USE_CELERY and settings.ENVIRONMENT in ("uat", "production", "prod"):
                     try:
-                        async with AsyncSessionLocal() as bg_session:
-                            from app.services.github_review_publisher import GitHubReviewPublisher
-                            publisher = GitHubReviewPublisher(bg_session)
-                            await publisher.execute_review_job(j_id)
+                        from app.workers.tasks import process_review_job
+                        process_review_job.delay(job.id, repo.id, pr.id)
+                        dispatched_celery = True
+                        logger.info(f"Dispatched review job {job.id} to Celery background worker.")
                     except Exception as exc:
-                        logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
+                        logger.warning(f"Failed to dispatch to Celery worker: {exc}. Falling back to asyncio.")
 
-                asyncio.create_task(_run_publisher(job.id))
+                if not dispatched_celery:
+                    import asyncio
+
+                    from app.core.database import AsyncSessionLocal
+
+                    async def _run_publisher(j_id: str):
+                        try:
+                            async with AsyncSessionLocal() as bg_session:
+                                from app.services.github_review_publisher import GitHubReviewPublisher
+                                publisher = GitHubReviewPublisher(bg_session)
+                                await publisher.execute_review_job(j_id)
+                        except Exception as exc:
+                            logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
+
+                    asyncio.create_task(_run_publisher(job.id))
 
             return {
                 "repository": repo_full_name,

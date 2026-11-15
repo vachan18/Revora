@@ -51,10 +51,14 @@ ENV PYTHONUNBUFFERED=1 \
     APP_HOST=0.0.0.0 \
     APP_PORT=8000
 
-# Copy application code and database migration files
+# Copy application code, scripts, and database migration files
 COPY --chown=revora:revora app/ /app/app/
+COPY --chown=revora:revora scripts/ /app/scripts/
 COPY --chown=revora:revora alembic/ /app/alembic/
 COPY --chown=revora:revora alembic.ini /app/alembic.ini
+
+# Ensure entrypoint is executable
+RUN chmod +x /app/scripts/entrypoint.sh
 
 # Switch to non-root user
 USER revora
@@ -65,4 +69,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health/live || exit 1
 
-ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["/app/scripts/entrypoint.sh"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

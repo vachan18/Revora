@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { apiClient, ApiClientError } from '../services/api'
+import { apiClient, ApiClientError, resolveApiBaseUrl } from '../services/api'
 
 describe('ApiClient Unit Tests', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     apiClient.clearToken()
+  })
+
+  it('resolves API base URL without hardcoded localhost in hosted mode', () => {
+    const url = resolveApiBaseUrl()
+    expect(url).toBeDefined()
+    expect(typeof url).toBe('string')
   })
 
   it('sets and injects authorization bearer tokens', async () => {

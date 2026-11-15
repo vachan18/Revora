@@ -9,8 +9,6 @@ services:
       POSTGRES_USER: ${UAT_POSTGRES_USER:-revora_uat_user}
       POSTGRES_PASSWORD: ${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${UAT_POSTGRES_DB:-revora_uat_db}
-    ports:
-      - "5433:5432"
     volumes:
       - postgres_uat_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,8 +24,6 @@ services:
     container_name: revora-redis-uat
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}", "--appendonly", "yes"]
-    ports:
-      - "6380:6379"
     volumes:
       - redis_uat_data:/data
     healthcheck:
@@ -45,13 +41,17 @@ services:
     container_name: revora-backend-uat
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - ENVIRONMENT=uat
       - APP_HOST=0.0.0.0
       - APP_PORT=8000
-      - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
+      - AUTO_MIGRATE=true
+      - USE_CELERY=true
+      - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
       - REDIS_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_BROKER_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
       - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
       - FRONTEND_URL=${UAT_FRONTEND_URL:-https://uat.revora.dev}
       - UAT_DOMAIN=${UAT_DOMAIN:-uat.revora.dev}
@@ -74,6 +74,36 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    networks:
+      revora-uat-net:
+        aliases:
+          - backend
+
+  worker-uat:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-worker-uat
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info"]
+    environment:
+      - ENVIRONMENT=uat
+      - AUTO_MIGRATE=false
+      - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
+      - REDIS_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_BROKER_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - GITHUB_APP_ID=${UAT_GITHUB_APP_ID}
+      - GITHUB_PRIVATE_KEY=${UAT_GITHUB_PRIVATE_KEY}
+      - GITHUB_WEBHOOK_SECRET=${UAT_GITHUB_WEBHOOK_SECRET}
+    depends_on:
+      postgres-uat:
+        condition: service_healthy
+      redis-uat:
+        condition: service_healthy
     networks:
       - revora-uat-net
 

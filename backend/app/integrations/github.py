@@ -25,8 +25,8 @@ class GitHubService:
         self._token_cache: Dict[int, Tuple[str, float]] = {}
 
     def _load_private_key(self) -> Optional[str]:
-        if settings.GITHUB_APP_PRIVATE_KEY:
-            return settings.GITHUB_APP_PRIVATE_KEY
+        if settings.effective_github_private_key:
+            return settings.effective_github_private_key
 
         if settings.GITHUB_APP_PRIVATE_KEY_PATH and os.path.exists(settings.GITHUB_APP_PRIVATE_KEY_PATH):
             try:
