@@ -42,7 +42,7 @@ class MockAIProvider(BaseAIProvider):
         findings = []
 
         # Check for simulated bugs
-        if "division by zero" in prompt.lower() or "/ 0" in prompt:
+        if "division by zero" in prompt.lower() or "/ 0" in prompt or "denominator" in prompt.lower():
             findings.append({
                 "category": "bug",
                 "severity": "high",
@@ -57,6 +57,23 @@ class MockAIProvider(BaseAIProvider):
                 "confidence_score": 0.95,
                 "validation_status": "validated",
                 "remediation_snippet": "if denominator == 0:\n    raise ValueError('Denominator cannot be zero')"
+            })
+
+        if "items[len(items)]" in prompt or "off-by-one" in prompt.lower() or ("len(" in prompt and "[len(" in prompt):
+            findings.append({
+                "category": "bug",
+                "severity": "medium",
+                "file_path": self._extract_first_file(prompt),
+                "line_start": self._extract_first_line(prompt, default=6),
+                "line_end": self._extract_first_line(prompt, default=6),
+                "title": "Off-by-One Array Indexing",
+                "description": "Array indexed with length rather than length - 1 causing IndexError.",
+                "technical_evidence": "items[len(items)] accesses index equal to length.",
+                "potential_impact": "IndexError raised at runtime when accessing list.",
+                "suggested_remediation": "Access items[len(items) - 1] or items[-1].",
+                "confidence_score": 0.95,
+                "validation_status": "validated",
+                "remediation_snippet": "return items[-1]"
             })
 
         # Check for simulated security issues
@@ -95,7 +112,7 @@ class MockAIProvider(BaseAIProvider):
             })
 
         # Check for simulated performance issues
-        if "n+1" in prompt.lower() or "for item in" in prompt.lower() and "query" in prompt.lower():
+        if "n+1" in prompt.lower() or ("for item in" in prompt.lower() and "query" in prompt.lower()) or ("for user in" in prompt.lower() and "db.query" in prompt.lower()):
             findings.append({
                 "category": "performance",
                 "severity": "medium",
@@ -110,6 +127,41 @@ class MockAIProvider(BaseAIProvider):
                 "confidence_score": 0.90,
                 "validation_status": "validated",
                 "remediation_snippet": "records = db.query(Item).filter(Item.id.in_(item_ids)).all()"
+            })
+
+        if "+= line" in prompt or "output_text +=" in prompt or "string concatenation" in prompt.lower():
+            findings.append({
+                "category": "performance",
+                "severity": "medium",
+                "file_path": self._extract_first_file(prompt),
+                "line_start": self._extract_first_line(prompt, default=7),
+                "line_end": self._extract_first_line(prompt, default=8),
+                "title": "Quadratic String Concatenation in Loop",
+                "description": "Repeated string concatenation inside loop allocates O(N^2) memory buffers.",
+                "technical_evidence": "String concatenation in loop.",
+                "potential_impact": "Severe memory churn and latency regression on large payloads.",
+                "suggested_remediation": "Collect strings in a list and use ''.join(chunks).",
+                "confidence_score": 0.92,
+                "validation_status": "validated",
+                "remediation_snippet": "return ''.join(chunks)"
+            })
+
+        # Check for simulated code quality issues
+        if "process_all_orders" in prompt or "complex function" in prompt.lower() or "too many branches" in prompt.lower():
+            findings.append({
+                "category": "code_quality",
+                "severity": "low",
+                "file_path": self._extract_first_file(prompt),
+                "line_start": self._extract_first_line(prompt, default=1),
+                "line_end": self._extract_first_line(prompt, default=30),
+                "title": "High Cognitive Complexity and Function Smells",
+                "description": "Function contains deeply nested conditionals and exceeds single responsibility principles.",
+                "technical_evidence": "Multiple branching conditions and length exceeding standard thresholds.",
+                "potential_impact": "Increased maintenance difficulty and heightened probability of regression bugs.",
+                "suggested_remediation": "Decompose into smaller focused helper functions with targeted responsibilities.",
+                "confidence_score": 0.88,
+                "validation_status": "validated",
+                "remediation_snippet": "def process_all_orders():\n    validate_orders()\n    dispatch_orders()"
             })
 
         if not json_mode:

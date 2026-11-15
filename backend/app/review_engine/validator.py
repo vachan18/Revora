@@ -220,7 +220,13 @@ class FindingValidator:
             else:
                 seen_keys[key] = finding
 
-        return list(seen_keys.values())
+        initial_merged = list(seen_keys.values())
+        try:
+            from app.review_engine.deduplication import SemanticDeduplicator
+            return SemanticDeduplicator().deduplicate(initial_merged)
+        except Exception as err:
+            logger.warning(f"Semantic deduplication fallback: {err}")
+            return initial_merged
 
     @classmethod
     def calculate_summary(
