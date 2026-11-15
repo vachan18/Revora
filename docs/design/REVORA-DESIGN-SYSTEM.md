@@ -149,3 +149,17 @@ Code / Monospace  : 13px / 20.0px / JetBrains Mono
 - **Four-Stage Workflow Progression**: Visualizes the end-to-end pull request review lifecycle (`01 GitHub Pull Request` → `02 Code Analysis` → `03 REVORA AI` → `04 Review Findings`).
 - **Product Intelligence Matrix**: Showcases root cause analysis, evidence-backed call graphs, verified drop-in patches, and backward compatibility checks.
 - **Accessibility & Motion Restraint**: Motion animations respect `prefers-reduced-motion` at the CSS and component levels, with high-contrast text ratios exceeding WCAG 2.2 AA standards.
+
+---
+
+## 10. The Intelligent Code Universe — Authentication & Identity Architecture
+
+### 10.1 Layout Defect Resolution
+The legacy authentication screen suffered from a layout defect where content was restricted to a narrow `max-w-md` (448px) column centered on the screen, creating unutilized empty space across high-resolution displays.
+
+**Architectural Resolution:**
+- **Split-Screen Grid Layout (`lg:grid-cols-2`)**: Fills 100% of viewport width and height across modern displays without cramped constraints.
+- **Left Panel (Cosmic Brand Environment)**: Deep electric violet and indigo cosmos (`#0B0726` to `#251068`) with layered radial glows, floating glass PR cards (`PR #128`, `PR #132`, `PR #135`), interactive SQL injection vulnerability remediation preview (`Apply Fix` / `Revert Diff`), and animated glowing circuit branch connections to `Resolved ✓` state.
+- **Right Panel (Focused Authentication)**: Deep midnight canvas (`#090A0E`) with high-contrast inputs (`#14121E`), large white "Sign in with GitHub" CTA with filled Octocat mark, password visibility toggle, forgot password recovery dialog, seamless Sign In / Sign Up mode switcher, and instant Demo Workspace mode.
+- **Mobile Adaptability**: On mobile and tablet screens, the layout collapses gracefully into a clean, single-column authentication experience with a compact brand bar and full touch accessibility.
+- **Zero Execution Sandbox Guarantee**: Communicates untrusted code safety invariants prominently on the auth surface.

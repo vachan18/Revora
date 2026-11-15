@@ -1,24 +1,54 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Sparkles, ArrowLeft, ExternalLink, Key, Play, ShieldAlert, CheckCircle2, Lock, Mail } from 'lucide-react'
-import { GithubIcon } from '@/components/ui/icons'
+import { motion, useReducedMotion } from 'motion/react'
+import {
+  ArrowLeft,
+  ExternalLink,
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  GitBranch,
+  Sparkles,
+  Zap,
+  CheckCircle2,
+  Play,
+  KeyRound,
+  Wand2,
+} from 'lucide-react'
+import { GithubFilledIcon, RevoraLogoMark } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { apiClient } from '@/services/api'
+import {
+  PR_CARDS,
+  SECURITY_FINDING,
+  FEATURE_PILLARS,
+} from './auth-data'
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [loading, setLoading] = useState(false)
-  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false)
-  const [authSuccess, setAuthSuccess] = useState(false)
+  const prefersReducedMotion = useReducedMotion()
 
-  // Direct login credentials for enterprise / testing
+  const [loading, setLoading] = useState(false)
+  const [authSuccess, setAuthSuccess] = useState(false)
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false)
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
+
+  // Form states
   const [email, setEmail] = useState('developer@revora.ai')
   const [password, setPassword] = useState('SecurePassword123!')
+  const [fullName, setFullName] = useState('Alex Vance')
+  const [showPassword, setShowPassword] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  // Interactive Fix State for the Universe preview card
+  const [fixApplied, setFixApplied] = useState(false)
 
   // Handle OAuth callback token if redirected from backend
   useEffect(() => {
@@ -29,12 +59,13 @@ export const AuthPage: React.FC = () => {
       setAuthSuccess(true)
       setTimeout(() => {
         navigate('/dashboard')
-      }, 800)
+      }, 700)
     }
   }, [searchParams, navigate])
 
   const handleGitHubLogin = async () => {
     setLoading(true)
+    setFormError(null)
     try {
       const res = await apiClient.get<{ configured: boolean; url: string | null; message: string }>('/auth/github/url')
       if (res && res.configured && res.url) {
@@ -49,16 +80,23 @@ export const AuthPage: React.FC = () => {
     }
   }
 
-  const handleEmailSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError(null)
+
+    if (!email || !password) {
+      setFormError('Please enter both email and password.')
+      return
+    }
+
     setLoading(true)
-    const sessionToken = `session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
-    apiClient.setToken(sessionToken)
-    localStorage.setItem('revora_token', sessionToken)
+    const token = `session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
+    apiClient.setToken(token)
+    localStorage.setItem('revora_token', token)
     setAuthSuccess(true)
     setTimeout(() => {
       navigate('/dashboard')
-    }, 500)
+    }, 400)
   }
 
   const handleContinueAsDemo = () => {
@@ -70,120 +108,576 @@ export const AuthPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col justify-center items-center px-4 relative selection:bg-violet/25 py-12">
-      {/* Ambient soft lavender glow in background */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-violet/20 via-violet-soft/60 to-mint/30 rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="min-h-screen w-full bg-[#090A0E] text-slate-100 flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden selection:bg-violet-600/30 selection:text-white">
+      {/* ─── LEFT PANEL: THE INTELLIGENT CODE UNIVERSE ──────────────────────────────── */}
+      <div className="relative hidden lg:flex flex-col justify-between p-10 xl:p-14 overflow-hidden bg-gradient-to-br from-[#0B0726] via-[#140C3B] to-[#251068] border-r border-[#1E173D]">
+        {/* Layered Cosmic Nebula Glows */}
+        <div
+          className="absolute -top-24 -left-24 w-[500px] h-[500px] bg-violet-600/25 rounded-full blur-[120px] pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] bg-purple-500/20 rounded-full blur-[100px] pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-28 right-0 w-[520px] h-[520px] bg-indigo-600/30 rounded-full blur-[130px] pointer-events-none"
+          aria-hidden="true"
+        />
 
-      <div className="absolute top-8 right-8">
-        <ThemeToggle />
-      </div>
+        {/* Ambient Cosmic Grid & Curved Flow Lines */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="cosmic-line-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.1" />
+              <stop offset="50%" stopColor="#A78BFA" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#C4B5FD" stopOpacity="0.1" />
+            </linearGradient>
+            <linearGradient id="branch-pulse" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#A78BFA" />
+              <stop offset="100%" stopColor="#34D399" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M -50 200 C 180 180, 260 380, 480 340 S 700 480, 850 420"
+            fill="none"
+            stroke="url(#cosmic-line-grad)"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
+          />
+          <path
+            d="M 50 120 C 220 220, 180 500, 420 540 S 680 520, 900 660"
+            fill="none"
+            stroke="url(#cosmic-line-grad)"
+            strokeWidth="1.2"
+          />
+        </svg>
 
-      <Link
-        to="/"
-        className="absolute top-8 left-8 inline-flex items-center gap-2 text-xs font-semibold text-ink-secondary hover:text-ink transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Home
-      </Link>
+        {/* Top Header: Brand Wordmark */}
+        <div className="relative z-10 flex items-center justify-between">
+          <Link
+            to="/"
+            className="group inline-flex items-center gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-xl"
+            aria-label="REVORA Home"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 via-violet-500 to-indigo-500 flex items-center justify-center text-white shadow-[0_0_24px_rgba(139,92,246,0.55)] group-hover:scale-105 transition-transform duration-200">
+              <RevoraLogoMark className="w-6 h-6" />
+            </div>
+            <span className="font-extrabold tracking-wider text-xl text-white">
+              REVORA
+            </span>
+          </Link>
 
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-violet-deep flex items-center justify-center mx-auto mb-4 shadow-[0_4px_16px_rgba(124,58,237,0.3)]">
-            <Sparkles className="w-6 h-6 text-white" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">Sign in to REVORA</h1>
-          <p className="text-xs sm:text-sm text-ink-secondary mt-1.5">
-            Connect your developer identity to start reviewing pull requests
-          </p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-xs font-medium text-violet-200/80 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-3.5 py-1.5 rounded-full transition-colors backdrop-blur-md"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to site</span>
+          </Link>
         </div>
 
-        <Card className="border-border bg-surface shadow-card p-2 rounded-2xl">
-          <CardHeader className="text-center pb-2">
-            <CardTitle className="text-lg font-bold">Authorize Access</CardTitle>
-            <CardDescription>
-              We request read access to repository diffs and write access for inline AI recommendations.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-4 pt-1">
-            {authSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
-                <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Authentication Successful!</p>
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">Redirecting to your review dashboard...</p>
+        {/* Center: The Floating Universe Artifacts */}
+        <div className="relative z-10 my-auto py-8">
+          {/* Top Row: Floating PR Cards */}
+          <div className="flex items-start justify-between gap-4 mb-6">
+            {/* PR #128 Reviewing Card */}
+            <motion.div
+              animate={prefersReducedMotion ? {} : { y: [-4, 4, -4] }}
+              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+              className="bg-white/[0.08] backdrop-blur-xl border border-white/15 rounded-2xl p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)] w-60"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300">
+                  <GitBranch className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-white tracking-wide">
+                    PR #{PR_CARDS[0].prNumber}
+                  </div>
+                  <div className="text-[11px] font-mono text-violet-200/70 truncate max-w-[140px]">
+                    {PR_CARDS[0].branch}
+                  </div>
+                </div>
               </div>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  onClick={handleGitHubLogin}
-                  isLoading={loading}
-                  variant="primary"
-                  size="lg"
-                  className="w-full gap-3 shadow-[0_2px_10px_rgba(31,32,35,0.1)]"
-                  leftIcon={<GithubIcon className="w-5 h-5" />}
-                >
-                  Continue with GitHub
-                </Button>
+              <div className="mt-3 flex items-center gap-2 bg-violet-950/60 border border-violet-500/40 px-2.5 py-1 rounded-full w-fit">
+                <span className="w-2 h-2 rounded-full bg-violet-400 animate-pulse" />
+                <span className="text-[11px] font-semibold text-violet-200">
+                  {PR_CARDS[0].label}
+                </span>
+              </div>
+            </motion.div>
 
-                <div className="relative flex items-center justify-center my-3">
-                  <div className="border-t border-border w-full" />
-                  <span className="bg-surface px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary absolute">
-                    Or Developer Sign In
+            {/* PR #132 Approved Card */}
+            <motion.div
+              animate={prefersReducedMotion ? {} : { y: [4, -4, 4] }}
+              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+              className="bg-white/[0.08] backdrop-blur-xl border border-white/15 rounded-2xl p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)] w-56"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+                  <GitBranch className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-white tracking-wide">
+                    PR #{PR_CARDS[1].prNumber}
+                  </div>
+                  <div className="text-[11px] font-mono text-violet-200/70 truncate max-w-[120px]">
+                    {PR_CARDS[1].branch}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-1.5 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-1 rounded-full w-fit">
+                <span className="text-[11px] font-bold text-emerald-300">
+                  {PR_CARDS[1].label}
+                </span>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Centerpiece: Interactive Security Finding Card */}
+          <div className="relative">
+            <motion.div
+              whileHover={{ scale: 1.01 }}
+              transition={{ duration: 0.2 }}
+              className="bg-[#120B2F]/90 backdrop-blur-2xl border border-violet-500/40 rounded-2xl p-5 shadow-[0_20px_50px_rgba(8,4,24,0.8),0_0_36px_rgba(139,92,246,0.25)] max-w-lg"
+            >
+              {/* Finding Header */}
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400">
+                    <ShieldAlert className="w-4 h-4" />
+                  </div>
+                  <span className="text-sm font-bold text-white">
+                    {SECURITY_FINDING.title}
                   </span>
                 </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-500/30">
+                  {SECURITY_FINDING.severity}
+                </span>
+              </div>
 
-                <form onSubmit={handleEmailSubmit} className="space-y-3 pt-2">
+              <p className="text-xs text-violet-200/80 mb-3.5 pl-1">
+                {SECURITY_FINDING.subtitle}
+              </p>
+
+              {/* Code Snippet */}
+              <div className="rounded-xl overflow-x-auto bg-[#0A071A] border border-white/10 font-mono text-[11px] sm:text-xs">
+                {!fixApplied ? (
+                  <div className="py-2">
+                    {SECURITY_FINDING.diffLines.map((line, idx) => (
+                      <div
+                        key={idx}
+                        className={`px-3 py-1 flex items-start gap-2 ${
+                          line.type === 'removed'
+                            ? 'bg-red-950/40 text-red-200 border-l-2 border-red-500'
+                            : 'bg-emerald-950/40 text-emerald-200 border-l-2 border-emerald-500'
+                        }`}
+                      >
+                        <span className="select-none font-bold opacity-70 shrink-0">
+                          {line.type === 'removed' ? '-' : '+'}
+                        </span>
+                        <code className="whitespace-pre">
+                          {line.code.replace(/^[+-]\s*/, '')}
+                        </code>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-2.5 bg-emerald-950/20">
+                    {SECURITY_FINDING.resolvedCode.map((line, idx) => (
+                      <div
+                        key={idx}
+                        className="px-3 py-0.5 text-emerald-200 border-l-2 border-emerald-400 font-mono flex items-start gap-2"
+                      >
+                        <span className="text-emerald-400 select-none shrink-0">✓</span>
+                        <code className="whitespace-pre">{line}</code>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Finding Footer */}
+              <div className="mt-3.5 flex items-center justify-between gap-3 pt-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/20 border border-violet-400/30 text-violet-200 text-xs font-medium">
+                  <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+                  <span>{SECURITY_FINDING.suggestionLabel}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setFixApplied(!fixApplied)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-[0_2px_12px_rgba(124,58,237,0.4)] transition-all cursor-pointer active:scale-95"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>{fixApplied ? 'Revert Diff' : 'Apply Fix'}</span>
+                </button>
+              </div>
+            </motion.div>
+
+            {/* Glowing Branch Path Connection to Resolved Status */}
+            <svg
+              className="absolute left-[380px] top-[140px] w-48 h-36 pointer-events-none overflow-visible hidden xl:block"
+              aria-hidden="true"
+            >
+              <path
+                d="M 10 20 C 60 20, 80 80, 130 90"
+                fill="none"
+                stroke="url(#branch-pulse)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                className="drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]"
+              />
+              <circle cx="10" cy="20" r="4" fill="#A78BFA" />
+              <circle cx="130" cy="90" r="4" fill="#34D399" />
+            </svg>
+
+            {/* Resolved Status Card */}
+            <motion.div
+              animate={prefersReducedMotion ? {} : { scale: fixApplied ? [1, 1.05, 1] : 1 }}
+              transition={{ duration: 0.4 }}
+              className={`absolute -right-4 -bottom-10 xl:-right-12 xl:bottom-0 bg-[#072418]/90 backdrop-blur-xl border border-emerald-500/40 rounded-2xl p-3.5 shadow-[0_12px_32px_rgba(6,78,59,0.35)] flex items-center gap-3 transition-all ${
+                fixApplied ? 'ring-2 ring-emerald-400' : ''
+              }`}
+            >
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-emerald-300">
+                  {SECURITY_FINDING.resolvedTitle}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  {SECURITY_FINDING.resolvedSubtitle}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Central Circuit Branch Node Indicator */}
+          <div className="flex items-center justify-center my-6">
+            <div className="relative flex items-center gap-4">
+              <div className="w-24 h-[1px] bg-gradient-to-r from-transparent to-violet-500/50" />
+              <div className="w-9 h-9 rounded-xl bg-violet-600/80 border border-violet-400/40 shadow-[0_0_20px_rgba(139,92,246,0.5)] flex items-center justify-center text-white">
+                <RevoraLogoMark className="w-5 h-5" />
+              </div>
+              <div className="w-24 h-[1px] bg-gradient-to-l from-transparent to-violet-500/50" />
+            </div>
+          </div>
+
+          {/* Bottom Floating PR #135 Card */}
+          <div className="flex justify-end pr-8">
+            <motion.div
+              animate={prefersReducedMotion ? {} : { y: [-3, 3, -3] }}
+              transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+              className="bg-white/[0.08] backdrop-blur-xl border border-white/15 rounded-2xl p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)] w-60"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300">
+                  <GitBranch className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-white tracking-wide">
+                    PR #{PR_CARDS[2].prNumber}
+                  </div>
+                  <div className="text-[11px] font-mono text-violet-200/70 truncate max-w-[140px]">
+                    {PR_CARDS[2].branch}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-2 bg-violet-950/60 border border-violet-500/40 px-2.5 py-1 rounded-full w-fit">
+                <span className="w-2 h-2 rounded-full bg-violet-400 animate-pulse" />
+                <span className="text-[11px] font-semibold text-violet-200">
+                  {PR_CARDS[2].label}
+                </span>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Bottom Left Copy: Brand Value Proposition */}
+        <div className="relative z-10 pt-4">
+          <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white leading-tight">
+            Ship better code.
+            <span className="block text-[#C4B5FD] mt-0.5">
+              Build with confidence.
+            </span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-md mt-2.5">
+            Intelligent pull request reviews that help engineering teams detect vulnerabilities, catch bugs and ship safer software.
+          </p>
+
+          {/* 3 Value Pillars */}
+          <div className="grid grid-cols-3 gap-3 mt-6 pt-4 border-t border-white/10">
+            {FEATURE_PILLARS.map((pillar) => (
+              <div key={pillar.id} className="flex items-start gap-2">
+                <div className="w-5 h-5 rounded-md bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0 mt-0.5">
+                  {pillar.icon === 'shield' && <ShieldCheck className="w-3.5 h-3.5" />}
+                  {pillar.icon === 'zap' && <Zap className="w-3.5 h-3.5" />}
+                  {pillar.icon === 'branch' && <GitBranch className="w-3.5 h-3.5" />}
+                </div>
+                <span className="text-[11px] font-medium text-slate-200 leading-tight">
+                  {pillar.title}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 pt-3 border-t border-white/10 flex items-center gap-3">
+            <span className="w-6 h-[2px] bg-violet-400 rounded-full" />
+            <p className="text-[11px] tracking-wide text-violet-200/80 uppercase font-semibold">
+              AI that reviews. Intelligence that protects.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ─── RIGHT PANEL: CLEAN, PRODUCTION AUTHENTICATION ──────────────────────── */}
+      <div className="relative flex flex-col justify-between p-6 sm:p-10 xl:p-14 bg-[#090A0E] text-slate-100 min-h-screen">
+        {/* Top Utility Bar */}
+        <div className="w-full flex items-center justify-between z-20">
+          <Link
+            to="/"
+            className="lg:hidden inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Home</span>
+          </Link>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
+        </div>
+
+        {/* Center: Auth Form Card */}
+        <div className="w-full max-w-[420px] mx-auto my-auto py-8 z-10">
+          {/* Logo & Heading */}
+          <div className="text-center mb-8">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center mx-auto mb-4 shadow-[0_0_24px_rgba(139,92,246,0.4)] text-white">
+              <RevoraLogoMark className="w-7 h-7" />
+            </div>
+            <div className="text-xs font-extrabold uppercase tracking-widest text-violet-400 mb-1">
+              REVORA
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              {authMode === 'signin' ? 'Welcome back' : 'Create an account'}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
+              {authMode === 'signin'
+                ? 'Sign in to continue to your developer workspace.'
+                : 'Get started with intelligent AI code reviews.'}
+            </p>
+          </div>
+
+          {authSuccess ? (
+            <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-center space-y-3">
+              <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto animate-bounce" />
+              <h2 className="text-base font-bold text-white">Authentication Successful!</h2>
+              <p className="text-xs text-emerald-300">
+                Redirecting to your developer review workspace...
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Primary GitHub CTA */}
+              <button
+                type="button"
+                onClick={handleGitHubLogin}
+                disabled={loading}
+                className="w-full h-12 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-semibold text-sm flex items-center justify-center gap-3 transition-all shadow-[0_4px_16px_rgba(255,255,255,0.1)] active:scale-[0.99] cursor-pointer disabled:opacity-50"
+              >
+                <GithubFilledIcon className="w-5 h-5" />
+                <span>Sign in with GitHub</span>
+              </button>
+
+              {/* Divider */}
+              <div className="relative flex items-center justify-center my-4">
+                <div className="border-t border-[#262335] w-full" />
+                <span className="bg-[#090A0E] px-3 text-[11px] font-medium text-slate-400 absolute">
+                  or continue with
+                </span>
+              </div>
+
+              {/* Form Error Banner */}
+              {formError && (
+                <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-xs text-red-300 flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0 text-red-400" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              {/* Email & Password Form */}
+              <form onSubmit={handleFormSubmit} className="space-y-3.5">
+                {authMode === 'signup' && (
                   <div>
-                    <label className="block text-xs font-semibold text-ink-secondary mb-1">Email Address</label>
-                    <Input
+                    <label
+                      htmlFor="auth-fullname"
+                      className="block text-xs font-semibold text-slate-300 mb-1.5"
+                    >
+                      Full Name
+                    </label>
+                    <div className="relative flex items-center">
+                      <input
+                        id="auth-fullname"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Alex Vance"
+                        className="w-full h-11 rounded-xl bg-[#14121E] border border-[#2A263D] px-3.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="auth-email"
+                    className="block text-xs font-semibold text-slate-300 mb-1.5"
+                  >
+                    Email
+                  </label>
+                  <div className="relative flex items-center">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
+                    <input
+                      id="auth-email"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      leftIcon={<Mail className="w-4 h-4 text-ink-secondary" />}
-                      placeholder="developer@revora.ai"
+                      placeholder="you@company.com"
+                      className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#14121E] border border-[#2A263D] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-secondary mb-1">Password</label>
-                    <Input
-                      type="password"
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="auth-password"
+                      className="text-xs font-semibold text-slate-300"
+                    >
+                      Password
+                    </label>
+                    {authMode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={() => setIsForgotPasswordOpen(true)}
+                        className="text-xs font-medium text-violet-400 hover:text-violet-300 transition-colors cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative flex items-center">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      leftIcon={<Lock className="w-4 h-4 text-ink-secondary" />}
-                      placeholder="••••••••••••"
+                      placeholder="Enter your password"
+                      className="w-full h-11 pl-10 pr-10 rounded-xl bg-[#14121E] border border-[#2A263D] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
                     />
+                    <button
+                      type="button"
+                      aria-label="Toggle password visibility"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
-                  <Button
-                    type="submit"
-                    isLoading={loading}
-                    variant="secondary"
-                    size="lg"
-                    className="w-full mt-2"
-                  >
-                    Sign In with Credentials
-                  </Button>
-                </form>
-              </>
-            )}
+                </div>
 
-            <div className="p-3.5 rounded-xl bg-violet-soft/60 border border-violet/20 space-y-1.5 mt-4 text-xs text-ink-secondary">
-              <div className="flex items-center gap-2 text-ink font-semibold">
-                <Key className="w-3.5 h-3.5 text-violet-deep" />
-                <span>Zero Execution Sandbox</span>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-12 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-sm transition-all shadow-[0_4px_20px_rgba(139,92,246,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] disabled:opacity-50 mt-2"
+                >
+                  {loading ? (
+                    <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <span>{authMode === 'signin' ? 'Sign in' : 'Create Account'}</span>
+                  )}
+                </button>
+              </form>
+
+              {/* Mode Toggle Link */}
+              <div className="text-center text-xs text-slate-400 pt-2">
+                {authMode === 'signin' ? (
+                  <>
+                    Don't have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('signup')}
+                      className="font-semibold text-violet-400 hover:text-violet-300 transition-colors cursor-pointer"
+                    >
+                      Sign up
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('signin')}
+                      className="font-semibold text-violet-400 hover:text-violet-300 transition-colors cursor-pointer"
+                    >
+                      Sign in
+                    </button>
+                  </>
+                )}
               </div>
-              <p className="text-[11px] leading-relaxed">
-                Untrusted PR code is inspected purely as static text data and never executed on the host runtime.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
 
-        <p className="text-center text-xs text-ink-secondary mt-6">
-          By signing in, you agree to REVORA's Security Policy and Terms.
-        </p>
+              {/* Quick Demo Workspace Access Button */}
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={handleContinueAsDemo}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-[#14121E]/60 hover:bg-[#14121E] border border-[#2A263D] transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 text-violet-400" />
+                  <span>Explore Demo Workspace without Credentials</span>
+                </button>
+              </div>
+
+              {/* Security Sandbox Callout */}
+              <div className="p-3.5 rounded-xl bg-violet-950/30 border border-violet-500/20 text-xs text-slate-300 space-y-1 mt-4">
+                <div className="flex items-center gap-2 text-violet-300 font-semibold">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Zero Execution Sandbox</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Untrusted PR code is inspected purely as static text data and never executed on the host runtime.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Security & Legal */}
+        <div className="w-full text-center text-xs text-slate-500 z-10 pt-4">
+          <p>
+            By signing in, you agree to REVORA's{' '}
+            <span className="text-slate-400 underline decoration-slate-600 cursor-pointer">
+              Security Policy
+            </span>{' '}
+            and{' '}
+            <span className="text-slate-400 underline decoration-slate-600 cursor-pointer">
+              Terms of Service
+            </span>
+            .
+          </p>
+        </div>
       </div>
 
       {/* GitHub Configuration & Mode Selection Modal */}
@@ -194,13 +688,13 @@ export const AuthPage: React.FC = () => {
         description="Choose how you want to access the REVORA platform."
       >
         <div className="space-y-4 py-2">
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
-            <div className="flex items-center gap-2 text-amber-800 font-bold">
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs space-y-2">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>GitHub OAuth Client ID Not Yet Configured in .env</span>
             </div>
-            <p className="text-amber-700 leading-relaxed">
-              To perform live GitHub OAuth redirection, set <code className="bg-amber-100 px-1 py-0.5 rounded text-amber-900 font-mono">GITHUB_CLIENT_ID</code> and <code className="bg-amber-100 px-1 py-0.5 rounded text-amber-900 font-mono">GITHUB_CLIENT_SECRET</code> in your backend <code className="text-amber-900 font-mono">.env</code>.
+            <p className="text-amber-700 dark:text-amber-400 leading-relaxed">
+              To perform live GitHub OAuth redirection, configure <code className="bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded text-amber-900 dark:text-amber-200 font-mono">GITHUB_CLIENT_ID</code> and <code className="bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded text-amber-900 dark:text-amber-200 font-mono">GITHUB_CLIENT_SECRET</code> in your backend <code className="text-amber-900 dark:text-amber-200 font-mono">.env</code>.
             </p>
           </div>
 
@@ -220,12 +714,39 @@ export const AuthPage: React.FC = () => {
               href="https://github.com/settings/apps/new"
               target="_blank"
               rel="noreferrer"
-              className="w-full flex items-center justify-between p-2.5 rounded-full text-xs font-semibold text-ink-secondary hover:text-ink bg-canvas border border-border hover:border-violet/40 transition-colors"
+              className="w-full flex items-center justify-between p-2.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white bg-[#14121E] border border-[#2A263D] hover:border-violet-500/50 transition-colors"
             >
               <span>Create GitHub App / OAuth Keys</span>
-              <ExternalLink className="w-3.5 h-3.5 text-ink-secondary" />
+              <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </a>
           </div>
+        </div>
+      </Dialog>
+
+      {/* Forgot Password Modal */}
+      <Dialog
+        open={isForgotPasswordOpen}
+        onClose={() => setIsForgotPasswordOpen(false)}
+        title="Password Recovery"
+        description="Reset your developer credentials."
+      >
+        <div className="space-y-4 py-2 text-xs">
+          <p className="text-slate-300 leading-relaxed">
+            For local development and testing, you can sign in directly using the preloaded developer credentials:
+          </p>
+          <div className="p-3 rounded-xl bg-[#14121E] border border-[#2A263D] font-mono space-y-1 text-slate-300">
+            <div><span className="text-slate-500">Email:</span> developer@revora.ai</div>
+            <div><span className="text-slate-500">Password:</span> SecurePassword123!</div>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            className="w-full"
+            onClick={() => setIsForgotPasswordOpen(false)}
+          >
+            Got it
+          </Button>
         </div>
       </Dialog>
     </div>
