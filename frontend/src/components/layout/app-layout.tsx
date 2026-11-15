@@ -8,7 +8,7 @@ export const AppLayout: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
 
   return (
-    <div className="min-h-screen flex bg-midnight text-white">
+    <div className="min-h-screen flex bg-canvas text-ink">
       <Sidebar />
       <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       
@@ -21,4 +21,3 @@ export const AppLayout: React.FC = () => {
     </div>
   )
 }
-

@@ -34,7 +34,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   return (
     <div
       className={cn(
-        'relative shrink-0 overflow-hidden rounded-full border border-border bg-deep-navy font-medium text-white flex items-center justify-center select-none',
+        'relative shrink-0 overflow-hidden rounded-full border border-border bg-violet-soft font-semibold text-violet-deep flex items-center justify-center select-none shadow-[0_1px_2px_rgba(31,32,35,0.04)]',
         sizeClasses[size],
         className
       )}
@@ -48,9 +48,8 @@ export const Avatar: React.FC<AvatarProps> = ({
           className="h-full w-full object-cover"
         />
       ) : (
-        <span className="text-purple-highlight">{getInitials(fallback || alt)}</span>
+        <span>{getInitials(fallback || alt)}</span>
       )}
     </div>
   )
 }
-

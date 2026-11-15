@@ -11,10 +11,10 @@ test.describe('Flow 2: Repository Management Workspace', () => {
 
   test('User can browse repositories and filter active projects', async ({ page }) => {
     await page.goto('/repositories')
-    await expect(page.locator('h1, h2, [data-testid="page-header"]')).toContainText(/Repositor/i)
+    await expect(page.locator('h1, h2, [data-testid="page-header"]').first()).toContainText(/Repositor/i)
 
     // Check search input exists and functions
-    const searchInput = page.locator('input[placeholder*="Search"], input[type="search"]')
+    const searchInput = page.locator('input[placeholder*="Search"], input[type="search"]').first()
     if (await searchInput.isVisible()) {
       await searchInput.fill('revora')
       await page.waitForTimeout(300)

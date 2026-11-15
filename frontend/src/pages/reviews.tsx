@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom'
 import {
   History,
   Search,
+  ArrowRight,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
 import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -86,14 +89,14 @@ export const ReviewsPage: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter review history..."
-          leftIcon={<Search className="w-4 h-4 text-muted" />}
+          leftIcon={<Search className="w-4 h-4 text-ink-secondary" />}
         />
       </div>
 
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-5 rounded-xl border border-border bg-surface/50 space-y-2">
+            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -123,48 +126,56 @@ export const ReviewsPage: React.FC = () => {
             return (
               <Card
                 key={run.id}
-                className="p-5 border-border/80 bg-surface/90 hover:border-purple-highlight/30 transition-all"
+                className="p-5 border-border bg-surface hover:border-violet/40 hover:shadow-md transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {matchingPR && (
-                        <span className="font-mono text-xs font-semibold text-purple-highlight">
+                        <span className="font-mono text-xs font-bold text-violet-deep">
                           #{matchingPR.number}
                         </span>
                       )}
                       <Link
                         to={matchingPR ? `/pull-requests/${matchingPR.id}` : '#'}
-                        className="text-sm font-semibold text-white hover:text-purple-highlight transition-colors truncate"
+                        className="text-sm font-bold text-ink hover:text-violet-deep transition-colors truncate"
                       >
                         {matchingPR ? matchingPR.title : `Review Job #${run.id.slice(0, 8)}`}
                       </Link>
                       <StatusBadge status={run.status} />
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
-                      <span>Model: <span className="text-white font-mono">{run.ai_model}</span></span>
+                    <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
+                      <span>Model: <span className="text-ink font-mono font-semibold">{run.ai_model}</span></span>
                       <span>•</span>
                       <span>Duration: {((run.duration_ms || 1200) / 1000).toFixed(1)}s</span>
                       <span>•</span>
                       <span>{formatRelativeTime(run.started_at)}</span>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-1 text-xs">
-                      <span className="text-error font-medium">{run.critical_count} critical</span>
-                      <span>•</span>
-                      <span className="text-warning font-medium">{run.high_count} high</span>
-                      <span>•</span>
-                      <span>{run.total_findings} total findings</span>
+                    <div className="flex items-center gap-2 pt-1 text-xs">
+                      {run.critical_count > 0 && (
+                        <Badge variant="error" size="sm">
+                          {run.critical_count} critical
+                        </Badge>
+                      )}
+                      {run.high_count > 0 && (
+                        <Badge variant="warning" size="sm">
+                          {run.high_count} high
+                        </Badge>
+                      )}
+                      <span className="text-ink-secondary font-medium">
+                        {run.total_findings} total findings
+                      </span>
                     </div>
                   </div>
 
                   {matchingPR && (
                     <div className="self-end sm:self-center shrink-0">
                       <Link to={`/pull-requests/${matchingPR.id}`}>
-                        <button className="text-xs text-purple-highlight hover:underline font-medium">
-                          Inspect Report →
-                        </button>
+                        <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
+                          Inspect Report
+                        </Button>
                       </Link>
                     </div>
                   )}

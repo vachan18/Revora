@@ -21,7 +21,7 @@ export const Dialog: React.FC<DialogProps> = ({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs animate-in fade-in duration-150">
       <div
         className="fixed inset-0"
         onClick={onClose}
@@ -31,18 +31,18 @@ export const Dialog: React.FC<DialogProps> = ({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'relative z-10 w-full max-w-lg rounded-xl border border-border bg-surface p-6 shadow-2xl text-white',
+          'relative z-10 w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl text-ink',
           className
         )}
       >
         <div className="flex items-start justify-between mb-4">
           <div>
-            {title && <h3 className="text-lg font-semibold tracking-tight text-white">{title}</h3>}
-            {description && <p className="text-sm text-muted mt-1">{description}</p>}
+            {title && <h3 className="text-lg font-bold tracking-tight text-ink">{title}</h3>}
+            {description && <p className="text-xs text-ink-secondary mt-1 leading-relaxed">{description}</p>}
           </div>
           <button
             onClick={onClose}
-            className="text-muted hover:text-white rounded-md p-1 transition-colors"
+            className="text-ink-secondary hover:text-ink hover:bg-violet-soft rounded-full p-1.5 transition-colors cursor-pointer"
             aria-label="Close dialog"
           >
             ✕
@@ -53,4 +53,3 @@ export const Dialog: React.FC<DialogProps> = ({
     </div>
   )
 }
-

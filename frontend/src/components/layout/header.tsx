@@ -13,11 +13,11 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
   const { user } = useUser()
   return (
-    <header className="h-16 border-b border-border bg-midnight/70 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8">
+    <header className="h-16 border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 shadow-[0_1px_2px_0_rgba(31,32,35,0.02)]">
       <div className="flex items-center gap-3 flex-1 max-w-md">
         <button
           onClick={onOpenMobileNav}
-          className="md:hidden p-2 rounded-lg border border-border bg-surface text-muted hover:text-white"
+          className="md:hidden p-2 rounded-xl border border-border bg-surface text-ink-secondary hover:text-ink hover:bg-violet-soft cursor-pointer"
           aria-label="Toggle navigation"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -28,8 +28,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
         <div className="relative w-full hidden sm:block">
           <Input
             placeholder="Search PRs, repositories, or findings..."
-            leftIcon={<Search className="w-4 h-4 text-muted" />}
-            className="h-9 text-xs bg-surface border-border/80 focus:border-electric-violet"
+            leftIcon={<Search className="w-4 h-4 text-ink-secondary" />}
+            className="h-9 text-xs bg-canvas/80 border-border focus:border-violet-deep"
           />
         </div>
       </div>
@@ -37,25 +37,25 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
       <div className="flex items-center gap-3">
         <NavLink
           to="/security"
-          className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error/10 border border-error/25 text-error text-xs font-medium hover:bg-error/20 transition-colors"
+          className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-xs"
         >
           <ShieldAlert className="w-3.5 h-3.5" />
           <span>2 Critical Findings</span>
         </NavLink>
 
         <button
-          className="relative p-2 rounded-lg text-muted hover:text-white hover:bg-surface border border-transparent hover:border-border transition-colors"
+          className="relative p-2 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
           aria-label="Notifications"
         >
           <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-electric-violet" />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-deep ring-2 ring-surface" />
         </button>
 
         <a
           href="https://github.com/vachan18/revora"
           target="_blank"
           rel="noreferrer"
-          className="p-2 rounded-lg text-muted hover:text-white hover:bg-surface border border-transparent hover:border-border transition-colors"
+          className="p-2 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors"
           title="GitHub Repo"
         >
           <GithubIcon className="w-4 h-4" />

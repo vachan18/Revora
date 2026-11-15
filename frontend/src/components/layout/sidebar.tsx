@@ -42,26 +42,26 @@ export const Sidebar: React.FC = () => {
   return (
     <aside
       className={cn(
-        'hidden md:flex flex-col border-r border-border bg-deep-navy transition-all duration-200 select-none z-30 shrink-0 h-screen sticky top-0',
-        collapsed ? 'w-18' : 'w-64'
+        'hidden md:flex flex-col border-r border-border bg-surface transition-all duration-200 select-none z-30 shrink-0 h-screen sticky top-0 shadow-[1px_0_3px_0_rgba(31,32,35,0.02)]',
+        collapsed ? 'w-20' : 'w-64'
       )}
     >
       {/* Brand Header */}
-      <div className="flex items-center justify-between h-16 px-4 border-b border-border/80">
+      <div className="flex items-center justify-between h-16 px-4 border-b border-border">
         <NavLink to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="w-8 h-8 rounded-lg bg-electric-violet flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(139,92,246,0.5)]">
+          <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(124,58,237,0.35)]">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="font-bold text-base tracking-tight text-white leading-tight">REVORA</span>
-              <span className="text-[10px] text-muted tracking-wider uppercase font-semibold">AI Code Review</span>
+              <span className="font-bold text-base tracking-tight text-ink leading-tight">REVORA</span>
+              <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
             </div>
           )}
         </NavLink>
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-md text-muted hover:text-white hover:bg-surface border border-transparent hover:border-border transition-colors"
+          className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -76,40 +76,46 @@ export const Sidebar: React.FC = () => {
             to={item.to}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group relative',
+                'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all group relative',
                 isActive
-                  ? 'bg-electric-violet/15 text-white border border-electric-violet/30 shadow-[inset_0_0_12px_rgba(139,92,246,0.1)]'
-                  : 'text-muted hover:text-white hover:bg-surface/80 border border-transparent'
+                  ? 'bg-violet-soft text-ink font-semibold shadow-xs'
+                  : 'text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
               )
             }
           >
-            <span className="text-purple-highlight shrink-0">{item.icon}</span>
-            {!collapsed && <span className="truncate">{item.label}</span>}
-            {!collapsed && item.badge && (
-              <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-error/20 text-error border border-error/30">
-                {item.badge}
-              </span>
-            )}
-            {collapsed && (
-              <div className="absolute left-full ml-3 px-2 py-1 bg-surface border border-border rounded-md text-xs text-white whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-lg">
-                {item.label}
-              </div>
+            {({ isActive }) => (
+              <>
+                <span className={cn('shrink-0 transition-colors', isActive ? 'text-violet-deep' : 'text-ink-secondary group-hover:text-ink')}>
+                  {item.icon}
+                </span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && item.badge && (
+                  <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    {item.badge}
+                  </span>
+                )}
+                {collapsed && (
+                  <div className="absolute left-full ml-3 px-2.5 py-1 bg-ink text-white rounded-md text-xs whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-lg">
+                    {item.label}
+                  </div>
+                )}
+              </>
             )}
           </NavLink>
         ))}
       </nav>
 
-      {/* User Footer */}
-      <div className="p-3 border-t border-border/80">
+      {/* User Footer Profile */}
+      <div className="p-3 border-t border-border">
         <NavLink
           to="/settings"
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-surface border border-transparent hover:border-border transition-colors group"
+          className="flex items-center gap-3 p-2 rounded-xl hover:bg-violet-soft/60 transition-colors group"
         >
           <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
           {!collapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-white truncate">{user.display_name}</span>
-              <span className="text-[11px] text-muted truncate">@{user.username}</span>
+              <span className="text-xs font-semibold text-ink truncate group-hover:text-violet-deep">{user.display_name}</span>
+              <span className="text-[10px] text-ink-secondary truncate">@{user.username}</span>
             </div>
           )}
         </NavLink>
@@ -117,4 +123,3 @@ export const Sidebar: React.FC = () => {
     </aside>
   )
 }
-

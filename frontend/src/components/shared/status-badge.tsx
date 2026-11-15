@@ -20,7 +20,6 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
     case 'closed':
       return <Badge variant="error">Failed</Badge>
     default:
-      return <Badge variant="default">{status}</Badge>
+      return <Badge variant="secondary">{status}</Badge>
   }
 }
-

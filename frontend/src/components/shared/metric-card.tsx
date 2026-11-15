@@ -22,22 +22,22 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   className,
 }) => {
   return (
-    <Card className={cn('p-5 border-border/80 bg-surface/90 hover:border-purple-highlight/30 transition-all', className)}>
+    <Card className={cn('p-5 border-border bg-surface hover:border-violet/50 hover:shadow-md transition-all', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted uppercase tracking-wider">{title}</span>
-        <div className="p-2 rounded-lg bg-deep-navy border border-border text-purple-highlight">
+        <span className="text-[11px] font-semibold text-ink-secondary uppercase tracking-wider">{title}</span>
+        <div className="p-2 rounded-xl bg-violet-soft border border-violet/25 text-violet-deep flex items-center justify-center shadow-xs">
           {icon}
         </div>
       </div>
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight text-white">{value}</span>
+      <div className="mt-3 flex items-baseline gap-2.5">
+        <span className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{value}</span>
         {trendValue && (
           <span
             className={cn(
-              'text-xs font-medium flex items-center gap-0.5',
-              trend === 'up' && 'text-success',
-              trend === 'down' && 'text-error',
-              trend === 'neutral' && 'text-muted'
+              'text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5',
+              trend === 'up' && 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+              trend === 'down' && 'bg-rose-50 text-rose-700 border border-rose-200',
+              trend === 'neutral' && 'bg-canvas text-ink-secondary border border-border'
             )}
           >
             {trend === 'up' && '↑'}
@@ -46,8 +46,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           </span>
         )}
       </div>
-      {description && <p className="mt-1 text-xs text-muted/80">{description}</p>}
+      {description && <p className="mt-1 text-xs text-ink-secondary leading-relaxed">{description}</p>}
     </Card>
   )
 }
-

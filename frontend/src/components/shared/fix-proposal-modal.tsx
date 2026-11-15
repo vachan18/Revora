@@ -1,6 +1,7 @@
 /**
  * Fix Proposal Modal (Issue #57)
  * Side-by-side diff preview and one-click fix application workflow.
+ * Styled with the Mixpanel Modern Design System.
  */
 
 import React, { useState } from 'react'
@@ -117,79 +118,80 @@ export const FixProposalModal: React.FC<FixProposalModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 bg-deep-navy border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-electric-violet/15 text-purple-highlight">
+        <div className="p-4 sm:p-5 bg-canvas border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-ink flex items-center gap-2">
                 <span>AI Remediation Proposal</span>
                 <SeverityIndicator severity={finding.severity} />
               </h2>
-              <span className="text-xs text-muted font-mono">
+              <span className="text-xs text-ink-secondary font-mono">
                 {finding.file_path} (Lines {finding.line_start}-{finding.line_end})
               </span>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/5 transition-colors"
+            className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft transition-colors cursor-pointer"
+            aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 bg-surface">
           {/* Finding summary card */}
-          <div className="p-3.5 rounded-lg bg-deep-navy/80 border border-border space-y-1.5 text-xs">
-            <div className="font-semibold text-white flex items-center justify-between">
-              <span>{finding.title}</span>
+          <div className="p-4 rounded-xl bg-violet-soft/40 border border-violet/20 space-y-1.5 text-xs">
+            <div className="font-bold text-ink flex items-center justify-between">
+              <span className="text-sm">{finding.title}</span>
               {finding.rule_id && (
                 <Badge variant="outline" className="font-mono text-[10px]">
                   {finding.rule_id}
                 </Badge>
               )}
             </div>
-            <p className="text-muted leading-relaxed">{finding.description}</p>
+            <p className="text-ink-secondary leading-relaxed">{finding.description}</p>
           </div>
 
           {/* Feedback messages */}
           {statusMessage && (
-            <div className="p-3 rounded-lg bg-success/15 border border-success/30 text-success text-xs flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{statusMessage}</span>
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span className="font-medium">{statusMessage}</span>
             </div>
           )}
 
           {errorMessage && (
-            <div className="p-3 rounded-lg bg-error/15 border border-error/30 text-error text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span className="font-medium">{errorMessage}</span>
             </div>
           )}
 
           {loading ? (
             <div className="py-16 text-center space-y-3">
-              <Loader2 className="w-8 h-8 text-purple-highlight animate-spin mx-auto" />
-              <p className="text-xs text-muted">Synthesizing verified fix proposal and diff patch...</p>
+              <Loader2 className="w-8 h-8 text-violet-deep animate-spin mx-auto" />
+              <p className="text-xs text-ink-secondary">Synthesizing verified fix proposal and diff patch...</p>
             </div>
           ) : proposal ? (
             <div className="space-y-4">
               {/* Proposal Meta & Confidence */}
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">
+              <div className="flex items-center justify-between text-xs p-3 rounded-xl bg-canvas border border-border">
+                <span className="text-ink-secondary font-medium">
                   Confidence Score:{' '}
-                  <strong className="text-purple-highlight font-mono">
+                  <strong className="text-violet-deep font-mono font-bold">
                     {Math.round(proposal.confidence_score * 100)}%
                   </strong>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="text-muted">Status:</span>
+                  <span className="text-ink-secondary font-medium">Status:</span>
                   <Badge
                     variant={
                       proposal.status === 'applied'
@@ -209,20 +211,20 @@ export const FixProposalModal: React.FC<FixProposalModalProps> = ({
               {/* Side-by-side snippet preview */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-error uppercase tracking-wider block">
+                  <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider block">
                     Original Code (Vulnerable / Defective)
                   </span>
-                  <div className="p-3.5 rounded-lg bg-midnight border border-error/20 font-mono text-xs overflow-x-auto text-red-300 min-h-[140px] whitespace-pre">
+                  <div className="p-3.5 rounded-xl bg-[#0D1117] border border-rose-900/30 font-mono text-xs overflow-x-auto text-rose-300 min-h-[140px] whitespace-pre shadow-xs">
                     {proposal.original_snippet || finding.code_snippet || '// Original code unavailable'}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-success uppercase tracking-wider block flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-success" />
+                  <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-emerald-600" />
                     <span>Proposed Remediation</span>
                   </span>
-                  <div className="p-3.5 rounded-lg bg-midnight border border-success/30 font-mono text-xs overflow-x-auto text-green-300 min-h-[140px] whitespace-pre">
+                  <div className="p-3.5 rounded-xl bg-[#0D1117] border border-emerald-900/40 font-mono text-xs overflow-x-auto text-emerald-300 min-h-[140px] whitespace-pre shadow-xs">
                     {proposal.suggested_snippet}
                   </div>
                 </div>
@@ -231,10 +233,10 @@ export const FixProposalModal: React.FC<FixProposalModalProps> = ({
               {/* Diff Patch */}
               {proposal.diff_patch && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block">
+                  <span className="text-[11px] font-bold text-ink-secondary uppercase tracking-wider block">
                     Unified Patch
                   </span>
-                  <pre className="p-3 rounded-lg bg-midnight border border-border/80 font-mono text-xs overflow-x-auto text-muted/90">
+                  <pre className="p-3.5 rounded-xl bg-[#0D1117] border border-border/80 font-mono text-xs overflow-x-auto text-slate-300 shadow-xs">
                     {proposal.diff_patch}
                   </pre>
                 </div>
@@ -242,28 +244,28 @@ export const FixProposalModal: React.FC<FixProposalModalProps> = ({
 
               {/* Side Effects & Impact */}
               {proposal.explanation && (
-                <div className="p-3.5 rounded-lg bg-deep-navy border border-border space-y-1 text-xs">
-                  <span className="font-semibold text-white block">Explanation & Verification:</span>
-                  <p className="text-muted leading-relaxed">{proposal.explanation}</p>
+                <div className="p-4 rounded-xl bg-canvas border border-border space-y-1 text-xs">
+                  <span className="font-bold text-ink block">Explanation & Verification:</span>
+                  <p className="text-ink-secondary leading-relaxed">{proposal.explanation}</p>
                 </div>
               )}
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-muted">
+            <div className="py-8 text-center text-xs text-ink-secondary">
               No automated proposal could be synthesized for this finding.
             </div>
           )}
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-deep-navy border-t border-border flex items-center justify-between gap-3 flex-wrap">
+        <div className="p-4 bg-canvas border-t border-border flex items-center justify-between gap-3 flex-wrap">
           <div>
             {githubPrUrl && (
               <a
                 href={githubPrUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs text-purple-highlight hover:underline flex items-center gap-1"
+                className="text-xs text-violet-deep font-semibold hover:underline flex items-center gap-1"
               >
                 <span>Open PR on GitHub</span>
                 <ExternalLink className="w-3 h-3" />
@@ -282,7 +284,7 @@ export const FixProposalModal: React.FC<FixProposalModalProps> = ({
                   size="sm"
                   onClick={handleReject}
                   disabled={actionLoading}
-                  className="text-error hover:bg-error/10"
+                  className="text-rose-600 hover:bg-rose-50"
                 >
                   Reject
                 </Button>
