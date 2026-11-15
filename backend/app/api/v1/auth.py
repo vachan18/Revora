@@ -112,10 +112,7 @@ async def get_github_auth_url() -> Dict[str, Any]:
     state = _generate_oauth_state()
     redirect_uri = settings.GITHUB_REDIRECT_URI
 
-    is_github_app = settings.GITHUB_CLIENT_ID.startswith("Iv")
-    url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&state={state}"
-    if not is_github_app:
-        url += "&scope=read:user,user:email"
+    url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&scope=read:user,user:email&state={state}"
     if redirect_uri:
         url += f"&redirect_uri={redirect_uri}"
 
