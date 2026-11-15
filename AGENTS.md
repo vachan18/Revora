@@ -20,6 +20,16 @@ These rules must be followed at all times. Do not begin the next phase until the
 
 ---
 
+## GitHub Project & Issue Hierarchy Rules (Project #3)
+
+- **Mandatory GitHub Project Board Synchronization:** Every newly created parent ticket (Epic), sub-issue ticket, and Pull Request must be properly updated and tracked in the official GitHub Project board: [Project #3](https://github.com/users/vachan18/projects/3).
+- **Strict Parent-Child Issue Nesting:** When a parent ticket (Epic) is created:
+  - Only its direct sub-issue tickets must be listed under it (using GitHub markdown tasklists e.g. `- [ ] #<sub-issue-id> — Title`).
+  - Each sub-issue ticket must explicitly reference its parent ticket at the top (`**Parent Issue**: #<parent-id>`).
+- **Explicit Pull Request Linking:** Every Pull Request must explicitly link to its corresponding issue ticket(s) using standard keywords (e.g. `Closes #<issue-id>` or `Addresses #<issue-id>`) in the PR description so that the linked PR is immediately visible on the issue, under the parent Epic, and within the Project board.
+
+---
+
 ## Pre-Flight CI/CD Verification & Packaging Rules
 
 - **CI Workflow and Dependency Parity:** Always verify that dependency extras, flags, and command syntax in `.github/workflows/` match `pyproject.toml` or `package.json` exactly (e.g. quoted install targets `pip install -e ".[test]"`).
