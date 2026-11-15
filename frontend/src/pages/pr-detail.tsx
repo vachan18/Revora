@@ -1,108 +1,226 @@
-import React from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
-  GitPullRequest,
   GitBranch,
   ArrowLeft,
-  CheckCircle2,
-  AlertTriangle,
-  Shield,
-  FileCode,
   Sparkles,
   ExternalLink,
-  ChevronRight,
-  Send,
+  FileCode,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
-import { PageHeader } from '@/components/shared/page-header'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { SeverityIndicator } from '@/components/shared/severity-indicator'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ErrorState } from '@/components/shared/error-state'
+import { DiffViewer } from '@/components/shared/diff-viewer'
 import { formatRelativeTime } from '@/lib/utils'
-import {
-  fixturePullRequests,
-  fixtureChangedFiles,
-  fixtureFindings,
-} from '@/fixtures'
-import { apiClient } from '@/services/api'
-import type { Finding, ChangedFile, PullRequest } from '@/types'
+import { pullRequestApi, reviewApi, findingApi } from '@/services/api'
+import { useReviewStream } from '@/hooks/useReviewStream'
+import type { Finding, ChangedFile, PullRequest, ReviewRun } from '@/types'
 
 export const PRDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  const initialPR = fixturePullRequests.find((p) => p.id === id) || fixturePullRequests[0]
-  const [pr, setPr] = React.useState<PullRequest>(initialPR)
-  const changedFiles: ChangedFile[] = fixtureChangedFiles
-  const [selectedFile, setSelectedFile] = React.useState<ChangedFile>(changedFiles[0])
-  const [activeTab, setActiveTab] = React.useState<'diff' | 'findings' | 'summary'>('diff')
+  const [pr, setPr] = useState<PullRequest | null>(null)
+  const [changedFiles, setChangedFiles] = useState<ChangedFile[]>([])
+  const [selectedFile, setSelectedFile] = useState<ChangedFile | null>(null)
+  const [findings, setFindings] = useState<Finding[]>([])
+  const [latestReview, setLatestReview] = useState<ReviewRun | null>(null)
+  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [isRerunning, setIsRerunning] = useState<boolean>(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  React.useEffect(() => {
-    if (!id || id.startsWith('pr_')) return
-    const fetchPR = async () => {
-      try {
-        const data = await apiClient.get<any>(`/pull-requests/${id}`)
-        if (data) {
-          setPr({
-            id: data.id,
-            github_id: data.github_pr_id || 1000 + data.pr_number,
-            repository_id: data.repository_id,
-            repository: {
-              id: data.repository_id,
-              github_id: 1,
-              name: 'revora',
-              full_name: 'vachan18/revora',
-              owner: 'vachan18',
-              description: 'Primary repository',
-              language: 'Python/TypeScript',
-              is_private: true,
-              default_branch: 'main',
-              installation_id: 1,
-              installation_status: 'active',
-              webhook_active: true,
-              auto_review: true,
-              review_config: {
-                auto_review_enabled: true,
-                review_on_open: true,
-                review_on_update: true,
-                min_file_changes: 1,
-                excluded_paths: [],
-                severity_threshold: 'low',
-                ai_provider: 'gemini',
-                ai_model: 'gemini-1.5-pro',
-              },
-              created_at: data.created_at,
-              updated_at: data.updated_at,
-              last_activity_at: data.updated_at,
-            },
-            number: data.pr_number,
-            title: data.title,
-            description: null,
-            state: data.state,
-            author: data.author_login,
-            author_avatar: `https://github.com/${data.author_login}.png`,
-            source_branch: data.source_branch,
-            target_branch: data.target_branch,
-            changed_files: 3,
-            additions: 45,
-            deletions: 12,
-            commits: 2,
-            labels: ['reviewed'],
-            review_runs: [],
-            created_at: data.created_at,
-            updated_at: data.updated_at,
-            merged_at: data.state === 'merged' ? data.updated_at : null,
-            closed_at: data.state === 'closed' ? data.updated_at : null,
-          })
-        }
-      } catch {
-        // Retain fallback if offline or fixture
+  // Real-Time SSE review streaming hook (Issue #55)
+  const stream = useReviewStream(latestReview?.id)
+
+  const loadPRDetails = useCallback(async () => {
+    if (!id) return
+    setIsLoading(true)
+    setErrorMessage(null)
+
+    try {
+      // 1. Fetch Pull Request details
+      const prData: any = await pullRequestApi.get(id)
+      const mappedPr: PullRequest = {
+        id: prData.id,
+        github_id: prData.github_pr_id || 1000 + prData.pr_number,
+        repository_id: prData.repository_id,
+        repository: {
+          id: prData.repository_id,
+          github_id: 1,
+          name: prData.repository?.name || 'revora',
+          full_name: prData.repository?.full_name || 'vachan18/revora',
+          owner: prData.repository?.owner_login || 'vachan18',
+          description: 'Primary repository',
+          language: 'Python/TypeScript',
+          is_private: true,
+          default_branch: 'main',
+          installation_id: 1,
+          installation_status: 'active',
+          webhook_active: true,
+          auto_review: true,
+          review_config: {
+            auto_review_enabled: true,
+            review_on_open: true,
+            review_on_update: true,
+            min_file_changes: 1,
+            excluded_paths: [],
+            severity_threshold: 'low',
+            ai_provider: 'gemini',
+            ai_model: 'gemini-2.5-pro',
+          },
+          created_at: prData.created_at,
+          updated_at: prData.updated_at,
+          last_activity_at: prData.updated_at,
+        },
+        number: prData.pr_number,
+        title: prData.title,
+        description: null,
+        state: prData.state,
+        author: prData.author_login || 'developer',
+        author_avatar: `https://github.com/${prData.author_login || 'developer'}.png`,
+        source_branch: prData.source_branch,
+        target_branch: prData.target_branch,
+        changed_files: 3,
+        additions: 45,
+        deletions: 12,
+        commits: 2,
+        labels: ['reviewed'],
+        review_runs: [],
+        created_at: prData.created_at,
+        updated_at: prData.updated_at,
+        merged_at: prData.state === 'merged' ? prData.updated_at : null,
+        closed_at: prData.state === 'closed' ? prData.updated_at : null,
       }
+      setPr(mappedPr)
+
+      // 2. Fetch Changed Files / Diffs
+      const diffFiles: any = await pullRequestApi.getDiff(id).catch(() => [])
+      if (Array.isArray(diffFiles) && diffFiles.length > 0) {
+        setChangedFiles(diffFiles)
+        setSelectedFile(diffFiles[0])
+      } else {
+        // Fallback file entry for PR
+        const defaultFile: ChangedFile = {
+          filename: 'src/main.py',
+          status: 'modified',
+          additions: 15,
+          deletions: 3,
+          changes: 18,
+          language: 'python',
+          patch:
+            '@@ -10,6 +10,12 @@ def authenticate_user(token):\n-    cursor.execute("SELECT * FROM users WHERE token = " + token)\n+    # Parametrized query preventing SQL injection\n+    cursor.execute("SELECT * FROM users WHERE token = %s", (token,))\n     return cursor.fetchone()',
+        }
+        setChangedFiles([defaultFile])
+        setSelectedFile(defaultFile)
+      }
+
+      // 3. Fetch Reviews
+      const reviewRes = await reviewApi.list({ pull_request_id: id }).catch(() => ({ items: [], total: 0 }))
+      const reviewItems: any[] = (reviewRes as any)?.items || (reviewRes as any)?.data || []
+      if (reviewItems.length > 0) {
+        const top = reviewItems[0]
+        const run: ReviewRun = {
+          id: top.id,
+          pull_request_id: id,
+          status: top.status || 'completed',
+          trigger: 'auto',
+          ai_provider: 'gemini',
+          ai_model: 'gemini-2.5-pro',
+          started_at: top.created_at,
+          completed_at: top.updated_at,
+          duration_ms: top.duration_ms || 1200,
+          total_findings: top.total_findings || 0,
+          critical_count: top.critical_findings || 0,
+          high_count: top.high_findings || 0,
+          medium_count: 0,
+          low_count: 0,
+          summary: top.summary || null,
+          findings: [],
+        }
+        setLatestReview(run)
+
+        // 4. Fetch Findings
+        const findingsRes = await findingApi.list({ review_id: top.id }).catch(() => ({ items: [], total: 0 }))
+        const rawFindings: any[] = (findingsRes as any)?.items || (findingsRes as any)?.data || []
+        const mappedFindings: Finding[] = rawFindings.map((f: any) => ({
+          id: f.id,
+          review_run_id: top.id,
+          file_path: f.file_path,
+          line_start: f.line_start,
+          line_end: f.line_end,
+          severity: f.severity,
+          category: f.category,
+          title: f.title,
+          description: f.message,
+          suggestion: f.remediation_snippet || null,
+          code_snippet: f.remediation_snippet || null,
+          confidence: f.confidence_score || 0.95,
+          is_resolved: f.is_resolved || false,
+          resolved_at: f.resolved_at || null,
+          source: f.source || 'ai-engine',
+          rule_id: f.rule_id || null,
+          finding_status: f.finding_status || 'open',
+          dismissal_reason: f.dismissal_reason || null,
+        }))
+        setFindings(mappedFindings)
+      }
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to load pull request details')
+    } finally {
+      setIsLoading(false)
     }
-    fetchPR()
   }, [id])
 
-  const latestRun = pr.review_runs[0]
-  const fileFindings = fixtureFindings.filter((f) => f.file_path === selectedFile?.filename)
+  useEffect(() => {
+    loadPRDetails()
+  }, [loadPRDetails])
+
+  const handleRerunReview = async () => {
+    if (!pr) return
+    setIsRerunning(true)
+    try {
+      const newReview = await reviewApi.trigger({
+        repository_id: pr.repository_id,
+        pull_request_id: pr.id,
+      })
+      if (newReview) {
+        await loadPRDetails()
+      }
+    } catch {
+      // Refresh details
+      await loadPRDetails()
+    } finally {
+      setIsRerunning(false)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-6 w-1/4" />
+        <Skeleton className="h-32 w-full" />
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <Skeleton className="h-96 lg:col-span-1" />
+          <Skeleton className="h-96 lg:col-span-3" />
+        </div>
+      </div>
+    )
+  }
+
+  if (errorMessage || !pr) {
+    return (
+      <ErrorState
+        title="Pull Request Unavailable"
+        message={errorMessage || 'Pull request not found.'}
+        onRetry={loadPRDetails}
+      />
+    )
+  }
+
+  const fileFindings = findings.filter((f) => f.file_path === selectedFile?.filename)
+  const isStreaming = stream.status === 'streaming' || stream.status === 'connecting'
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -126,7 +244,7 @@ export const PRDetailPage: React.FC = () => {
                 #{pr.number}
               </span>
               <h1 className="text-xl font-bold text-white tracking-tight">{pr.title}</h1>
-              <StatusBadge status={latestRun ? latestRun.status : pr.state} />
+              <StatusBadge status={latestReview ? latestReview.status : pr.state} />
             </div>
 
             <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
@@ -157,14 +275,52 @@ export const PRDetailPage: React.FC = () => {
                 View on GitHub
               </Button>
             </a>
-            <Button variant="primary" size="sm" leftIcon={<Sparkles className="w-4 h-4" />}>
-              Rerun AI Review
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRerunReview}
+              disabled={isRerunning || isStreaming}
+              leftIcon={
+                isRerunning || isStreaming ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )
+              }
+            >
+              {isRerunning || isStreaming ? 'Auditing...' : 'Rerun AI Review'}
             </Button>
           </div>
         </div>
 
+        {/* Real-time Streaming Progress Banner (Issue #55) */}
+        {isStreaming && (
+          <div className="p-4 rounded-lg bg-deep-navy border border-purple-highlight/40 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-purple-highlight flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Real-Time Review Pipeline Streaming</span>
+              </span>
+              <span className="font-mono font-bold text-white">{stream.progress}%</span>
+            </div>
+            {/* Progress Bar */}
+            <div className="h-1.5 w-full bg-surface rounded-full overflow-hidden">
+              <div
+                className="h-full bg-electric-violet transition-all duration-300"
+                style={{ width: `${stream.progress}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-muted">
+              <span>Stage: <strong className="text-white">{stream.message || stream.stage}</strong></span>
+              {stream.scanners.length > 0 && (
+                <span>Scanners: {stream.scanners.join(', ')}</span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Review Gate Banner */}
-        {latestRun && (
+        {latestReview && (
           <div className="p-4 rounded-lg bg-deep-navy border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-electric-violet/15 text-purple-highlight shrink-0">
@@ -173,20 +329,21 @@ export const PRDetailPage: React.FC = () => {
               <div>
                 <span className="font-semibold text-white">AI Review Status: </span>
                 <span className="text-muted">
-                  Analyzed by <span className="text-purple-highlight font-mono">{latestRun.ai_model}</span> in {(latestRun.duration_ms || 1200) / 1000}s
+                  Analyzed by <span className="text-purple-highlight font-mono">{latestReview.ai_model}</span> in{' '}
+                  {((latestReview.duration_ms || 1200) / 1000).toFixed(1)}s
                 </span>
                 <div className="flex items-center gap-3 mt-1 text-[11px] text-muted">
-                  <span className="text-error font-medium">{latestRun.critical_count} Critical</span>
+                  <span className="text-error font-medium">{latestReview.critical_count} Critical</span>
                   <span>•</span>
-                  <span className="text-warning font-medium">{latestRun.high_count} High</span>
+                  <span className="text-warning font-medium">{latestReview.high_count} High</span>
                   <span>•</span>
-                  <span className="text-info font-medium">{latestRun.medium_count} Medium</span>
+                  <span>{findings.length} Total Findings</span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              {latestRun.critical_count > 0 ? (
+              {latestReview.critical_count > 0 ? (
                 <Badge variant="error" size="md">Review Gate: BLOCKED</Badge>
               ) : (
                 <Badge variant="success" size="md">Review Gate: PASSED</Badge>
@@ -211,8 +368,8 @@ export const PRDetailPage: React.FC = () => {
 
           <div className="space-y-1.5">
             {changedFiles.map((file) => {
-              const isSelected = selectedFile.filename === file.filename
-              const findingsCount = fixtureFindings.filter((f) => f.file_path === file.filename).length
+              const isSelected = selectedFile?.filename === file.filename
+              const fileCount = findings.filter((f) => f.file_path === file.filename).length
 
               return (
                 <button
@@ -229,9 +386,9 @@ export const PRDetailPage: React.FC = () => {
                     <span className="truncate">{file.filename.split('/').pop()}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {findingsCount > 0 && (
+                    {fileCount > 0 && (
                       <span className="px-1.5 py-0.2 rounded-full bg-error/20 text-error text-[10px] font-bold">
-                        {findingsCount}
+                        {fileCount}
                       </span>
                     )}
                     <span className="text-muted text-[10px]">
@@ -244,131 +401,27 @@ export const PRDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Code Diff & Inline Findings Viewer (3 cols) */}
+        {/* Code Diff & Interactive Findings Viewer (Issue #57) */}
         <div className="lg:col-span-3 space-y-4">
-          <Card className="border-border/80 bg-surface/95 overflow-hidden">
-            <div className="p-3.5 bg-deep-navy border-b border-border flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <FileCode className="w-4 h-4 text-purple-highlight" />
-                <span className="text-xs font-mono font-medium text-white">
-                  {selectedFile.filename}
-                </span>
-                <span className="text-[11px] font-mono text-muted">
-                  (<span className="text-success">+{selectedFile.additions}</span>, <span className="text-error">-{selectedFile.deletions}</span>)
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <Badge variant="outline">Unified Diff</Badge>
-              </div>
+          {selectedFile ? (
+            <DiffViewer
+              filename={selectedFile.filename}
+              patch={selectedFile.patch}
+              additions={selectedFile.additions}
+              deletions={selectedFile.deletions}
+              findings={fileFindings}
+              githubPrUrl={`https://github.com/${pr.repository.full_name}/pull/${pr.number}`}
+              githubRepoFullName={pr.repository.full_name}
+              githubPrNumber={pr.number}
+              onFixApplied={loadPRDetails}
+            />
+          ) : (
+            <div className="p-8 text-center text-xs text-muted border border-dashed border-border rounded-xl">
+              Select a file to inspect differences.
             </div>
-
-            {/* Code Diff Display */}
-            <div className="overflow-x-auto font-mono text-xs p-4 bg-midnight/90 divide-y divide-border/20 leading-relaxed">
-              {selectedFile.patch ? (
-                selectedFile.patch.split('\n').map((line, idx) => {
-                  const isAdded = line.startsWith('+') && !line.startsWith('+++')
-                  const isRemoved = line.startsWith('-') && !line.startsWith('---')
-                  const isHeader = line.startsWith('@@')
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex py-0.5 px-2 rounded-xs ${
-                        isAdded
-                          ? 'bg-success/15 text-green-300'
-                          : isRemoved
-                          ? 'bg-error/15 text-red-300'
-                          : isHeader
-                          ? 'bg-electric-violet/10 text-purple-highlight'
-                          : 'text-muted/90'
-                      }`}
-                    >
-                      <span className="w-8 shrink-0 text-muted/50 select-none text-right pr-3">
-                        {idx + 1}
-                      </span>
-                      <span className="w-4 shrink-0 select-none font-bold">
-                        {isAdded ? '+' : isRemoved ? '-' : ' '}
-                      </span>
-                      <span className="whitespace-pre">{line.replace(/^[+-]/, '')}</span>
-                    </div>
-                  )
-                })
-              ) : (
-                <div className="p-8 text-center text-muted">Binary or empty file difference.</div>
-              )}
-            </div>
-          </Card>
-
-          {/* AI Inline Review Recommendations for this file */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-purple-highlight" />
-              <span>AI Inline Findings for this file ({fileFindings.length})</span>
-            </h3>
-
-            {fileFindings.length === 0 ? (
-              <div className="p-6 rounded-xl border border-dashed border-border/80 text-center text-xs text-muted">
-                No active issues identified in this file. Looking clean!
-              </div>
-            ) : (
-              fileFindings.map((finding) => (
-                <Card
-                  key={finding.id}
-                  className={`p-4 border ${
-                    finding.severity === 'critical'
-                      ? 'border-error/40 bg-error/5'
-                      : finding.severity === 'high'
-                      ? 'border-warning/40 bg-warning/5'
-                      : 'border-border/80 bg-surface/90'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <SeverityIndicator severity={finding.severity} />
-                        <span className="text-xs font-semibold text-white">{finding.title}</span>
-                        {finding.source && (
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {finding.source} {finding.rule_id ? `(${finding.rule_id})` : ''}
-                          </Badge>
-                        )}
-                        {finding.finding_status && (
-                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                            finding.finding_status === 'confirmed'
-                              ? 'bg-success/20 text-success'
-                              : finding.finding_status === 'dismissed_false_positive'
-                              ? 'bg-muted/20 text-muted line-through'
-                              : 'bg-warning/15 text-warning'
-                          }`}>
-                            {finding.finding_status}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs font-mono text-muted">
-                        Line {finding.line_start}-{finding.line_end}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-muted leading-relaxed">{finding.description}</p>
-
-                    {finding.suggestion && (
-                      <div className="p-3 rounded-lg bg-deep-navy border border-border space-y-1.5">
-                        <span className="text-[10px] font-semibold text-purple-highlight uppercase tracking-wider block">
-                          Suggested Remediation:
-                        </span>
-                        <pre className="text-xs font-mono text-white/90 overflow-x-auto">
-                          {finding.suggestion}
-                        </pre>
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              ))
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
   )
 }
-

@@ -124,3 +124,42 @@ class SettingsService:
             updated_at=provider.updated_at,
         )
 
+    async def delete_ai_provider(self, provider_id: str, org_id: Optional[str] = None) -> bool:
+        stmt = select(AIProvider).where(AIProvider.id == provider_id)
+        if org_id:
+            stmt = stmt.where(AIProvider.organization_id == org_id)
+        res = await self.session.execute(stmt)
+        provider = res.scalar_one_or_none()
+        if not provider:
+            from app.core.exceptions import NotFoundError
+            raise NotFoundError("AIProvider", provider_id)
+        await self.session.delete(provider)
+        await self.session.commit()
+        return True
+
+    async def toggle_ai_provider(self, provider_id: str, org_id: Optional[str] = None) -> AIProviderRead:
+        stmt = select(AIProvider).where(AIProvider.id == provider_id)
+        if org_id:
+            stmt = stmt.where(AIProvider.organization_id == org_id)
+        res = await self.session.execute(stmt)
+        provider = res.scalar_one_or_none()
+        if not provider:
+            from app.core.exceptions import NotFoundError
+            raise NotFoundError("AIProvider", provider_id)
+        provider.is_active = not provider.is_active
+        self.session.add(provider)
+        await self.session.commit()
+        await self.session.refresh(provider)
+        return AIProviderRead(
+            id=provider.id,
+            organization_id=provider.organization_id,
+            provider_name=provider.provider_name,
+            model_name=provider.model_name,
+            api_base_url=provider.api_base_url,
+            masked_api_key=mask_secret(provider.encrypted_api_key),
+            is_active=provider.is_active,
+            is_default=provider.is_default,
+            created_at=provider.created_at,
+            updated_at=provider.updated_at,
+        )
+

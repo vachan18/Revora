@@ -46,6 +46,31 @@ async def get_current_session(
     )
 
 
+async def get_session_from_header_or_query(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    token: Optional[str] = Query(None),
+) -> UserSession:
+    """Extract and validate session from Authorization Bearer header or ?token= query parameter (for SSE/EventSource)."""
+    raw_token = credentials.credentials if credentials else token
+    if not raw_token:
+        raise AuthenticationError("Authorization header or token query parameter is required.")
+
+    payload = decode_access_token(raw_token)
+    user_id = payload.get("sub")
+    role = payload.get("role", "member")
+    org_id = payload.get("org_id")
+
+    if not user_id:
+        raise AuthenticationError("Malformed token.")
+
+    return UserSession(
+        user_id=user_id,
+        email=payload.get("email", ""),
+        role=role,
+        organization_id=org_id,
+    )
+
+
 async def get_current_user(
     session_data: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),

@@ -4,13 +4,14 @@ import { Bell, Search, ShieldAlert } from 'lucide-react'
 import { GithubIcon } from '@/components/ui/icons'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
-import { fixtureUser } from '@/fixtures'
+import { useUser } from '@/hooks/useUser'
 
 interface HeaderProps {
   onOpenMobileNav?: () => void
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
+  const { user } = useUser()
   return (
     <header className="h-16 border-b border-border bg-midnight/70 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8">
       <div className="flex items-center gap-3 flex-1 max-w-md">
@@ -63,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
         <div className="h-5 w-px bg-border mx-1" />
 
         <NavLink to="/settings" className="flex items-center gap-2">
-          <Avatar src={fixtureUser.avatar_url} fallback={fixtureUser.display_name} size="sm" />
+          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
         </NavLink>
       </div>
     </header>

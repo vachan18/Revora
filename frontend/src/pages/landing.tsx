@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Shield, Sparkles, GitPullRequest, ArrowRight, CheckCircle2, Zap, Terminal } from 'lucide-react'
+import { Shield, Sparkles, GitPullRequest, ArrowRight, Zap, Terminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export const LandingPage: React.FC = () => {

@@ -1,164 +1,298 @@
-import React from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
   Cpu,
   Key,
-  CheckCircle2,
-  Sparkles,
-  Sliders,
   Shield,
-  HelpCircle,
+  Trash2,
+  Plus,
+  Check,
+  AlertCircle,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { fixtureAIProviders } from '@/fixtures'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/shared/empty-state'
+import { Dialog } from '@/components/ui/dialog'
+import { settingsApi } from '@/services/api'
+import type { AIProvider } from '@/types'
 
 export const AISettingsPage: React.FC = () => {
-  const [selectedProvider, setSelectedProvider] = React.useState('gemini')
-  const [apiKey, setApiKey] = React.useState('••••••••••••••••••••••••••••••••')
-  const [temperature, setTemperature] = React.useState('0.2')
-  const [selectedModel, setSelectedModel] = React.useState('gemini-2.5-pro')
-  const [saved, setSaved] = React.useState(false)
+  const [providers, setProviders] = useState<AIProvider[]>([])
+  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+  // Add Provider Dialog State
+  const [isAddOpen, setIsAddOpen] = useState<boolean>(false)
+  const [newProviderName, setNewProviderName] = useState<string>('gemini')
+  const [newModelName, setNewModelName] = useState<string>('gemini-2.5-pro')
+  const [newApiKey, setNewApiKey] = useState<string>('')
+  const [newBaseUrl, setNewBaseUrl] = useState<string>('')
+  const [isAdding, setIsAdding] = useState<boolean>(false)
+
+  const loadProviders = useCallback(async () => {
+    setIsLoading(true)
+    setErrorMessage(null)
+    try {
+      const data = await settingsApi.listAiProviders()
+      if (Array.isArray(data)) {
+        setProviders(data)
+      } else {
+        setProviders([])
+      }
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to load AI providers from backend')
+      setProviders([])
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadProviders()
+  }, [loadProviders])
+
+  const handleToggle = async (id: string) => {
+    try {
+      await settingsApi.toggleAiProvider(id)
+      setProviders((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, is_active: !p.is_active } : p))
+      )
+      setStatusMessage('AI Provider status updated.')
+      setTimeout(() => setStatusMessage(null), 2500)
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to toggle AI provider')
+    }
   }
 
-  const modelOptions = [
-    { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Recommended for Complex Audits)' },
-    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Ultra-fast Gate)' },
-    { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Advanced Reasoning)' },
-    { value: 'gpt-4o', label: 'GPT-4o (General Purpose)' },
-  ]
+  const handleDelete = async (id: string) => {
+    try {
+      await settingsApi.deleteAiProvider(id)
+      setProviders((prev) => prev.filter((p) => p.id !== id))
+      setStatusMessage('AI Provider removed.')
+      setTimeout(() => setStatusMessage(null), 2500)
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to delete AI provider')
+    }
+  }
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newApiKey) return
+    setIsAdding(true)
+    setErrorMessage(null)
+
+    try {
+      await settingsApi.createAiProvider({
+        provider_name: newProviderName,
+        model_name: newModelName,
+        api_key: newApiKey,
+        api_base_url: newBaseUrl || undefined,
+        is_default: providers.length === 0,
+      })
+      setIsAddOpen(false)
+      setNewApiKey('')
+      setNewBaseUrl('')
+      setStatusMessage('New AI Provider successfully registered.')
+      setTimeout(() => setStatusMessage(null), 2500)
+      await loadProviders()
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to create AI provider')
+    } finally {
+      setIsAdding(false)
+    }
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 max-w-4xl">
       <PageHeader
         title="AI Review Engine Configuration"
-        description="Select AI models, manage API credentials, and tune prompt temperatures and analysis parameters."
-      />
+        description="Select AI models, manage API credentials, and configure active review providers."
+      >
+        <Button
+          onClick={() => setIsAddOpen(true)}
+          variant="primary"
+          size="sm"
+          leftIcon={<Plus className="w-4 h-4" />}
+        >
+          Add AI Provider
+        </Button>
+      </PageHeader>
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Model Selection Card */}
-        <Card className="p-6 border-border/80 bg-surface/90 space-y-6">
-          <CardHeader className="p-0 pb-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-purple-highlight" />
-              <span>Provider & Model Architecture</span>
-            </CardTitle>
-            <CardDescription>
-              Choose which underlying LLM powers the REVORA review pipeline.
-            </CardDescription>
-          </CardHeader>
+      {statusMessage && (
+        <div className="p-3 rounded-lg bg-success/15 border border-success/30 text-success text-xs flex items-center gap-2">
+          <Check className="w-4 h-4 shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {fixtureAIProviders.map((prov) => {
-              const isSelected = selectedProvider === prov.slug
-              return (
-                <button
-                  type="button"
-                  key={prov.id}
-                  onClick={() => setSelectedProvider(prov.slug)}
-                  className={`p-4 rounded-xl border text-left transition-all ${
-                    isSelected
-                      ? 'bg-electric-violet/15 border-electric-violet text-white shadow-[0_0_15px_rgba(139,92,246,0.25)]'
-                      : 'bg-deep-navy border-border text-muted hover:text-white hover:border-border-hover'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-sm text-white">{prov.name}</span>
-                    {prov.is_active && <Badge variant="violet" size="sm">Active</Badge>}
+      {errorMessage && (
+        <div className="p-3 rounded-lg bg-error/15 border border-error/30 text-error text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="space-y-4">
+          {[1, 2].map((i) => (
+            <div key={i} className="p-6 rounded-xl border border-border bg-surface/50 space-y-2">
+              <Skeleton className="h-6 w-1/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : providers.length === 0 ? (
+        <EmptyState
+          icon={<Cpu className="w-6 h-6" />}
+          title="No AI Providers Configured"
+          description="Register an API provider (Google Gemini, Anthropic Claude, OpenAI, or Custom) to power the review engine."
+          actionLabel="Add AI Provider"
+          onAction={() => setIsAddOpen(true)}
+        />
+      ) : (
+        <div className="space-y-4">
+          {providers.map((prov: any) => (
+            <Card
+              key={prov.id}
+              className="p-5 border-border/80 bg-surface/90 hover:border-border transition-all"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-white capitalize">{prov.provider_name}</span>
+                    <Badge variant="outline" className="font-mono text-xs text-purple-highlight">
+                      {prov.model_name}
+                    </Badge>
+                    {prov.is_default && <Badge variant="violet" size="sm">Default</Badge>}
+                    {prov.is_active ? (
+                      <Badge variant="success" size="sm">Active</Badge>
+                    ) : (
+                      <Badge variant="warning" size="sm">Disabled</Badge>
+                    )}
                   </div>
-                  <p className="text-xs text-muted">{prov.models.length} verified models available</p>
-                </button>
-              )
-            })}
+                  <div className="flex items-center gap-3 text-xs text-muted">
+                    <span>Key: <strong className="font-mono text-white/80">{prov.masked_api_key || '••••••••'}</strong></span>
+                    {prov.api_base_url && (
+                      <>
+                        <span>•</span>
+                        <span>Endpoint: <strong className="font-mono text-white/80">{prov.api_base_url}</strong></span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <Button
+                    onClick={() => handleToggle(prov.id)}
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={prov.is_active ? <ToggleRight className="w-4 h-4 text-success" /> : <ToggleLeft className="w-4 h-4 text-muted" />}
+                  >
+                    {prov.is_active ? 'Disable' : 'Enable'}
+                  </Button>
+                  <Button
+                    onClick={() => handleDelete(prov.id)}
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted hover:text-error hover:bg-error/10"
+                    leftIcon={<Trash2 className="w-4 h-4" />}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Security & Privacy notice */}
+      <div className="flex items-center gap-2 text-xs text-muted p-4 rounded-xl border border-border bg-deep-navy">
+        <Shield className="w-4 h-4 text-purple-highlight shrink-0" />
+        <span>
+          Secrets are encrypted at rest using AES-256 encryption. Antigravity and REVORA never expose raw keys in responses or logs.
+        </span>
+      </div>
+
+      {/* Add Provider Dialog */}
+      <Dialog
+        open={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        title="Register AI Provider"
+        description="Configure an LLM provider and API secret key for automated code audits."
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-muted mb-1.5">Provider Service</label>
+            <select
+              value={newProviderName}
+              onChange={(e) => {
+                setNewProviderName(e.target.value)
+                if (e.target.value === 'gemini') setNewModelName('gemini-2.5-pro')
+                else if (e.target.value === 'anthropic') setNewModelName('claude-3-7-sonnet')
+                else if (e.target.value === 'openai') setNewModelName('gpt-4o')
+                else setNewModelName('deepseek-v3')
+              }}
+              className="w-full h-9 px-3 rounded-lg bg-surface border border-border text-xs text-white focus:outline-hidden focus:border-electric-violet"
+            >
+              <option value="gemini">Google Gemini</option>
+              <option value="anthropic">Anthropic Claude</option>
+              <option value="openai">OpenAI</option>
+              <option value="custom">Custom / Together AI / Self-Hosted</option>
+            </select>
           </div>
 
-          <div className="space-y-4 pt-2">
+          <div>
+            <label className="block text-xs font-medium text-muted mb-1.5">Model Name</label>
+            <Input
+              value={newModelName}
+              onChange={(e) => setNewModelName(e.target.value)}
+              placeholder="e.g. gemini-2.5-pro"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-muted mb-1.5">API Secret Key</label>
+            <Input
+              type="password"
+              value={newApiKey}
+              onChange={(e) => setNewApiKey(e.target.value)}
+              placeholder="sk-..."
+              leftIcon={<Key className="w-4 h-4 text-muted" />}
+              required
+            />
+          </div>
+
+          {newProviderName === 'custom' && (
             <div>
               <label className="block text-xs font-medium text-muted mb-1.5">
-                Target Model
-              </label>
-              <Select
-                options={modelOptions}
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted mb-1.5 flex items-center justify-between">
-                <span>API Secret Key</span>
-                <span className="text-[11px] text-purple-highlight">Encrypted in Vault</span>
+                API Base URL (Optional)
               </label>
               <Input
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                leftIcon={<Key className="w-4 h-4 text-muted" />}
+                value={newBaseUrl}
+                onChange={(e) => setNewBaseUrl(e.target.value)}
+                placeholder="https://api.together.xyz/v1"
               />
             </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button type="button" onClick={() => setIsAddOpen(false)} variant="ghost" size="sm">
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={isAdding}>
+              {isAdding ? 'Saving...' : 'Register Provider'}
+            </Button>
           </div>
-        </Card>
-
-        {/* Hyperparameters Card */}
-        <Card className="p-6 border-border/80 bg-surface/90 space-y-4">
-          <CardHeader className="p-0 pb-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-purple-highlight" />
-              <span>Inference Parameters</span>
-            </CardTitle>
-            <CardDescription>
-              Control creativity vs determinism for code analysis. Lower values ensure strict reproducibility.
-            </CardDescription>
-          </CardHeader>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-            <div>
-              <label className="block text-xs font-medium text-muted mb-1.5">
-                Temperature ({temperature})
-              </label>
-              <input
-                type="range"
-                min="0.0"
-                max="1.0"
-                step="0.05"
-                value={temperature}
-                onChange={(e) => setTemperature(e.target.value)}
-                className="w-full accent-electric-violet"
-              />
-              <span className="text-[11px] text-muted block mt-1">
-                Recommended: 0.1 - 0.2 for precise security & bug audits.
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted mb-1.5">
-                Max Output Tokens
-              </label>
-              <Input defaultValue="8192" disabled />
-            </div>
-          </div>
-        </Card>
-
-        <div className="flex items-center justify-between pt-2">
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <Shield className="w-4 h-4 text-purple-highlight" />
-            <span>Zero training retention: API data is never used to train frontier models.</span>
-          </div>
-
-          <Button type="submit" variant="primary" size="md">
-            {saved ? 'Saved Configuration!' : 'Save Engine Settings'}
-          </Button>
-        </div>
-      </form>
+        </form>
+      </Dialog>
     </div>
   )
 }
-

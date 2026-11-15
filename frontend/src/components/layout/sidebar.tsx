@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
-import { fixtureUser } from '@/fixtures'
+import { useUser } from '@/hooks/useUser'
 
 interface NavItem {
   label: string
@@ -26,6 +26,7 @@ interface NavItem {
 
 export const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false)
+  const { user } = useUser()
 
   const navItems: NavItem[] = [
     { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
@@ -104,11 +105,11 @@ export const Sidebar: React.FC = () => {
           to="/settings"
           className="flex items-center gap-3 p-2 rounded-lg hover:bg-surface border border-transparent hover:border-border transition-colors group"
         >
-          <Avatar src={fixtureUser.avatar_url} fallback={fixtureUser.display_name} size="sm" />
+          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
           {!collapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-white truncate">{fixtureUser.display_name}</span>
-              <span className="text-[11px] text-muted truncate">@{fixtureUser.username}</span>
+              <span className="text-xs font-semibold text-white truncate">{user.display_name}</span>
+              <span className="text-[11px] text-muted truncate">@{user.username}</span>
             </div>
           )}
         </NavLink>

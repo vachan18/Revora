@@ -39,7 +39,7 @@ export const AuthPage: React.FC = () => {
         setLoading(false)
         setIsConfigModalOpen(true)
       }
-    } catch (e) {
+    } catch {
       // Backend offline or running in mock mode
       setLoading(false)
       setIsConfigModalOpen(true)

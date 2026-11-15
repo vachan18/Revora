@@ -202,11 +202,34 @@ export interface UserSettings {
 // ─── API Response Wrappers ──────────────────────────────────────────────────
 
 export interface PaginatedResponse<T> {
-  data: T[]
+  items: T[]
+  data?: T[]
   total: number
   page: number
   page_size: number
   total_pages: number
+}
+
+// ─── Fix Proposal ───────────────────────────────────────────────────────────
+
+export interface FixProposal {
+  id: string
+  finding_id: string
+  repository_id: string
+  pull_request_id?: string | null
+  status: 'pending_review' | 'approved' | 'rejected' | 'applied'
+  suggested_snippet: string
+  original_snippet: string
+  diff_patch: string
+  explanation: string
+  side_effects_analysis?: string | null
+  confidence_score: number
+  reviewed_by?: string | null
+  review_notes?: string | null
+  reviewed_at?: string | null
+  applied_at?: string | null
+  created_at: string
+  updated_at?: string
 }
 
 export interface ApiError {
