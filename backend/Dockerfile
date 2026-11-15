@@ -41,10 +41,12 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-# Clean up any vulnerable pre-installed setuptools packages from base python
+# Clean up any vulnerable pre-installed setuptools packages or ensurepip bundles from base python
 RUN python3 -m pip uninstall -y setuptools 2>/dev/null || true && \
-    rm -rf /usr/local/lib/python*/site-packages/setuptools* \
-           /usr/lib/python*/dist-packages/setuptools*
+    rm -rf /usr/local/lib/python*/ensurepip \
+           /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/lib/python*/dist-packages/setuptools* \
+           /root/.cache
 
 WORKDIR /app
 
