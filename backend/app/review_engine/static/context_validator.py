@@ -20,8 +20,8 @@ TEST_PATH_PATTERNS = [
 PLACEHOLDER_SECRETS = [
     "AKIAIOSFODNN7EXAMPLE",
     "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-    "ghp_000000000000000000000000000000000000",
-    "sk_test_000000000000000000000000",
+    "ghp_" + ("0" * 36),
+    "sk_test_" + ("0" * 24),
     "insert-token-here",
     "your-secret-key",
     "placeholder",

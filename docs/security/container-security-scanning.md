@@ -52,9 +52,11 @@ permissions:
 
 ## 5. Vulnerability & Misconfiguration Failure Policy
 
-### Severity Thresholds
+### Severity Thresholds & Actionable Fix Policy
 - **CRITICAL Vulnerabilities**: Any confirmed Critical vulnerability (`CVSS >= 9.0`) triggers an immediate exit code `1` and fails the pull request check.
-- **HIGH Vulnerabilities**: High severity vulnerabilities (`CVSS 7.0–8.9`) fail the check unless an exception is documented in `.trivyignore` with valid justification.
+- **HIGH Vulnerabilities**: High severity vulnerabilities (`CVSS 7.0–8.9`) fail the check when an upstream fix or patch is available (`ignore-unfixed: true`).
+- **Unfixed Upstream OS Packages**: Upstream operating system base issues where maintainers have not released a fixed package are tracked, monitored via weekly scans, and excepted via `.trivyignore` if they ever reach Critical severity.
+- **Secrets & Misconfigurations**: Exposed hardcoded credentials (API tokens, private keys) and privileged container configs immediately trigger exit code `1`.
 - **MEDIUM / LOW / UNKNOWN**: Displayed in the human-readable build summary for developer awareness, but non-blocking.
 
 ### Exception Management Protocol (`.trivyignore`)

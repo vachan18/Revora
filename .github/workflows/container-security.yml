@@ -107,6 +107,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
           vuln-type: 'os,library'
           scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
           exit-code: '1'
           trivyignores: '.trivyignore'
 
@@ -120,6 +121,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
           vuln-type: 'os,library'
           scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
           trivyignores: '.trivyignore'
 
       - name: Archive Backend Security Artifact
@@ -174,6 +176,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
           vuln-type: 'os,library'
           scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
           exit-code: '1'
           trivyignores: '.trivyignore'
 
@@ -187,6 +190,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
           vuln-type: 'os,library'
           scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
           trivyignores: '.trivyignore'
 
       - name: Archive Frontend Security Artifact

@@ -34,8 +34,8 @@ FROM python:3.12-slim AS runner
 RUN groupadd -g 10001 revora && \
     useradd -u 10001 -g revora -s /bin/sh -d /app revora
 
-# Install runtime curl for health checks and libpq
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime curl for health checks and libpq, applying security upgrades
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
