@@ -66,14 +66,20 @@ class WebhookService:
         res = await self.session.execute(stmt)
         org = res.scalar_one_or_none()
         if not org:
-            org = Organization(
-                name=org_name or login,
-                slug=slug,
-                billing_plan="free",
-                is_active=True,
-            )
-            self.session.add(org)
-            await self.session.flush()
+            try:
+                org = Organization(
+                    name=org_name or login,
+                    slug=slug,
+                    billing_plan="free",
+                    is_active=True,
+                )
+                self.session.add(org)
+                await self.session.flush()
+            except Exception:
+                res = await self.session.execute(stmt)
+                org = res.scalar_one_or_none()
+                if not org:
+                    raise
         return org
 
     async def prune_expired_deliveries(self, days: int = 30) -> int:
@@ -331,8 +337,14 @@ class WebhookService:
                 default_branch=repo_data.get("default_branch", "main"),
                 is_active=True,
             )
-            self.session.add(repo)
-            await self.session.flush()
+            try:
+                self.session.add(repo)
+                await self.session.flush()
+            except Exception:
+                res = await self.session.execute(stmt)
+                repo = res.scalar_one_or_none()
+                if not repo:
+                    raise
 
         # 2. Handle PR actions
         if action in ("opened", "synchronize", "reopened"):

@@ -3,12 +3,14 @@
 from fastapi import APIRouter
 
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.audit_logs import router as audit_logs_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.findings import router as findings_router
 from app.api.v1.fix_proposals import router as fix_proposals_router
 from app.api.v1.health import router as health_router
 from app.api.v1.integrations import router as integrations_router
 from app.api.v1.mcp import router as mcp_router
+from app.api.v1.organizations import router as organizations_router
 from app.api.v1.pull_requests import router as pull_requests_router
 from app.api.v1.repositories import router as repositories_router
 from app.api.v1.reviews import router as reviews_router
@@ -22,6 +24,8 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
+api_v1_router.include_router(organizations_router)
+api_v1_router.include_router(audit_logs_router)
 api_v1_router.include_router(repositories_router)
 api_v1_router.include_router(pull_requests_router)
 api_v1_router.include_router(reviews_router)

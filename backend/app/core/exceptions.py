@@ -61,6 +61,16 @@ class PermissionDeniedError(RevoraException):
         )
 
 
+class ValidationError(RevoraException):
+    def __init__(self, message: str, details: Optional[Any] = None):
+        super().__init__(
+            message=message,
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            details=details,
+        )
+
+
 class RateLimitExceededError(RevoraException):
     def __init__(
         self,

@@ -12,6 +12,7 @@ from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
+from app.services.audit_service import AuditService
 from app.services.fix_verifier import FixVerifier
 
 
@@ -84,6 +85,19 @@ class FixProposalService:
         self.session.add(proposal)
         await self.session.commit()
         await self.session.refresh(proposal)
+
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FIX_PROPOSED",
+            resource_type="fix_proposal",
+            resource_id=proposal.id,
+            user_id=user_id,
+            details={
+                "finding_id": proposal.finding_id,
+                "file_path": proposal.file_path,
+                "status": proposal.status,
+            },
+        )
         return proposal
 
     async def review_proposal(
@@ -124,6 +138,19 @@ class FixProposalService:
 
         await self.session.commit()
         await self.session.refresh(proposal)
+
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FIX_APPROVED" if action == "approve" else "FIX_REJECTED",
+            resource_type="fix_proposal",
+            resource_id=proposal.id,
+            user_id=reviewed_by,
+            details={
+                "finding_id": proposal.finding_id,
+                "file_path": proposal.file_path,
+                "status": proposal.status,
+            },
+        )
         return proposal
 
     async def apply_proposal(
@@ -152,6 +179,19 @@ class FixProposalService:
         proposal.review_notes = (proposal.review_notes or "") + f"\nApplied by {applied_by} at {datetime.now(timezone.utc).isoformat()}"
         await self.session.commit()
         await self.session.refresh(proposal)
+
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FIX_APPLIED",
+            resource_type="fix_proposal",
+            resource_id=proposal.id,
+            user_id=applied_by,
+            details={
+                "finding_id": proposal.finding_id,
+                "file_path": proposal.file_path,
+                "status": proposal.status,
+            },
+        )
         return proposal
 
     async def get_proposals_for_finding(self, finding_id: str) -> List[FixProposal]:

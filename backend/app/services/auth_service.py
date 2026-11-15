@@ -1,4 +1,4 @@
-"""Authentication Service."""
+"""Authentication Service (Cycle 5, Section 2 Hardened)."""
 
 from typing import Optional
 
@@ -17,6 +17,7 @@ from app.models.user import User
 from app.repositories.org_repository import OrganizationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.services.audit_service import AuditService
 
 
 class AuthService:
@@ -62,6 +63,17 @@ class AuthService:
             organization_id=created_user.organization_id,
             email=created_user.email,
         )
+
+        audit = AuditService(self.session)
+        await audit.record_event(
+            action="AUTH_REGISTER",
+            resource_type="user",
+            resource_id=created_user.id,
+            organization_id=created_user.organization_id,
+            user_id=created_user.id,
+            details={"email": created_user.email, "role": created_user.role},
+        )
+
         return TokenResponse(
             access_token=token,
             refresh_token=refresh,
@@ -92,6 +104,17 @@ class AuthService:
             organization_id=user.organization_id,
             email=user.email,
         )
+
+        audit = AuditService(self.session)
+        await audit.record_event(
+            action="AUTH_LOGIN",
+            resource_type="user",
+            resource_id=user.id,
+            organization_id=user.organization_id,
+            user_id=user.id,
+            details={"email": user.email, "role": user.role},
+        )
+
         return TokenResponse(
             access_token=token,
             refresh_token=refresh,
@@ -126,6 +149,17 @@ class AuthService:
             organization_id=user.organization_id,
             email=user.email,
         )
+
+        audit = AuditService(self.session)
+        await audit.record_event(
+            action="AUTH_LOGIN",
+            resource_type="user",
+            resource_id=user.id,
+            organization_id=user.organization_id,
+            user_id=user.id,
+            details={"email": user.email, "role": user.role},
+        )
+
         return TokenResponse(
             access_token=token,
             refresh_token=refresh,
@@ -162,6 +196,17 @@ class AuthService:
             organization_id=user.organization_id,
             email=user.email,
         )
+
+        audit = AuditService(self.session)
+        await audit.record_event(
+            action="AUTH_TOKEN_REFRESH",
+            resource_type="user",
+            resource_id=user.id,
+            organization_id=user.organization_id,
+            user_id=user.id,
+            details={"email": user.email},
+        )
+
         return TokenResponse(
             access_token=new_access,
             refresh_token=new_refresh,
@@ -171,4 +216,3 @@ class AuthService:
             role=user.role,
             organization_id=user.organization_id,
         )
-

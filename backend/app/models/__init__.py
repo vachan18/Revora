@@ -7,6 +7,7 @@ from app.models.fix_proposal import FixProposal
 from app.models.github_installation import GitHubInstallation
 from app.models.mcp_audit_log import McpAuditLog
 from app.models.organization import Organization
+from app.models.organization_invitation import OrganizationInvitation
 from app.models.pull_request import PullRequest
 from app.models.pull_request_file import PullRequestFile
 from app.models.repository import Repository
@@ -25,6 +26,7 @@ __all__ = [
     "utc_now",
     "User",
     "Organization",
+    "OrganizationInvitation",
     "GitHubInstallation",
     "Repository",
     "PullRequest",

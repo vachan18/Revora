@@ -4,6 +4,9 @@ import {
   FileCheck,
   Zap,
   Activity,
+  Download,
+  FileSpreadsheet,
+  FileText,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
 import { MetricCard } from '@/components/shared/metric-card'
@@ -87,10 +90,43 @@ export const AnalyticsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <PageHeader
-        title="Code Quality & Performance Analytics"
-        description="Longitudinal metrics tracking review velocity, defect recurrence, and code health trends."
-      />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <PageHeader
+          title="Code Quality & Performance Analytics"
+          description="Longitudinal metrics tracking review velocity, defect recurrence, and code health trends."
+        />
+        <div className="flex items-center gap-2">
+          <a
+            href={dashboardApi.exportCsvUrl()}
+            target="_blank"
+            rel="noreferrer"
+            download
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-white hover:bg-surface/80 transition-colors"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-success" />
+            Export CSV
+          </a>
+          <a
+            href={dashboardApi.exportJsonUrl()}
+            target="_blank"
+            rel="noreferrer"
+            download
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-white hover:bg-surface/80 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 text-purple-highlight" />
+            Export JSON
+          </a>
+          <a
+            href={dashboardApi.auditReportUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-electric-violet/40 bg-electric-violet/10 text-xs font-medium text-purple-highlight hover:bg-electric-violet/20 transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5 text-electric-violet" />
+            Audit Report (PDF)
+          </a>
+        </div>
+      </div>
 
       {isLoading ? (
         <div className="space-y-4">

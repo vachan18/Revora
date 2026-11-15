@@ -9,6 +9,7 @@ from app.core.exceptions import NotFoundError
 from app.models.review_finding import ReviewFinding
 from app.repositories.review_repository import FindingRepository
 from app.schemas.finding import FindingCreate, FindingUpdate
+from app.services.audit_service import AuditService
 
 
 class FindingService:
@@ -54,7 +55,20 @@ class FindingService:
             finding.finding_status = data.finding_status
         if data.dismissal_reason is not None:
             finding.dismissal_reason = data.dismissal_reason
-        return await self.finding_repo.update(finding)
+        updated = await self.finding_repo.update(finding)
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FINDING_STATUS_UPDATED",
+            resource_type="review_finding",
+            resource_id=updated.id,
+            details={
+                "severity": updated.severity,
+                "category": updated.category,
+                "finding_status": updated.finding_status,
+                "is_resolved": updated.is_resolved,
+            },
+        )
+        return updated
 
     async def dismiss_finding(self, finding_id: str, dismissal_reason: str) -> ReviewFinding:
         """Dismiss a finding as a false positive or accepted risk with justification."""
@@ -63,13 +77,39 @@ class FindingService:
         finding.dismissal_reason = dismissal_reason
         finding.is_resolved = True
         finding.resolved_at = datetime.now(timezone.utc)
-        return await self.finding_repo.update(finding)
+        updated = await self.finding_repo.update(finding)
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FINDING_STATUS_UPDATED",
+            resource_type="review_finding",
+            resource_id=updated.id,
+            details={
+                "severity": updated.severity,
+                "category": updated.category,
+                "finding_status": updated.finding_status,
+                "is_resolved": updated.is_resolved,
+            },
+        )
+        return updated
 
     async def confirm_finding(self, finding_id: str) -> ReviewFinding:
         """Confirm a finding as an active security flaw requiring developer fix."""
         finding = await self.get_by_id(finding_id)
         finding.finding_status = "confirmed"
-        return await self.finding_repo.update(finding)
+        updated = await self.finding_repo.update(finding)
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="FINDING_STATUS_UPDATED",
+            resource_type="review_finding",
+            resource_id=updated.id,
+            details={
+                "severity": updated.severity,
+                "category": updated.category,
+                "finding_status": updated.finding_status,
+                "is_resolved": updated.is_resolved,
+            },
+        )
+        return updated
 
     async def get_security_telemetry(
         self, repository_id: Optional[str] = None, organization_id: Optional[str] = None
