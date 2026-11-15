@@ -137,3 +137,15 @@ Code / Monospace  : 13px / 20.0px / JetBrains Mono
 - **Secondary Text**: `ink-secondary` achieves > 4.5:1 against surfaces in both themes.
 - **Focus Rings**: `2px solid var(--theme-violet-deep)` with `2px` offset ensures consistent, visible keyboard focus indicators.
 - **Color Independence**: Status badges and severity indicators combine color, text labels, and geometric icons.
+
+---
+
+## 9. Homepage Architecture & Interactive Experience Design
+
+### 9.1 Design Principles for the Developer Landing Experience
+- **Immediate Credibility**: Communicates genuine technical capability (AST parsing, caller dependency graphs, CWE vulnerability taxonomy) without hyperbole or fabricated accuracy numbers.
+- **Interactive Product Simulation**: Prospective developers can experience realistic pull request reviews (`jwt_handler.py`, `billing.py`, `cache_service.py`) directly from the homepage, toggling severity findings and testing one-click fix proposal staging.
+- **Dual-Theme Harmonization**: The entire landing experience dynamically adapts to Light Mode (`#FAFAFA` canvas / `#FFFFFF` surface) and Dark Mode (`#111116` canvas / `#191920` surface), while maintaining dark code syntax highlighting (`#0D1117`) across both themes for readability.
+- **Four-Stage Workflow Progression**: Visualizes the end-to-end pull request review lifecycle (`01 GitHub Pull Request` → `02 Code Analysis` → `03 REVORA AI` → `04 Review Findings`).
+- **Product Intelligence Matrix**: Showcases root cause analysis, evidence-backed call graphs, verified drop-in patches, and backward compatibility checks.
+- **Accessibility & Motion Restraint**: Motion animations respect `prefers-reduced-motion` at the CSS and component levels, with high-contrast text ratios exceeding WCAG 2.2 AA standards.
