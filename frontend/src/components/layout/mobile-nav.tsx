@@ -52,17 +52,17 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-border">
             <NavLink to="/" onClick={onClose} className="flex items-center gap-2.5 group cursor-pointer" title="Back to Main Page">
-              <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
-                <Sparkles className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 rounded-[8px] bg-primary flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <Sparkles className="w-4 h-4 text-[#08090A]" />
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-ink text-base tracking-tight leading-tight group-hover:text-violet-deep transition-colors">REVORA</span>
+                <span className="font-bold text-ink text-base tracking-tight leading-tight group-hover:text-primary transition-colors">REVORA</span>
                 <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
               </div>
             </NavLink>
             <button
               onClick={onClose}
-              className="p-1 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft cursor-pointer"
+              className="p-1 rounded-full text-ink-secondary hover:text-ink hover:bg-white/5 cursor-pointer"
               aria-label="Close menu"
             >
               <X className="w-5 h-5" />
@@ -78,16 +78,16 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
                 onClick={onClose}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors',
+                    'flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-sm font-medium transition-colors',
                     isActive
-                      ? 'bg-violet-soft text-ink font-semibold'
-                      : 'text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
+                      ? 'bg-white/5 text-ink font-[510] border border-border/80'
+                      : 'text-ink-secondary hover:text-ink hover:bg-white/[0.03]'
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <span className={isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary'}>{item.icon}</span>
+                    <span className={isActive ? 'text-primary' : 'text-ink-secondary'}>{item.icon}</span>
                     <span>{item.label}</span>
                     {item.badge && (
                       <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">

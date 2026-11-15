@@ -127,10 +127,34 @@ class GitHubReviewPublisher:
                 await self.session.commit()
                 return {"status": "completed", "total_findings": 0, "published": False}
 
-            # 4. Check Repository Review Configuration
+            # 4. Check Repository Review Configuration & Active AI Provider
             cfg_stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo.id)
             cfg_res = await self.session.execute(cfg_stmt)
             config = cfg_res.scalar_one_or_none()
+
+            # Dynamically resolve configured AI Provider from Organization settings
+            from app.models.ai_provider import AIProvider
+            from app.review_engine.providers.factory import get_ai_provider
+
+            ai_prov_stmt = select(AIProvider).where(AIProvider.is_active.is_(True))
+            if repo.organization_id:
+                ai_prov_stmt = ai_prov_stmt.where(AIProvider.organization_id == repo.organization_id)
+            ai_prov_stmt = ai_prov_stmt.order_by(AIProvider.is_default.desc())
+            prov_records = (await self.session.execute(ai_prov_stmt)).scalars().all()
+
+            for p_rec in prov_records:
+                try:
+                    custom_prov = get_ai_provider(
+                        provider_name=p_rec.provider_name,
+                        model_name=p_rec.model_name,
+                        api_key=p_rec.encrypted_api_key,
+                    )
+                    self.pipeline.router.register_provider(custom_prov)
+                    if p_rec.is_default:
+                        self.pipeline.provider = custom_prov
+                        self.pipeline.orchestrator.provider = custom_prov
+                except Exception as p_err:
+                    logger.warning(f"Could not register DB AI provider {p_rec.provider_name}: {p_err}")
 
             # 5. Run the 12-Stage Review Engine Pipeline
             engine_result = await self.pipeline.run(

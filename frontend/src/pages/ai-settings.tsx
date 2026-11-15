@@ -182,7 +182,7 @@ export const AISettingsPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2 shadow-card">
+            <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-2 shadow-card">
               <Skeleton className="h-6 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -291,8 +291,8 @@ export const AISettingsPage: React.FC = () => {
       )}
 
       {/* Security & Privacy notice */}
-      <div className="flex items-center gap-3 text-xs text-ink-secondary p-4 rounded-2xl border border-violet/20 bg-violet-soft/50 shadow-xs">
-        <Shield className="w-4 h-4 text-violet-deep shrink-0" />
+      <div className="flex items-center gap-3 text-xs text-ink-secondary p-4 rounded-[9px] border border-violet/20 bg-violet-soft/50 shadow-xs">
+        <Shield className="w-4 h-4 text-violet-deep dark:text-violet shrink-0" />
         <span>
           Secrets are encrypted at rest using AES-256 encryption. REVORA never exposes raw keys in responses or logs.
         </span>

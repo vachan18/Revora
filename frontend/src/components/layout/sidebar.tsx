@@ -58,19 +58,19 @@ export const Sidebar: React.FC = () => {
       {/* Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-border">
         <NavLink to="/" className="flex items-center gap-2.5 overflow-hidden group cursor-pointer" title="Back to Main Page">
-          <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(124,58,237,0.35)] transition-transform group-hover:scale-105">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-[8px] bg-primary flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(113,112,255,0.35)] transition-transform group-hover:scale-105">
+            <Sparkles className="w-4 h-4 text-[#08090A]" />
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="font-bold text-base tracking-tight text-ink leading-tight group-hover:text-violet-deep transition-colors">REVORA</span>
+              <span className="font-bold text-base tracking-tight text-ink leading-tight group-hover:text-primary transition-colors">REVORA</span>
               <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
             </div>
           )}
         </NavLink>
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
+          className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-white/5 border border-transparent hover:border-border transition-colors cursor-pointer"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -86,16 +86,16 @@ export const Sidebar: React.FC = () => {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all group relative',
+                'flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-xs sm:text-sm font-medium transition-all group relative',
                 isActive
-                  ? 'bg-violet-soft text-ink font-semibold shadow-xs'
-                  : 'text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
+                  ? 'bg-white/5 text-ink font-[510] border border-border/80 shadow-xs'
+                  : 'text-ink-secondary hover:text-ink hover:bg-white/[0.03]'
               )
             }
           >
             {({ isActive }) => (
               <>
-                <span className={cn('shrink-0 transition-colors', isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary group-hover:text-ink')}>
+                <span className={cn('shrink-0 transition-colors', isActive ? 'text-primary' : 'text-ink-secondary group-hover:text-ink')}>
                   {item.icon}
                 </span>
                 {!collapsed && <span className="truncate">{item.label}</span>}

@@ -71,7 +71,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
         <div
           role="menu"
           aria-label="Theme selection"
-          className="absolute right-0 mt-2 w-36 rounded-2xl bg-surface border border-border shadow-elevated py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
+          className="absolute right-0 mt-2 w-36 rounded-[9px] bg-surface border border-border shadow-elevated py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="px-3 py-1 text-[10px] font-bold tracking-wider uppercase text-ink-secondary border-b border-border/60 mb-1">
             Appearance
@@ -89,7 +89,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
                 }}
                 className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left cursor-pointer transition-colors ${
                   isSelected
-                    ? 'bg-violet-soft text-violet-deep font-semibold'
+                    ? 'bg-violet-soft text-violet-deep dark:text-primary font-semibold'
                     : 'text-ink hover:bg-surface-hover'
                 }`}
               >
@@ -97,7 +97,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
                   {opt.icon}
                   <span>{opt.label}</span>
                 </span>
-                {isSelected && <Check className="w-3.5 h-3.5 text-violet-deep" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-violet-deep dark:text-primary" />}
               </button>
             )
           })}

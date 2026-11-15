@@ -97,7 +97,7 @@ export const ReviewsPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-5 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>

@@ -132,7 +132,7 @@ export const AnalyticsPage: React.FC = () => {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+              <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
                 <Skeleton className="h-4 w-1/2" />
                 <Skeleton className="h-8 w-1/3" />
               </div>

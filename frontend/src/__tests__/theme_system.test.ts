@@ -23,16 +23,15 @@ describe('Dual Theme Implementation Tokens & System', () => {
   })
 
   describe('Dark Theme Palette Requirements', () => {
-    it('satisfies refined, non-pure-black dark mode requirements', () => {
-      expect(darkTheme.canvas).toBe('#111116')
-      expect(darkTheme.surface).toBe('#191920')
-      expect(darkTheme.surfaceElevated).toBe('#22222B')
-      expect(darkTheme.ink).toBe('#F4F2F8')
-      expect(darkTheme.inkSecondary).toBe('#AAA5B8')
-      expect(darkTheme.border).toBe('#34313F')
-      expect(darkTheme.violet).toBe('#A78BFA')
-      expect(darkTheme.accent).toBe('#8FE5D9')
-      expect(darkTheme.mint).toBe('#8FE5D9')
+    it('satisfies Linear Dark system requirements', () => {
+      expect(darkTheme.canvas).toBe('#08090a')
+      expect(darkTheme.surface).toBe('#0f1011')
+      expect(darkTheme.surfaceElevated).toBe('#151618')
+      expect(darkTheme.ink).toBe('#f7f8f8')
+      expect(darkTheme.inkSecondary).toBe('#8b9098')
+      expect(darkTheme.border).toBe('#ffffff14')
+      expect(darkTheme.violet).toBe('#7170ff')
+      expect(darkTheme.accent).toBe('#7170ff')
     })
   })
 
@@ -40,8 +39,16 @@ describe('Dual Theme Implementation Tokens & System', () => {
     it('exports both light and dark token palettes in themeTokens object', () => {
       expect(themeTokens.light).toBeDefined()
       expect(themeTokens.dark).toBeDefined()
+      expect(themeTokens.linearDark).toBeDefined()
+      expect(themeTokens.mixpanelLight).toBeDefined()
       expect(themeTokens.light.canvas).toBe('#FAFAFA')
-      expect(themeTokens.dark.canvas).toBe('#111116')
+      expect(themeTokens.dark.canvas).toBe('#08090a')
+      expect(themeTokens.mixpanelLight.primary).toBe('#A78BFA')
+      expect(themeTokens.mixpanelLight.neutral).toBe('#FAFAFA')
+      expect(themeTokens.linearDark.primary).toBe('#7170ff')
+      expect(themeTokens.linearDark.neutral).toBe('#08090a')
+      expect(themeTokens.linearDark.surface).toBe('#0f1011')
+      expect(themeTokens.linearDark.borderSubtle).toBe('#ffffff14')
     })
   })
 

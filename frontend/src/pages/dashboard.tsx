@@ -223,7 +223,7 @@ export const DashboardPage: React.FC = () => {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-6 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-8 w-1/3" />
             </div>
@@ -266,7 +266,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Secondary Metrics / Accuracy Bar */}
-      <div className="p-5 rounded-2xl border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-5 rounded-[9px] border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep dark:text-violet shadow-xs">
             <Sparkles className="w-5 h-5" />

@@ -1,14 +1,43 @@
 /**
- * REVORA Design Tokens — Adapted from Mixpanel Modern Design System
+ * REVORA Design Tokens — Linear Dark Design System (design.md)
  * 
  * Aesthetic Philosophy:
- * - Dual-Theme Foundation (Light + Dark)
- * - Light Mode: Clean, airy SaaS layouts on #FAFAFA canvas with pure #FFFFFF surfaces and deep ink typography (#1F2023).
- * - Dark Mode: Refined, non-pure-black #111116 canvas with #191920 surfaces, #22222B elevated layers, and #F4F2F8 ink.
- * - Violet-forward product accents (#A78BFA, #7C3AED, #F2F0FF, #C956FF).
- * - High-contrast readable code diffs and inline finding cards.
- * - Compact, functional pill controls (rounded-full) and rounded-md panels.
+ * - A stark, product-led dark system with crisp typography, subtle depth, and a restrained accent.
+ * - Neutral #08090a canvas, #0f1011 surface panels, #f7f8f8 primary ink, and #8b9098 muted text.
+ * - Primary cool violet-blue accent (#7170ff) used with precision.
+ * - Border-subtle #ffffff14 for crisp boundaries.
+ * - Compact pill controls (rounded-full) and disciplined rounded-lg (9px) cards.
  */
+
+export const linearDarkTheme = {
+  primary: '#7170ff',
+  secondary: '#f7f8f8',
+  tertiary: '#9aa0a6',
+  neutral: '#08090a',
+  surface: '#0f1011',
+  onSurface: '#f7f8f8',
+  error: '#ff5a5f',
+  borderSubtle: '#ffffff14',
+  borderStrong: '#e5e5e6',
+  textMuted: '#8b9098',
+} as const
+
+export const mixpanelLightTheme = {
+  primary: '#A78BFA',
+  primaryDeep: '#7C3AED',
+  secondary: '#1F2023',
+  tertiary: '#6E6A7A',
+  neutral: '#FAFAFA',
+  surface: '#FFFFFF',
+  onSurface: '#1F2023',
+  error: '#FF5A5F',
+  borderSubtle: '#E7E5EE',
+  borderStrong: '#1F2023',
+  textMuted: '#6E6A7A',
+  mint: '#C4F1ED',
+  violetSoft: '#F2F0FF',
+  violetTint: '#C956FF',
+} as const
 
 export const lightTheme = {
   canvas: '#FAFAFA',
@@ -34,134 +63,146 @@ export const lightTheme = {
 } as const
 
 export const darkTheme = {
-  canvas: '#111116',
-  surface: '#191920',
-  surfaceElevated: '#22222B',
-  surfaceHover: '#22222C',
-  surfaceActive: '#2B2A38',
-  ink: '#F4F2F8',
-  inkSecondary: '#AAA5B8',
-  border: '#34313F',
-  borderHover: '#484457',
-  violet: '#A78BFA',
-  violetDeep: '#8B5CF6',
-  violetSoft: 'rgba(167, 139, 250, 0.12)',
-  violetTint: '#C956FF',
-  accent: '#8FE5D9',
-  mint: '#8FE5D9',
-  coral: '#FF5A5F',
-  success: '#10B981',
-  warning: '#F59E0B',
-  error: '#FF5A5F',
-  info: '#3B82F6',
+  canvas: '#08090a',
+  surface: '#0f1011',
+  surfaceElevated: '#151618',
+  surfaceHover: '#161719',
+  surfaceActive: '#1e1f22',
+  ink: '#f7f8f8',
+  inkSecondary: '#8b9098',
+  border: '#ffffff14',
+  borderHover: '#ffffff24',
+  borderStrong: '#e5e5e6',
+  violet: '#7170ff',
+  violetDeep: '#7170ff',
+  violetSoft: 'rgba(113, 112, 255, 0.12)',
+  violetTint: '#7170ff',
+  accent: '#7170ff',
+  mint: '#8fe5d9',
+  coral: '#ff5a5f',
+  success: '#10b981',
+  warning: '#f59e0b',
+  error: '#ff5a5f',
+  info: '#7170ff',
 } as const
 
 export const themeTokens = {
   light: lightTheme,
   dark: darkTheme,
+  linearDark: linearDarkTheme,
+  mixpanelLight: mixpanelLightTheme,
 } as const
 
 export const colors = {
-  ...lightTheme,
+  ...darkTheme,
   // Backwards-compatible aliases
-  midnight: '#FAFAFA',
-  deepNavy: '#FFFFFF',
-  electricViolet: '#7C3AED',
-  purpleHighlight: '#A78BFA',
-  white: '#1F2023',
-  muted: '#6E6A7A',
+  midnight: '#08090a',
+  deepNavy: '#0f1011',
+  electricViolet: '#7170ff',
+  purpleHighlight: '#7170ff',
+  white: '#f7f8f8',
+  muted: '#8b9098',
 } as const
 
 export const typography = {
   headlineDisplay: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '48px',
-    lineHeight: '57.6px',
-    letterSpacing: '-0.03em',
-    fontWeight: '700',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '72px',
+    lineHeight: '86px',
+    letterSpacing: '-1.408px',
+    fontWeight: '510',
   },
   headlineLg: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '36px',
-    lineHeight: '44px',
-    letterSpacing: '-0.025em',
-    fontWeight: '700',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '49px',
+    lineHeight: '72px',
+    letterSpacing: '-1.584px',
+    fontWeight: '510',
   },
   headlineMd: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '28px',
-    lineHeight: '34px',
-    letterSpacing: '-0.02em',
-    fontWeight: '600',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '33px',
+    lineHeight: '40px',
+    letterSpacing: '-0.24px',
+    fontWeight: '510',
   },
   headlineSm: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '21px',
-    lineHeight: '26px',
-    letterSpacing: '-0.015em',
-    fontWeight: '600',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '22px',
+    lineHeight: '28px',
+    letterSpacing: '0px',
+    fontWeight: '510',
   },
   bodyLg: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '18px',
-    lineHeight: '28px',
-    letterSpacing: '-0.01em',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '16px',
+    lineHeight: '24px',
+    letterSpacing: '-0.165px',
     fontWeight: '400',
   },
   bodyMd: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '16px',
-    lineHeight: '25.6px',
-    letterSpacing: '0em',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '15px',
+    lineHeight: '24px',
+    letterSpacing: '-0.165px',
     fontWeight: '400',
   },
   bodySm: {
-    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: '14px',
-    lineHeight: '22px',
-    letterSpacing: '0.01em',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '13px',
+    lineHeight: '20px',
+    letterSpacing: '-0.08px',
     fontWeight: '400',
   },
   labelLg: {
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    fontSize: '14px',
-    lineHeight: '20px',
-    fontWeight: '500',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '16px',
+    lineHeight: '24px',
+    letterSpacing: '-0.02px',
+    fontWeight: '510',
   },
   labelMd: {
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    fontSize: '12px',
-    lineHeight: '16px',
-    fontWeight: '500',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '14px',
+    lineHeight: '20px',
+    letterSpacing: '-0.01px',
+    fontWeight: '510',
   },
   labelSm: {
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    fontSize: '11px',
-    lineHeight: '14px',
-    letterSpacing: '0.02em',
-    fontWeight: '600',
+    fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
+    fontSize: '12px',
+    lineHeight: '16px',
+    letterSpacing: '0px',
+    fontWeight: '510',
+  },
+  codeSm: {
+    fontFamily: "'Berkeley Mono', 'JetBrains Mono', monospace",
+    fontSize: '12px',
+    lineHeight: '16px',
+    letterSpacing: '0px',
+    fontWeight: '400',
   },
   code: {
-    fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
-    fontSize: '13px',
-    lineHeight: '20px',
+    fontFamily: "'Berkeley Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+    fontSize: '12px',
+    lineHeight: '16px',
   },
 } as const
 
 export const spacing = {
-  xs: '6px',
-  sm: '14px',
-  md: '24px',
+  xs: '8px',
+  sm: '20px',
+  md: '36px',
   lg: '48px',
-  xl: '96px',
+  xl: '78px',
 } as const
 
 export const rounded = {
   none: '0px',
   sm: '4px',
-  md: '10px',
-  lg: '16px',
-  xl: '24px',
+  md: '8px',
+  lg: '9px',
+  xl: '12px',
   full: '9999px',
 } as const
 
