@@ -22,8 +22,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Install packaging tools and dependencies
 COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir .
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" wheel && \
+    pip install --no-cache-dir . && \
+    pip uninstall -y setuptools || true
 
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal runtime image
@@ -40,11 +41,19 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
+# Clean up any vulnerable pre-installed setuptools packages from base python
+RUN python3 -m pip uninstall -y setuptools 2>/dev/null || true && \
+    rm -rf /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/lib/python*/dist-packages/setuptools*
+
 WORKDIR /app
 
 # Copy virtualenv from builder
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+
+# Remove any lingering setuptools from copied virtualenv
+RUN rm -rf /opt/venv/lib/python*/site-packages/setuptools*
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     ENVIRONMENT=uat \
