@@ -10,12 +10,12 @@ test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
     await expect(html).toBeVisible()
 
     // Find and click the theme toggle button in header
-    const themeToggle = page.locator('button[aria-label^="Theme switcher"]')
+    const themeToggle = page.locator('header button[aria-label^="Theme switcher"]')
     await expect(themeToggle).toBeVisible()
     await themeToggle.click()
 
     // Select Dark from the menu
-    const darkOption = page.locator('[role="menuitem"]:has-text("Dark")')
+    const darkOption = page.locator('[role="menuitem"]:has-text("Dark")').first()
     await expect(darkOption).toBeVisible()
     await darkOption.click()
 
