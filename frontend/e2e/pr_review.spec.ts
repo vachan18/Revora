@@ -21,6 +21,6 @@ test.describe('Flow 3: Pull Request Review Workspace', () => {
 
     // Verify container renders cleanly
     const mainArea = page.locator('main, #root')
-    await expect(mainArea).toBeVisible()
+    await expect(mainArea.first()).toBeVisible()
   })
 })

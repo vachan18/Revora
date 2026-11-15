@@ -20,13 +20,16 @@ export const App: React.FC = () => {
       <UserProvider>
         <RouterProvider router={router} />
         <Toaster
-          theme="dark"
+          theme="light"
           position="bottom-right"
           toastOptions={{
             style: {
-              background: '#14142B',
-              borderColor: '#2A2A4A',
-              color: '#F8FAFC',
+              background: '#FFFFFF',
+              borderColor: '#E7E5EE',
+              color: '#1F2023',
+              boxShadow: '0 4px 16px rgba(31, 32, 35, 0.08)',
+              borderRadius: '12px',
+              fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
             },
           }}
         />

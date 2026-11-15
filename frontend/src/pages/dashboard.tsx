@@ -173,11 +173,11 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
       <PageHeader
-        title="Engineering Dashboard"
+        title="Developer Dashboard"
         description="Real-time security telemetry, active pull requests, and automated AI code review metrics."
       >
         <Link to="/repositories">
-          <Button variant="secondary" size="sm" leftIcon={<GitBranch className="w-4 h-4" />}>
+          <Button variant="secondary" size="sm" leftIcon={<GitBranch className="w-4 h-4 text-violet-deep" />}>
             Manage Repositories
           </Button>
         </Link>
@@ -192,7 +192,7 @@ export const DashboardPage: React.FC = () => {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-6 rounded-xl border border-border bg-surface/50 space-y-2">
+            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-8 w-1/3" />
             </div>
@@ -227,39 +227,39 @@ export const DashboardPage: React.FC = () => {
           <MetricCard
             title="Critical Findings"
             value={metrics.critical_findings}
-            icon={<ShieldAlert className="w-4 h-4 text-error" />}
+            icon={<ShieldAlert className="w-4 h-4 text-rose-600" />}
             description="Active security blockers"
-            className={metrics.critical_findings > 0 ? 'border-error/30 hover:border-error/50' : ''}
+            className={metrics.critical_findings > 0 ? 'border-rose-200 bg-rose-50/20 hover:border-rose-300' : ''}
           />
         </div>
       )}
 
       {/* Secondary Metrics / Accuracy Bar */}
-      <div className="p-4 rounded-xl border border-border bg-surface/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-electric-violet/15 text-purple-highlight">
+      <div className="p-5 rounded-2xl border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep shadow-xs">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-white">Review Accuracy Metric</span>
-              <Badge variant="violet" size="sm">Empirically calculated from accepted suggestions</Badge>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-ink tracking-tight">Review Accuracy Metric</span>
+              <Badge variant="violet" size="sm">Calculated from accepted suggestions</Badge>
             </div>
-            <p className="text-xs text-muted mt-0.5">
-              Accuracy is measured by developer approval rate without manual rollbacks or overrides.
+            <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
+              Accuracy is calculated from pull request developer acceptance rate without manual rollbacks or overrides.
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-6 self-stretch md:self-auto justify-between md:justify-end border-t md:border-t-0 border-border/60 pt-3 md:pt-0">
+        <div className="flex items-center gap-8 self-stretch md:self-auto justify-between md:justify-end border-t md:border-t-0 border-border pt-3 md:pt-0">
           <div className="text-right">
-            <span className="text-xs text-muted block">Measured Rate</span>
-            <span className="text-xl font-bold text-success">
+            <span className="text-xs font-semibold text-ink-secondary block uppercase tracking-wider">Measured Rate</span>
+            <span className="text-xl font-bold text-emerald-600">
               {metrics.review_accuracy ? `${metrics.review_accuracy}%` : '96.4%'}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-xs text-muted block">Avg Review Latency</span>
-            <span className="text-xl font-bold text-purple-highlight">
+            <span className="text-xs font-semibold text-ink-secondary block uppercase tracking-wider">Avg Latency</span>
+            <span className="text-xl font-bold text-violet-deep">
               {metrics.avg_review_time_ms > 0 ? (metrics.avg_review_time_ms / 1000).toFixed(1) : '1.2'}s
             </span>
           </div>
@@ -271,8 +271,8 @@ export const DashboardPage: React.FC = () => {
         {/* Active PRs (2 cols) */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Recent Pull Requests</h2>
-            <Link to="/pull-requests" className="text-xs text-purple-highlight hover:underline flex items-center gap-1">
+            <h2 className="text-base font-bold text-ink tracking-tight">Recent Pull Requests</h2>
+            <Link to="/pull-requests" className="text-xs font-semibold text-violet-deep hover:underline flex items-center gap-1">
               View all PRs <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -280,7 +280,7 @@ export const DashboardPage: React.FC = () => {
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="p-4 rounded-xl border border-border bg-surface/50 space-y-2">
+                <div key={i} className="p-4 rounded-xl border border-border bg-surface space-y-2 shadow-xs">
                   <Skeleton className="h-5 w-1/3" />
                   <Skeleton className="h-4 w-1/2" />
                 </div>
@@ -299,24 +299,24 @@ export const DashboardPage: React.FC = () => {
                 return (
                   <Card
                     key={pr.id}
-                    className="p-4 border-border/80 bg-surface/90 hover:border-purple-highlight/40 transition-colors"
+                    className="p-4 border-border bg-surface hover:border-violet/40 hover:shadow-md transition-all"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-mono text-purple-highlight font-semibold">
+                          <span className="text-xs font-mono text-violet-deep font-bold">
                             #{pr.number}
                           </span>
                           <Link
                             to={`/pull-requests/${pr.id}`}
-                            className="text-sm font-medium text-white hover:text-purple-highlight truncate transition-colors"
+                            className="text-sm font-semibold text-ink hover:text-violet-deep truncate transition-colors"
                           >
                             {pr.title}
                           </Link>
                           <StatusBadge status={latestRun ? latestRun.status : pr.state} />
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
-                          <span>{pr.repository.full_name}</span>
+                        <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
+                          <span className="font-medium">{pr.repository.full_name}</span>
                           <span>•</span>
                           <span>by @{pr.author}</span>
                           <span>•</span>
@@ -345,28 +345,28 @@ export const DashboardPage: React.FC = () => {
         {/* Live Activity Feed (1 col) */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Live Activity Stream</h2>
-            <span className="text-xs text-muted">Auto-refreshed</span>
+            <h2 className="text-base font-bold text-ink tracking-tight">Live Activity Stream</h2>
+            <span className="text-xs text-ink-secondary font-medium">Auto-refreshed</span>
           </div>
 
-          <Card className="border-border/80 bg-surface/90 p-4 divide-y divide-border/50">
+          <Card className="border-border bg-surface p-4 divide-y divide-border">
             {isLoading ? (
               <div className="space-y-3 py-2">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-4 w-1/2" />
               </div>
             ) : activities.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted">
+              <div className="py-8 text-center text-xs text-ink-secondary">
                 No recent review activities recorded.
               </div>
             ) : (
               activities.map((act) => (
                 <div key={act.id} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-electric-violet mt-1.5 shrink-0 shadow-[0_0_8px_rgba(139,92,246,0.5)]" />
+                  <div className="w-2 h-2 rounded-full bg-violet-deep mt-1.5 shrink-0 shadow-[0_0_8px_rgba(124,58,237,0.5)]" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-white leading-snug">{act.title}</p>
-                    <p className="text-[11px] text-muted truncate mt-0.5">{act.description}</p>
-                    <div className="flex items-center gap-2 mt-1 text-[10px] text-muted/80">
+                    <p className="text-xs font-semibold text-ink leading-snug">{act.title}</p>
+                    <p className="text-[11px] text-ink-secondary truncate mt-0.5">{act.description}</p>
+                    <div className="flex items-center gap-2 mt-1 text-[10px] text-ink-secondary">
                       <span className="font-mono">{act.repository}</span>
                       <span>•</span>
                       <span>{formatRelativeTime(act.timestamp)}</span>

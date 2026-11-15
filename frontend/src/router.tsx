@@ -25,6 +25,10 @@ export const router = createBrowserRouter([
     element: <AuthPage />,
   },
   {
+    path: '/login',
+    element: <AuthPage />,
+  },
+  {
     element: <AppLayout />,
     children: [
       {
@@ -70,4 +74,3 @@ export const router = createBrowserRouter([
     element: <NotFoundPage />,
   },
 ])
-

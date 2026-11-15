@@ -4,9 +4,8 @@ import { cn } from '@/lib/utils'
 export const Skeleton: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, ...props }) => {
   return (
     <div
-      className={cn('animate-pulse rounded-md bg-border/40', className)}
+      className={cn('animate-pulse rounded-md bg-[#EDEBF3]', className)}
       {...props}
     />
   )
 }
-

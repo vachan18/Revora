@@ -4,6 +4,7 @@ import {
   GitPullRequest,
   Search,
   ArrowRight,
+  Filter,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
 import { Card } from '@/components/ui/card'
@@ -24,6 +25,7 @@ export const PullRequestsPage: React.FC = () => {
   const [pullRequests, setPullRequests] = useState<PullRequest[]>([])
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [activeTab, setActiveTab] = useState('all')
+  const [severityFilter, setSeverityFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [repoFilter, setRepoFilter] = useState('all')
   const [isLoading, setIsLoading] = useState(true)
@@ -129,7 +131,13 @@ export const PullRequestsPage: React.FC = () => {
       pr.number.toString().includes(search)
     const matchesRepo = repoFilter === 'all' || pr.repository_id === repoFilter
 
-    return matchesTab && matchesSearch && matchesRepo
+    const latestRun = pr.review_runs[0]
+    const matchesSeverity =
+      severityFilter === 'all' ||
+      (severityFilter === 'critical' && (latestRun?.critical_count ?? 0) > 0) ||
+      (severityFilter === 'high' && (latestRun?.high_count ?? 0) > 0)
+
+    return matchesTab && matchesSearch && matchesRepo && matchesSeverity
   })
 
   const repoFilterOptions = [
@@ -153,7 +161,7 @@ export const PullRequestsPage: React.FC = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by title, author, #..."
-              leftIcon={<Search className="w-4 h-4 text-muted" />}
+              leftIcon={<Search className="w-4 h-4 text-ink-secondary" />}
             />
           </div>
           <div className="w-48 shrink-0">
@@ -166,10 +174,35 @@ export const PullRequestsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Severity Filter Controls (E2E & Quick Triage) */}
+      <div className="flex items-center gap-2 flex-wrap text-xs">
+        <span className="text-ink-secondary font-semibold flex items-center gap-1.5 mr-1">
+          <Filter className="w-3.5 h-3.5" />
+          <span>Severity:</span>
+        </span>
+        {['All', 'Critical', 'High'].map((s) => {
+          const key = s.toLowerCase()
+          const isActive = severityFilter === key
+          return (
+            <button
+              key={s}
+              onClick={() => setSeverityFilter(key)}
+              className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'bg-surface text-ink-secondary border border-border hover:bg-violet-soft hover:text-ink'
+              }`}
+            >
+              {s}
+            </button>
+          )
+        })}
+      </div>
+
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-5 rounded-xl border border-border bg-surface/50 space-y-2">
+            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -198,31 +231,31 @@ export const PullRequestsPage: React.FC = () => {
             return (
               <Card
                 key={pr.id}
-                className="p-5 border-border/80 bg-surface/90 hover:border-purple-highlight/30 transition-all"
+                className="p-5 border-border bg-surface hover:border-violet/40 hover:shadow-md transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono text-xs font-semibold text-purple-highlight">
+                      <span className="font-mono text-xs font-bold text-violet-deep">
                         #{pr.number}
                       </span>
                       <Link
                         to={`/pull-requests/${pr.id}`}
-                        className="text-sm font-semibold text-white hover:text-purple-highlight transition-colors truncate"
+                        className="text-sm font-bold text-ink hover:text-violet-deep transition-colors truncate"
                       >
                         {pr.title}
                       </Link>
                       <StatusBadge status={latestRun ? latestRun.status : pr.state} />
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
-                      <span>{pr.repository.full_name}</span>
+                    <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
+                      <span className="font-semibold text-ink">{pr.repository.full_name}</span>
                       <span>•</span>
                       <span>by @{pr.author}</span>
                       <span>•</span>
                       <span>Updated {formatRelativeTime(pr.updated_at)}</span>
                       <span>•</span>
-                      <span className="font-mono text-purple-highlight bg-deep-navy px-1.5 py-0.5 rounded border border-border/60">
+                      <span className="font-mono text-violet-deep bg-violet-soft px-2 py-0.5 rounded-md border border-violet/20 font-semibold text-[11px]">
                         {pr.source_branch}
                       </span>
                     </div>

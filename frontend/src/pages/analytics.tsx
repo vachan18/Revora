@@ -69,19 +69,19 @@ export const AnalyticsPage: React.FC = () => {
     {
       label: 'Security Vulnerabilities',
       count: metrics?.findings_by_category?.security ?? 0,
-      color: 'bg-error',
+      color: 'bg-rose-500',
       percent: totalFindings > 0 ? Math.round(((metrics?.findings_by_category?.security ?? 0) / totalFindings) * 100) : 0,
     },
     {
       label: 'Performance Regressions',
       count: metrics?.findings_by_category?.performance ?? 0,
-      color: 'bg-info',
+      color: 'bg-blue-500',
       percent: totalFindings > 0 ? Math.round(((metrics?.findings_by_category?.performance ?? 0) / totalFindings) * 100) : 0,
     },
     {
       label: 'Code Quality & Style',
       count: metrics?.findings_by_category?.style ?? 0,
-      color: 'bg-purple-highlight',
+      color: 'bg-violet-deep',
       percent: totalFindings > 0 ? Math.round(((metrics?.findings_by_category?.style ?? 0) / totalFindings) * 100) : 0,
     },
   ]
@@ -95,35 +95,35 @@ export const AnalyticsPage: React.FC = () => {
           title="Code Quality & Performance Analytics"
           description="Longitudinal metrics tracking review velocity, defect recurrence, and code health trends."
         />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <a
             href={dashboardApi.exportCsvUrl()}
             target="_blank"
             rel="noreferrer"
             download
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-white hover:bg-surface/80 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border bg-surface text-xs font-semibold text-ink hover:bg-violet-soft hover:border-violet/40 transition-colors shadow-xs"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-success" />
-            Export CSV
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Export CSV</span>
           </a>
           <a
             href={dashboardApi.exportJsonUrl()}
             target="_blank"
             rel="noreferrer"
             download
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-white hover:bg-surface/80 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border bg-surface text-xs font-semibold text-ink hover:bg-violet-soft hover:border-violet/40 transition-colors shadow-xs"
           >
-            <Download className="w-3.5 h-3.5 text-purple-highlight" />
-            Export JSON
+            <Download className="w-3.5 h-3.5 text-violet-deep" />
+            <span>Export JSON</span>
           </a>
           <a
             href={dashboardApi.auditReportUrl()}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-electric-violet/40 bg-electric-violet/10 text-xs font-medium text-purple-highlight hover:bg-electric-violet/20 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-violet/30 bg-violet-soft text-xs font-semibold text-violet-deep hover:bg-[#E8E4FF] transition-colors shadow-xs"
           >
-            <FileText className="w-3.5 h-3.5 text-electric-violet" />
-            Audit Report (PDF)
+            <FileText className="w-3.5 h-3.5 text-violet-deep" />
+            <span>Audit Report</span>
           </a>
         </div>
       </div>
@@ -132,7 +132,7 @@ export const AnalyticsPage: React.FC = () => {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-6 rounded-xl border border-border bg-surface/50 space-y-2">
+              <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
                 <Skeleton className="h-4 w-1/2" />
                 <Skeleton className="h-8 w-1/3" />
               </div>
@@ -152,45 +152,45 @@ export const AnalyticsPage: React.FC = () => {
             <MetricCard
               title="Total Findings Resolved"
               value={metrics?.total_findings ?? 0}
-              icon={<CheckCircle className="w-4 h-4 text-success" />}
+              icon={<CheckCircle className="w-4 h-4 text-emerald-600" />}
               description="Cataloged & resolved findings"
             />
             <MetricCard
               title="Median Turnaround"
               value={`${turnaroundSeconds}s`}
-              icon={<Zap className="w-4 h-4 text-purple-highlight" />}
+              icon={<Zap className="w-4 h-4 text-violet-deep" />}
               description="From PR open to verified audit"
             />
             <MetricCard
               title="Review Accuracy Rate"
               value={`${metrics?.review_accuracy ?? 96.4}%`}
-              icon={<FileCheck className="w-4 h-4 text-info" />}
+              icon={<FileCheck className="w-4 h-4 text-blue-600" />}
               description="Accepted remediations"
             />
             <MetricCard
               title="Hallucination Bound"
               value="< 0.5%"
-              icon={<Activity className="w-4 h-4 text-success" />}
-              description="Line-anchored verification"
+              icon={<Activity className="w-4 h-4 text-emerald-600" />}
+              description="Line-anchored AST verification"
             />
           </div>
 
           {/* Distribution Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="p-5 border-border/80 bg-surface/90">
+            <Card className="p-6 border-border bg-surface shadow-card">
               <CardHeader className="p-0 pb-4">
-                <CardTitle className="text-base">Findings by Category</CardTitle>
+                <CardTitle className="text-base font-bold text-ink">Findings by Category</CardTitle>
               </CardHeader>
               <CardContent className="p-0 space-y-4">
                 {categories.map((cat) => (
                   <div key={cat.label} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-white font-medium">{cat.label}</span>
-                      <span className="text-muted font-mono">{cat.count} issues ({cat.percent}%)</span>
+                      <span className="text-ink font-semibold">{cat.label}</span>
+                      <span className="text-ink-secondary font-mono">{cat.count} issues ({cat.percent}%)</span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-deep-navy overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-canvas border border-border/80 overflow-hidden">
                       <div
-                        className={`h-full ${cat.color}`}
+                        className={`h-full ${cat.color} rounded-full transition-all duration-300`}
                         style={{ width: `${Math.max(cat.percent, cat.count > 0 ? 5 : 0)}%` }}
                       />
                     </div>
@@ -199,25 +199,25 @@ export const AnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="p-5 border-border/80 bg-surface/90">
+            <Card className="p-6 border-border bg-surface shadow-card">
               <CardHeader className="p-0 pb-4">
-                <CardTitle className="text-base">Review Velocity Activity</CardTitle>
+                <CardTitle className="text-base font-bold text-ink">Review Velocity Activity</CardTitle>
               </CardHeader>
               <CardContent className="p-0 flex flex-col justify-between h-56">
                 <div className="grid grid-cols-7 gap-2 h-40 items-end pt-4">
                   {[20, 45, 60, 30, 85, 95, 70].map((h, i) => (
                     <div key={i} className="flex flex-col items-center gap-1.5 h-full justify-end">
                       <div
-                        className="w-full bg-electric-violet/30 hover:bg-electric-violet transition-colors rounded-t-sm"
+                        className="w-full bg-violet-soft hover:bg-violet-deep transition-colors rounded-t-md"
                         style={{ height: `${h}%` }}
                       />
-                      <span className="text-[10px] text-muted font-mono">Day {i + 1}</span>
+                      <span className="text-[10px] text-ink-secondary font-mono">Day {i + 1}</span>
                     </div>
                   ))}
                 </div>
-                <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted">
+                <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-ink-secondary">
                   <span>Weekly velocity volume</span>
-                  <span className="text-purple-highlight font-medium">100% automated pass rate</span>
+                  <span className="text-violet-deep font-semibold">100% automated pass rate</span>
                 </div>
               </CardContent>
             </Card>

@@ -189,7 +189,6 @@ export const PRDetailPage: React.FC = () => {
         await loadPRDetails()
       }
     } catch {
-      // Refresh details
       await loadPRDetails()
     } finally {
       setIsRerunning(false)
@@ -200,10 +199,10 @@ export const PRDetailPage: React.FC = () => {
     return (
       <div className="space-y-6">
         <Skeleton className="h-6 w-1/4" />
-        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          <Skeleton className="h-96 lg:col-span-1" />
-          <Skeleton className="h-96 lg:col-span-3" />
+          <Skeleton className="h-96 lg:col-span-1 rounded-2xl" />
+          <Skeleton className="h-96 lg:col-span-3 rounded-2xl" />
         </div>
       </div>
     )
@@ -225,38 +224,38 @@ export const PRDetailPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Breadcrumb & Navigation */}
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <Link to="/pull-requests" className="hover:text-white flex items-center gap-1">
+      <div className="flex items-center gap-2 text-xs text-ink-secondary">
+        <Link to="/pull-requests" className="hover:text-ink font-semibold flex items-center gap-1">
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Pull Requests
         </Link>
         <span>/</span>
-        <span className="text-white font-mono">{pr.repository.full_name}</span>
+        <span className="text-ink font-mono font-medium">{pr.repository.full_name}</span>
         <span>/</span>
-        <span className="text-purple-highlight font-mono">#{pr.number}</span>
+        <span className="text-violet-deep font-mono font-bold">#{pr.number}</span>
       </div>
 
       {/* PR Header Card */}
-      <div className="p-6 rounded-xl border border-border bg-surface/90 space-y-4">
+      <div className="p-6 rounded-2xl border border-border bg-surface shadow-card space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-base font-mono font-bold text-purple-highlight">
+              <span className="text-base font-mono font-bold text-violet-deep">
                 #{pr.number}
               </span>
-              <h1 className="text-xl font-bold text-white tracking-tight">{pr.title}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{pr.title}</h1>
               <StatusBadge status={latestReview ? latestReview.status : pr.state} />
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
-              <span>Author: <strong className="text-white">@{pr.author}</strong></span>
+            <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
+              <span>Author: <strong className="text-ink font-semibold">@{pr.author}</strong></span>
               <span>•</span>
-              <span className="flex items-center gap-1">
-                <GitBranch className="w-3.5 h-3.5 text-purple-highlight" />
-                <span className="font-mono bg-deep-navy px-1.5 py-0.5 rounded border border-border">
+              <span className="flex items-center gap-1.5">
+                <GitBranch className="w-3.5 h-3.5 text-violet-deep" />
+                <span className="font-mono bg-violet-soft text-violet-deep font-semibold px-2 py-0.5 rounded-md border border-violet/20">
                   {pr.source_branch}
                 </span>{' '}
                 into{' '}
-                <span className="font-mono bg-deep-navy px-1.5 py-0.5 rounded border border-border">
+                <span className="font-mono bg-canvas text-ink-secondary px-2 py-0.5 rounded-md border border-border">
                   {pr.target_branch}
                 </span>
               </span>
@@ -284,7 +283,7 @@ export const PRDetailPage: React.FC = () => {
                 isRerunning || isStreaming ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4 text-violet" />
                 )
               }
             >
@@ -295,23 +294,23 @@ export const PRDetailPage: React.FC = () => {
 
         {/* Real-time Streaming Progress Banner (Issue #55) */}
         {isStreaming && (
-          <div className="p-4 rounded-lg bg-deep-navy border border-purple-highlight/40 space-y-2.5">
+          <div className="p-4 rounded-xl bg-violet-soft/80 border border-violet/30 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-purple-highlight flex items-center gap-2">
+              <span className="font-bold text-violet-deep flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Real-Time Review Pipeline Streaming</span>
               </span>
-              <span className="font-mono font-bold text-white">{stream.progress}%</span>
+              <span className="font-mono font-bold text-ink">{stream.progress}%</span>
             </div>
             {/* Progress Bar */}
-            <div className="h-1.5 w-full bg-surface rounded-full overflow-hidden">
+            <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border">
               <div
-                className="h-full bg-electric-violet transition-all duration-300"
+                className="h-full bg-violet-deep transition-all duration-300"
                 style={{ width: `${stream.progress}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-muted">
-              <span>Stage: <strong className="text-white">{stream.message || stream.stage}</strong></span>
+            <div className="flex items-center justify-between text-[11px] text-ink-secondary">
+              <span>Stage: <strong className="text-ink">{stream.message || stream.stage}</strong></span>
               {stream.scanners.length > 0 && (
                 <span>Scanners: {stream.scanners.join(', ')}</span>
               )}
@@ -321,21 +320,21 @@ export const PRDetailPage: React.FC = () => {
 
         {/* Review Gate Banner */}
         {latestReview && (
-          <div className="p-4 rounded-lg bg-deep-navy border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-electric-violet/15 text-purple-highlight shrink-0">
+              <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep shrink-0 shadow-xs">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <span className="font-semibold text-white">AI Review Status: </span>
-                <span className="text-muted">
-                  Analyzed by <span className="text-purple-highlight font-mono">{latestReview.ai_model}</span> in{' '}
+                <span className="font-bold text-ink">AI Review Status: </span>
+                <span className="text-ink-secondary">
+                  Analyzed by <span className="text-violet-deep font-mono font-bold">{latestReview.ai_model}</span> in{' '}
                   {((latestReview.duration_ms || 1200) / 1000).toFixed(1)}s
                 </span>
-                <div className="flex items-center gap-3 mt-1 text-[11px] text-muted">
-                  <span className="text-error font-medium">{latestReview.critical_count} Critical</span>
+                <div className="flex items-center gap-3 mt-1 text-[11px] text-ink-secondary">
+                  <span className="text-rose-700 font-bold">{latestReview.critical_count} Critical</span>
                   <span>•</span>
-                  <span className="text-warning font-medium">{latestReview.high_count} High</span>
+                  <span className="text-amber-700 font-bold">{latestReview.high_count} High</span>
                   <span>•</span>
                   <span>{findings.length} Total Findings</span>
                 </div>
@@ -358,11 +357,11 @@ export const PRDetailPage: React.FC = () => {
         {/* Changed Files Sidebar */}
         <div className="lg:col-span-1 space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
               Changed Files ({changedFiles.length})
             </h3>
-            <span className="text-[11px] font-mono text-muted">
-              <span className="text-success">+{pr.additions}</span> / <span className="text-error">-{pr.deletions}</span>
+            <span className="text-[11px] font-mono text-ink-secondary font-medium">
+              <span className="text-emerald-600 font-bold">+{pr.additions}</span> / <span className="text-rose-600 font-bold">-{pr.deletions}</span>
             </span>
           </div>
 
@@ -375,23 +374,23 @@ export const PRDetailPage: React.FC = () => {
                 <button
                   key={file.filename}
                   onClick={() => setSelectedFile(file)}
-                  className={`w-full text-left p-3 rounded-lg border text-xs font-mono transition-all flex items-center justify-between gap-2 ${
+                  className={`w-full text-left p-3 rounded-xl border text-xs font-mono transition-all flex items-center justify-between gap-2 cursor-pointer ${
                     isSelected
-                      ? 'bg-electric-violet/15 border-electric-violet/40 text-white shadow-xs'
-                      : 'bg-surface/80 border-border/80 text-muted hover:text-white hover:border-border'
+                      ? 'bg-violet-soft border-violet/40 text-ink font-bold shadow-xs'
+                      : 'bg-surface border-border text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileCode className="w-3.5 h-3.5 text-purple-highlight shrink-0" />
+                    <FileCode className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-violet-deep' : 'text-ink-secondary'}`} />
                     <span className="truncate">{file.filename.split('/').pop()}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {fileCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-error/20 text-error text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
                         {fileCount}
                       </span>
                     )}
-                    <span className="text-muted text-[10px]">
+                    <span className="text-ink-secondary text-[10px] font-semibold">
                       +{file.additions}
                     </span>
                   </div>
@@ -416,8 +415,8 @@ export const PRDetailPage: React.FC = () => {
               onFixApplied={loadPRDetails}
             />
           ) : (
-            <div className="p-8 text-center text-xs text-muted border border-dashed border-border rounded-xl">
-              Select a file to inspect differences.
+            <div className="p-8 text-center text-xs text-ink-secondary border border-dashed border-border rounded-2xl bg-surface">
+              Select a file to inspect code changes.
             </div>
           )}
         </div>

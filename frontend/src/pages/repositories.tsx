@@ -207,13 +207,13 @@ export const RepositoriesPage: React.FC = () => {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by repository, owner, or branch..."
-            leftIcon={<Search className="w-4 h-4 text-muted" />}
+            placeholder="Search repositories, owners, or branches..."
+            leftIcon={<Search className="w-4 h-4 text-ink-secondary" />}
           />
         </div>
-        <div className="flex items-center gap-3 text-xs text-muted">
+        <div className="flex items-center gap-3 text-xs text-ink-secondary">
           <span>
-            Showing <span className="text-white font-semibold">{filteredRepos.length}</span> of{' '}
+            Showing <span className="text-ink font-bold">{filteredRepos.length}</span> of{' '}
             {repositories.length} repositories
           </span>
         </div>
@@ -223,7 +223,7 @@ export const RepositoriesPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="p-6 rounded-xl border border-border bg-surface/50 space-y-3">
+            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-3 shadow-card">
               <Skeleton className="h-6 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -252,13 +252,15 @@ export const RepositoriesPage: React.FC = () => {
           {filteredRepos.map((repo) => (
             <Card
               key={repo.id}
-              className="p-5 border-border/80 bg-surface/90 hover:border-purple-highlight/30 transition-all"
+              className="p-5 border-border bg-surface hover:border-violet/40 hover:shadow-md transition-all"
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-2 min-w-0">
                   <div className="flex items-center gap-3 flex-wrap">
-                    <h3 className="text-base font-semibold text-white flex items-center gap-2">
-                      <GitBranch className="w-4 h-4 text-purple-highlight shrink-0" />
+                    <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                      <div className="p-1 rounded-lg bg-violet-soft text-violet-deep">
+                        <GitBranch className="w-4 h-4 shrink-0" />
+                      </div>
                       <span>{repo.full_name}</span>
                     </h3>
                     {repo.is_private && <Badge variant="outline">Private</Badge>}
@@ -266,18 +268,18 @@ export const RepositoriesPage: React.FC = () => {
 
                     {/* Installation Status Badge */}
                     {repo.installation_id ? (
-                      <Badge variant="success" className="gap-1 bg-emerald-950/60 text-emerald-300 border-emerald-800">
+                      <Badge variant="success" className="gap-1">
                         <Layers className="w-3 h-3" /> App Installed
                       </Badge>
                     ) : (
-                      <Badge variant="warning" className="gap-1 bg-amber-950/60 text-amber-300 border-amber-800">
+                      <Badge variant="warning" className="gap-1">
                         <Layers className="w-3 h-3" /> No App Linked
                       </Badge>
                     )}
 
                     {/* Webhook Status Badge */}
                     {repo.webhook_active ? (
-                      <Badge variant="success" className="gap-1">
+                      <Badge variant="mint" className="gap-1">
                         <CheckCircle2 className="w-3 h-3" /> Webhook Active
                       </Badge>
                     ) : (
@@ -287,15 +289,15 @@ export const RepositoriesPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs text-muted flex-wrap">
-                    <span>Owner: <span className="font-semibold text-white">{repo.owner}</span></span>
+                  <div className="flex items-center gap-4 text-xs text-ink-secondary flex-wrap">
+                    <span>Owner: <span className="font-semibold text-ink">{repo.owner}</span></span>
                     <span>•</span>
-                    <span>Repo: <span className="font-semibold text-white">{repo.name}</span></span>
+                    <span>Repo: <span className="font-semibold text-ink">{repo.name}</span></span>
                     <span>•</span>
-                    <span>Branch: <span className="font-mono text-purple-highlight">{repo.default_branch}</span></span>
+                    <span>Branch: <span className="font-mono text-violet-deep font-semibold">{repo.default_branch}</span></span>
                     <span>•</span>
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-muted" />
+                      <Clock className="w-3.5 h-3.5 text-ink-secondary" />
                       Last Sync: {repo.last_sync_at || repo.updated_at ? formatRelativeTime(repo.last_sync_at || repo.updated_at) : 'Never'}
                     </span>
                   </div>
@@ -313,7 +315,7 @@ export const RepositoriesPage: React.FC = () => {
                     href={`https://github.com/${repo.full_name}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="p-2 rounded-lg text-muted hover:text-white bg-deep-navy border border-border transition-colors"
+                    className="p-2 rounded-full text-ink-secondary hover:text-ink bg-canvas border border-border hover:border-violet/40 transition-colors"
                     title="View on GitHub"
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -334,7 +336,7 @@ export const RepositoriesPage: React.FC = () => {
       >
         <form onSubmit={handleConnectRepo} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted mb-1.5">
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">
               Repository Name or GitHub URL
             </label>
             <Input
@@ -344,13 +346,13 @@ export const RepositoriesPage: React.FC = () => {
               required
             />
           </div>
-          <div className="p-3 rounded-lg bg-deep-navy border border-border text-xs text-muted space-y-1">
-            <p className="text-white font-medium">Automatic Webhook Configuration</p>
+          <div className="p-3.5 rounded-xl bg-violet-soft/60 border border-violet/20 text-xs text-ink-secondary space-y-1">
+            <p className="text-ink font-bold">Automatic Webhook Configuration</p>
             <p>
-              REVORA will install the PR webhook listener with HMAC-SHA256 signature verification upon connecting.
+              REVORA installs the PR review webhook with HMAC-SHA256 signature verification upon connecting.
             </p>
           </div>
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-2">
             <Button type="button" onClick={() => setIsConnectOpen(false)} variant="ghost" size="sm">
               Cancel
             </Button>

@@ -2,7 +2,7 @@ import React from 'react'
 import { cn } from '@/lib/utils'
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: 'default' | 'secondary' | 'outline' | 'success' | 'warning' | 'error' | 'info' | 'violet'
+  variant?: 'default' | 'secondary' | 'outline' | 'success' | 'warning' | 'error' | 'info' | 'violet' | 'mint'
   size?: 'sm' | 'md'
 }
 
@@ -13,22 +13,23 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center font-medium rounded-full whitespace-nowrap'
+  const baseStyles = 'inline-flex items-center font-medium rounded-full whitespace-nowrap transition-colors'
 
   const sizeStyles = {
-    sm: 'text-xs px-2 py-0.5',
-    md: 'text-xs px-2.5 py-1',
+    sm: 'text-[11px] px-2.5 py-0.5 tracking-tight',
+    md: 'text-xs px-3 py-1 tracking-tight',
   }
 
   const variantStyles = {
-    default: 'bg-surface text-muted border border-border',
-    secondary: 'bg-deep-navy text-white border border-border',
-    outline: 'border border-border text-muted bg-transparent',
-    success: 'bg-success/10 text-success border border-success/30',
-    warning: 'bg-warning/10 text-warning border border-warning/30',
-    error: 'bg-error/10 text-error border border-error/30',
-    info: 'bg-info/10 text-info border border-info/30',
-    violet: 'bg-electric-violet/15 text-purple-highlight border border-electric-violet/30',
+    default: 'bg-[#F2F0FF] text-violet-deep border border-violet/30',
+    secondary: 'bg-canvas text-ink-secondary border border-border',
+    outline: 'border border-border text-ink bg-transparent',
+    success: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+    warning: 'bg-amber-50 text-amber-800 border border-amber-200',
+    error: 'bg-rose-50 text-rose-800 border border-rose-200',
+    info: 'bg-blue-50 text-blue-800 border border-blue-200',
+    violet: 'bg-violet-soft text-violet-deep border border-violet/30 font-semibold',
+    mint: 'bg-[#EBFBF9] text-[#0D6B63] border border-[#A6ECE5] font-semibold',
   }
 
   return (
@@ -37,4 +38,3 @@ export const Badge: React.FC<BadgeProps> = ({
     </span>
   )
 }
-

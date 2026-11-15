@@ -6,7 +6,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
     <div
       ref={ref}
       className={cn(
-        'rounded-xl border border-border bg-surface text-white shadow-card transition-all duration-150',
+        'rounded-xl border border-border bg-surface text-ink shadow-[0_1px_3px_0_rgba(31,32,35,0.04),0_1px_2px_-1px_rgba(31,32,35,0.04)] transition-all duration-150',
         className
       )}
       {...props}
@@ -17,21 +17,21 @@ Card.displayName = 'Card'
 
 export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex flex-col space-y-1.5 p-5 pb-3', className)} {...props} />
+    <div ref={ref} className={cn('flex flex-col space-y-1 p-5 pb-3', className)} {...props} />
   )
 )
 CardHeader.displayName = 'CardHeader'
 
 export const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn('text-base font-semibold text-white tracking-tight', className)} {...props} />
+    <h3 ref={ref} className={cn('text-base font-semibold text-ink tracking-tight', className)} {...props} />
   )
 )
 CardTitle.displayName = 'CardTitle'
 
 export const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn('text-xs text-muted leading-relaxed', className)} {...props} />
+    <p ref={ref} className={cn('text-xs text-ink-secondary leading-relaxed', className)} {...props} />
   )
 )
 CardDescription.displayName = 'CardDescription'
@@ -45,8 +45,7 @@ CardContent.displayName = 'CardContent'
 
 export const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex items-center p-5 pt-0 border-t border-border/40 mt-4', className)} {...props} />
+    <div ref={ref} className={cn('flex items-center p-5 pt-0 border-t border-border mt-4', className)} {...props} />
   )
 )
 CardFooter.displayName = 'CardFooter'
-

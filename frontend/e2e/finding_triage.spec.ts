@@ -21,6 +21,6 @@ test.describe('Flow 4: Finding Triage & AI Fix Proposal', () => {
 
     // Verify analytics export triggers from Flow 3
     await page.goto('/analytics')
-    await expect(page.locator('text=Export CSV, text=Export JSON, text=Audit Report')).toBeVisible()
+    await expect(page.locator('a:has-text("Export CSV"), a:has-text("Export JSON"), a:has-text("Audit Report")').first()).toBeVisible()
   })
 })

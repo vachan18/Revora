@@ -15,13 +15,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className,
 }) => {
   return (
-    <div className={cn('flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/60', className)}>
+    <div className={cn('flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/80', className)}>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
-        {description && <p className="text-sm text-muted mt-1 leading-relaxed">{description}</p>}
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{title}</h1>
+        {description && <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed max-w-3xl">{description}</p>}
       </div>
-      {children && <div className="flex items-center gap-3 shrink-0">{children}</div>}
+      {children && <div className="flex items-center gap-3 shrink-0 flex-wrap">{children}</div>}
     </div>
   )
 }
-

@@ -38,17 +38,21 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-50 md:hidden flex">
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative z-10 w-64 bg-deep-navy h-full border-r border-border p-4 flex flex-col justify-between animate-in slide-in-from-left duration-200">
+      <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs" onClick={onClose} />
+      <div className="relative z-10 w-64 bg-surface h-full border-r border-border p-4 flex flex-col justify-between animate-in slide-in-from-left duration-200 shadow-2xl">
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-border">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-electric-violet flex items-center justify-center">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shadow-xs">
                 <Sparkles className="w-4 h-4 text-white" />
               </div>
-              <span className="font-bold text-white text-base">REVORA</span>
+              <span className="font-bold text-ink text-base tracking-tight">REVORA</span>
             </div>
-            <button onClick={onClose} className="p-1 text-muted hover:text-white">
+            <button
+              onClick={onClose}
+              className="p-1 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft cursor-pointer"
+              aria-label="Close menu"
+            >
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -61,15 +65,19 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
                 onClick={onClose}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                    'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors',
                     isActive
-                      ? 'bg-electric-violet/15 text-white border border-electric-violet/30'
-                      : 'text-muted hover:text-white hover:bg-surface'
+                      ? 'bg-violet-soft text-ink font-semibold'
+                      : 'text-ink-secondary hover:text-ink hover:bg-violet-soft/40'
                   )
                 }
               >
-                <span className="text-purple-highlight">{item.icon}</span>
-                <span>{item.label}</span>
+                {({ isActive }) => (
+                  <>
+                    <span className={isActive ? 'text-violet-deep' : 'text-ink-secondary'}>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -78,12 +86,11 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
         <div className="pt-4 border-t border-border flex items-center gap-3">
           <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-white truncate">{user.display_name}</span>
-            <span className="text-[11px] text-muted truncate">@{user.username}</span>
+            <span className="text-xs font-semibold text-ink truncate">{user.display_name}</span>
+            <span className="text-[11px] text-ink-secondary truncate">@{user.username}</span>
           </div>
         </div>
       </div>
     </div>
   )
 }
-

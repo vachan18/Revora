@@ -125,23 +125,23 @@ export const AISettingsPage: React.FC = () => {
       </PageHeader>
 
       {statusMessage && (
-        <div className="p-3 rounded-lg bg-success/15 border border-success/30 text-success text-xs flex items-center gap-2">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{statusMessage}</span>
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+          <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+          <span className="font-semibold">{statusMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-3 rounded-lg bg-error/15 border border-error/30 text-error text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{errorMessage}</span>
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+          <span className="font-semibold">{errorMessage}</span>
         </div>
       )}
 
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="p-6 rounded-xl border border-border bg-surface/50 space-y-2">
+            <div key={i} className="p-6 rounded-2xl border border-border bg-surface space-y-2 shadow-card">
               <Skeleton className="h-6 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -160,28 +160,28 @@ export const AISettingsPage: React.FC = () => {
           {providers.map((prov: any) => (
             <Card
               key={prov.id}
-              className="p-5 border-border/80 bg-surface/90 hover:border-border transition-all"
+              className="p-5 border-border bg-surface hover:border-violet/40 hover:shadow-md transition-all"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-white capitalize">{prov.provider_name}</span>
-                    <Badge variant="outline" className="font-mono text-xs text-purple-highlight">
+                    <span className="font-bold text-ink capitalize text-base">{prov.provider_name}</span>
+                    <Badge variant="violet" className="font-mono text-xs">
                       {prov.model_name}
                     </Badge>
-                    {prov.is_default && <Badge variant="violet" size="sm">Default</Badge>}
+                    {prov.is_default && <Badge variant="mint" size="sm">Default</Badge>}
                     {prov.is_active ? (
                       <Badge variant="success" size="sm">Active</Badge>
                     ) : (
                       <Badge variant="warning" size="sm">Disabled</Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-muted">
-                    <span>Key: <strong className="font-mono text-white/80">{prov.masked_api_key || '••••••••'}</strong></span>
+                  <div className="flex items-center gap-3 text-xs text-ink-secondary">
+                    <span>Key: <strong className="font-mono text-ink">{prov.masked_api_key || '••••••••'}</strong></span>
                     {prov.api_base_url && (
                       <>
                         <span>•</span>
-                        <span>Endpoint: <strong className="font-mono text-white/80">{prov.api_base_url}</strong></span>
+                        <span>Endpoint: <strong className="font-mono text-ink">{prov.api_base_url}</strong></span>
                       </>
                     )}
                   </div>
@@ -192,7 +192,7 @@ export const AISettingsPage: React.FC = () => {
                     onClick={() => handleToggle(prov.id)}
                     variant="secondary"
                     size="sm"
-                    leftIcon={prov.is_active ? <ToggleRight className="w-4 h-4 text-success" /> : <ToggleLeft className="w-4 h-4 text-muted" />}
+                    leftIcon={prov.is_active ? <ToggleRight className="w-4 h-4 text-emerald-600" /> : <ToggleLeft className="w-4 h-4 text-ink-secondary" />}
                   >
                     {prov.is_active ? 'Disable' : 'Enable'}
                   </Button>
@@ -200,7 +200,7 @@ export const AISettingsPage: React.FC = () => {
                     onClick={() => handleDelete(prov.id)}
                     variant="ghost"
                     size="sm"
-                    className="text-muted hover:text-error hover:bg-error/10"
+                    className="text-ink-secondary hover:text-rose-700 hover:bg-rose-50"
                     leftIcon={<Trash2 className="w-4 h-4" />}
                   >
                     Remove
@@ -213,10 +213,10 @@ export const AISettingsPage: React.FC = () => {
       )}
 
       {/* Security & Privacy notice */}
-      <div className="flex items-center gap-2 text-xs text-muted p-4 rounded-xl border border-border bg-deep-navy">
-        <Shield className="w-4 h-4 text-purple-highlight shrink-0" />
+      <div className="flex items-center gap-3 text-xs text-ink-secondary p-4 rounded-2xl border border-violet/20 bg-violet-soft/50 shadow-xs">
+        <Shield className="w-4 h-4 text-violet-deep shrink-0" />
         <span>
-          Secrets are encrypted at rest using AES-256 encryption. Antigravity and REVORA never expose raw keys in responses or logs.
+          Secrets are encrypted at rest using AES-256 encryption. REVORA never exposes raw keys in responses or logs.
         </span>
       </div>
 
@@ -229,7 +229,7 @@ export const AISettingsPage: React.FC = () => {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted mb-1.5">Provider Service</label>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Provider Service</label>
             <select
               value={newProviderName}
               onChange={(e) => {
@@ -239,7 +239,7 @@ export const AISettingsPage: React.FC = () => {
                 else if (e.target.value === 'openai') setNewModelName('gpt-4o')
                 else setNewModelName('deepseek-v3')
               }}
-              className="w-full h-9 px-3 rounded-lg bg-surface border border-border text-xs text-white focus:outline-hidden focus:border-electric-violet"
+              className="w-full h-10 px-3.5 rounded-[10px] bg-surface border border-border text-xs font-semibold text-ink focus:outline-none focus:border-violet-deep shadow-xs cursor-pointer"
             >
               <option value="gemini">Google Gemini</option>
               <option value="anthropic">Anthropic Claude</option>
@@ -249,7 +249,7 @@ export const AISettingsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-muted mb-1.5">Model Name</label>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Model Name</label>
             <Input
               value={newModelName}
               onChange={(e) => setNewModelName(e.target.value)}
@@ -259,20 +259,20 @@ export const AISettingsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-muted mb-1.5">API Secret Key</label>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">API Secret Key</label>
             <Input
               type="password"
               value={newApiKey}
               onChange={(e) => setNewApiKey(e.target.value)}
               placeholder="sk-..."
-              leftIcon={<Key className="w-4 h-4 text-muted" />}
+              leftIcon={<Key className="w-4 h-4 text-ink-secondary" />}
               required
             />
           </div>
 
           {newProviderName === 'custom' && (
             <div>
-              <label className="block text-xs font-medium text-muted mb-1.5">
+              <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">
                 API Base URL (Optional)
               </label>
               <Input
@@ -283,7 +283,7 @@ export const AISettingsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-2">
             <Button type="button" onClick={() => setIsAddOpen(false)} variant="ghost" size="sm">
               Cancel
             </Button>
