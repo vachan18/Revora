@@ -94,6 +94,10 @@ class SettingsService:
     async def create_ai_provider(
         self, data: AIProviderCreate, org_id: Optional[str] = None
     ) -> AIProviderRead:
+        if data.api_base_url:
+            from app.core.security import validate_url_ssrf_safe
+            validate_url_ssrf_safe(data.api_base_url)
+
         provider = AIProvider(
             organization_id=org_id,
             provider_name=data.provider_name,

@@ -46,10 +46,16 @@ class ReviewService:
         return created_review, job
 
     async def list_reviews(
-        self, pull_request_id: Optional[str] = None, skip: int = 0, limit: int = 20
+        self,
+        pull_request_id: Optional[str] = None,
+        organization_id: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 20,
     ) -> Tuple[List[Review], int]:
-        filters = {}
-        if pull_request_id:
-            filters["pull_request_id"] = pull_request_id
-        return await self.review_repo.list(skip=skip, limit=limit, **filters)
+        return await self.review_repo.list_reviews(
+            pull_request_id=pull_request_id,
+            organization_id=organization_id,
+            skip=skip,
+            limit=limit,
+        )
 

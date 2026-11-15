@@ -68,8 +68,8 @@ async def test_webhook_pr_opened_dispatches_review_publisher(client: AsyncClient
 
 @pytest.mark.asyncio
 async def test_review_job_endpoints(client: AsyncClient, db_session: AsyncSession, auth_headers: dict):
-    # Setup PR and ReviewJob
-    org = Organization(name="TestOrg", slug="testorg")
+    # Setup PR and ReviewJob matching user's org session
+    org = Organization(id="test-org-id", name="TestOrg", slug="testorg")
     db_session.add(org)
     await db_session.flush()
 

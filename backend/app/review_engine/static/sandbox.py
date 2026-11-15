@@ -11,6 +11,7 @@ import tempfile
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Dict, List, Optional, Tuple
 
+from app.core.config import settings
 from app.core.logging import logger
 
 # Resource Limits
@@ -65,6 +66,16 @@ class SandboxSecurityViolation(Exception):
 
 class SafeSandbox:
     """Manages restricted execution, environment isolation, and resource bounds."""
+
+    _concurrency_semaphore: Optional[asyncio.Semaphore] = None
+
+    @classmethod
+    def get_semaphore(cls) -> asyncio.Semaphore:
+        """Get or initialize the concurrency semaphore limiting simultaneous scanner execution."""
+        if cls._concurrency_semaphore is None:
+            limit = getattr(settings, "SCANNER_CONCURRENCY_LIMIT", 4)
+            cls._concurrency_semaphore = asyncio.Semaphore(limit)
+        return cls._concurrency_semaphore
 
     @classmethod
     def get_sanitized_environment(cls) -> Dict[str, str]:
@@ -125,43 +136,45 @@ class SafeSandbox:
         2. Sanitized environment (Zero secrets leaked).
         3. Hard timeout cancellation (Never hangs indefinitely).
         4. Truncated output (Never overwhelms system memory).
+        5. Concurrency throttled via asyncio.Semaphore (Issue #52).
         """
-        env = cls.get_sanitized_environment()
-
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *args,
-                cwd=cwd,
-                env=env,
-                stdin=asyncio.subprocess.PIPE if input_data is not None else None,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-
-            stdin_bytes = input_data.encode("utf-8") if input_data is not None else None
+        async with cls.get_semaphore():
+            env = cls.get_sanitized_environment()
 
             try:
-                stdout_data, stderr_data = await asyncio.wait_for(
-                    process.communicate(input=stdin_bytes),
-                    timeout=timeout,
+                process = await asyncio.create_subprocess_exec(
+                    *args,
+                    cwd=cwd,
+                    env=env,
+                    stdin=asyncio.subprocess.PIPE if input_data is not None else None,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
                 )
-            except asyncio.TimeoutError:
+
+                stdin_bytes = input_data.encode("utf-8") if input_data is not None else None
+
                 try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass
-                logger.warning(f"Scanner process {args[0]} timed out after {timeout}s and was terminated.")
-                return -1, "", f"Scan timed out after {timeout} seconds."
+                    stdout_data, stderr_data = await asyncio.wait_for(
+                        process.communicate(input=stdin_bytes),
+                        timeout=timeout,
+                    )
+                except asyncio.TimeoutError:
+                    try:
+                        process.kill()
+                        await process.wait()
+                    except Exception:
+                        pass
+                    logger.warning(f"Scanner process {args[0]} timed out after {timeout}s and was terminated.")
+                    return -1, "", f"Scan timed out after {timeout} seconds."
 
-            stdout_str = stdout_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
-            stderr_str = stderr_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
+                stdout_str = stdout_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
+                stderr_str = stderr_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
 
-            return process.returncode if process.returncode is not None else 0, stdout_str, stderr_str
+                return process.returncode if process.returncode is not None else 0, stdout_str, stderr_str
 
-        except FileNotFoundError:
-            return 127, "", f"Scanner binary '{args[0]}' not found on host."
-        except Exception as exc:
-            logger.error(f"Error executing scanner command {args}: {exc}")
-            return -1, "", str(exc)
+            except FileNotFoundError:
+                return 127, "", f"Scanner binary '{args[0]}' not found on host."
+            except Exception as exc:
+                logger.error(f"Error executing scanner command {args}: {exc}")
+                return -1, "", str(exc)
 

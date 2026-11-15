@@ -1,8 +1,24 @@
 """Application Configuration."""
 
-from typing import List, Optional
+from typing import List, Optional, Set
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+INSECURE_DEFAULT_SECRET_KEYS: Set[str] = {
+    "revora-super-secret-key-for-development-only-min-32-chars",
+    "secret",
+    "changeme",
+    "password",
+    "dev-secret",
+}
+
+INSECURE_DEFAULT_ENCRYPTION_KEYS: Set[str] = {
+    "0123456789abcdef0123456789abcdef",
+    "key",
+    "encryption-key",
+    "default-fernet-key-32-chars-long!",
+}
 
 
 class Settings(BaseSettings):
@@ -78,6 +94,34 @@ class Settings(BaseSettings):
     # Pagination Defaults
     DEFAULT_PAGE_SIZE: int = 20
     MAX_PAGE_SIZE: int = 100
+
+    # Static Scanner Concurrency & Limits (Issue #52)
+    SCANNER_CONCURRENCY_LIMIT: int = 4
+    MAX_SCAN_FILE_SIZE: int = 1024 * 1024  # 1 MB
+    MAX_DIFF_LINES: int = 50_000
+
+    # Webhook Security & Retention (Issue #53)
+    WEBHOOK_MAX_AGE_SECONDS: int = 600  # 10 minutes replay defense
+    WEBHOOK_RETENTION_DAYS: int = 30
+
+    # JWT Refresh & Expiry
+    REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+
+    @model_validator(mode="after")
+    def validate_environment_security(self) -> "Settings":
+        env = self.ENVIRONMENT.lower()
+        if env in ("uat", "staging", "prod", "production"):
+            if self.SECRET_KEY in INSECURE_DEFAULT_SECRET_KEYS or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    f"CRITICAL SECURITY FAILURE: Insecure or weak SECRET_KEY configured in '{env}' environment. "
+                    "Production and UAT environments require a secure, high-entropy secret key of at least 32 characters."
+                )
+            if self.ENCRYPTION_KEY in INSECURE_DEFAULT_ENCRYPTION_KEYS or len(self.ENCRYPTION_KEY) < 32:
+                raise ValueError(
+                    f"CRITICAL SECURITY FAILURE: Insecure or weak ENCRYPTION_KEY configured in '{env}' environment. "
+                    "Production and UAT environments require a secure, high-entropy key of at least 32 characters."
+                )
+        return self
 
 
 settings = Settings()

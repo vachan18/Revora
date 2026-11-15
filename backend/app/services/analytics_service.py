@@ -1,6 +1,6 @@
 """Analytics Calculation Service."""
 
-from typing import List
+from typing import List, Optional
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,44 +25,68 @@ class AnalyticsService:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_dashboard_analytics(self) -> DashboardAnalyticsRead:
+    async def get_dashboard_analytics(
+        self, organization_id: Optional[str] = None
+    ) -> DashboardAnalyticsRead:
+        # Base queries with optional organization filter
+        rev_q = select(Review)
+        rf_q = select(ReviewFinding)
+        repo_q = select(Repository)
+
+        if organization_id:
+            rev_q = rev_q.join(Repository, Review.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+            rf_q = rf_q.join(Repository, ReviewFinding.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+            repo_q = repo_q.where(Repository.organization_id == organization_id)
+
         # Total and pending reviews
         total_reviews = (
-            await self.session.execute(select(func.count(Review.id)))
+            await self.session.execute(select(func.count()).select_from(rev_q.subquery()))
         ).scalar_one() or 0
+
+        pending_rev_q = rev_q.where(Review.status == "pending")
         pending_reviews = (
-            await self.session.execute(
-                select(func.count(Review.id)).where(Review.status == "pending")
-            )
+            await self.session.execute(select(func.count()).select_from(pending_rev_q.subquery()))
         ).scalar_one() or 0
 
         # Avg duration
-        avg_dur = (
-            await self.session.execute(select(func.avg(Review.duration_ms)))
-        ).scalar_one() or 0.0
+        avg_dur_stmt = select(func.avg(Review.duration_ms))
+        if organization_id:
+            avg_dur_stmt = avg_dur_stmt.join(Repository, Review.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+        avg_dur = (await self.session.execute(avg_dur_stmt)).scalar_one() or 0.0
 
         # Total findings
         total_findings = (
-            await self.session.execute(select(func.count(ReviewFinding.id)))
+            await self.session.execute(select(func.count()).select_from(rf_q.subquery()))
         ).scalar_one() or 0
 
         # Active repos
+        active_repo_q = repo_q.where(Repository.is_active.is_(True))
         active_repos = (
-            await self.session.execute(
-                select(func.count(Repository.id)).where(Repository.is_active.is_(True))
-            )
+            await self.session.execute(select(func.count()).select_from(active_repo_q.subquery()))
         ).scalar_one() or 0
 
         # Severities breakdown
-        sev_stmt = select(ReviewFinding.severity, func.count(ReviewFinding.id)).group_by(
-            ReviewFinding.severity
-        )
+        sev_stmt = select(ReviewFinding.severity, func.count(ReviewFinding.id))
+        if organization_id:
+            sev_stmt = sev_stmt.join(Repository, ReviewFinding.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+        sev_stmt = sev_stmt.group_by(ReviewFinding.severity)
         sev_counts = dict((await self.session.execute(sev_stmt)).all())
 
         # Categories breakdown
-        cat_stmt = select(ReviewFinding.category, func.count(ReviewFinding.id)).group_by(
-            ReviewFinding.category
-        )
+        cat_stmt = select(ReviewFinding.category, func.count(ReviewFinding.id))
+        if organization_id:
+            cat_stmt = cat_stmt.join(Repository, ReviewFinding.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+        cat_stmt = cat_stmt.group_by(ReviewFinding.category)
         cat_counts = dict((await self.session.execute(cat_stmt)).all())
 
         return DashboardAnalyticsRead(

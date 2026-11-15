@@ -1,14 +1,63 @@
-"""Rate Limiting Utilities supporting IP and Token sliding-window enforcement."""
+"""Distributed Redis-Backed Sliding-Window Rate Limiter Engine with Seamless Local Fallback.
+
+Supports:
+- Distributed synchronization across multiple API workers/containers via Redis ZSET.
+- Atomic Lua script execution to prevent race conditions under high concurrent load.
+- Seamless automatic fallback to local InMemoryRateLimiter on Redis downtime/timeout.
+- Tiered limiters: IP, Token/User, Auth (brute-force defense), and Webhook ingestion.
+- HTTP 429 response metadata: Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset.
+"""
 
 import hashlib
 import time
 from collections import defaultdict
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+from uuid import uuid4
 
 from fastapi import Request
 
 from app.core.config import settings
 from app.core.exceptions import RateLimitExceededError
+from app.core.logging import logger
+
+try:
+    import redis
+    REDIS_AVAILABLE = True
+except ImportError:
+    redis = None
+    REDIS_AVAILABLE = False
+
+
+# Atomic Lua script for sliding window counter
+LUA_SLIDING_WINDOW_SCRIPT = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local req_id = ARGV[4]
+local window_start = now - window
+
+-- Prune requests older than the sliding window
+redis.call('ZREMRANGEBYSCORE', key, 0, window_start)
+
+-- Count remaining requests in current window
+local count = redis.call('ZCARD', key)
+
+if count >= limit then
+    local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    local oldest_ts = now
+    if #oldest > 1 then
+        oldest_ts = tonumber(oldest[2])
+    end
+    local reset = math.max(1, math.ceil(window - (now - oldest_ts)))
+    return {0, count, reset}
+end
+
+-- Add current request and reset expiration
+redis.call('ZADD', key, now, req_id)
+redis.call('EXPIRE', key, math.ceil(window + 5))
+return {1, count + 1, math.ceil(window)}
+"""
 
 
 class InMemoryRateLimiter:
@@ -28,8 +77,13 @@ class InMemoryRateLimiter:
         self.requests[key] = [t for t in self.requests[key] if t > window_start]
 
         if len(self.requests[key]) >= max_requests:
+            oldest = self.requests[key][0] if self.requests[key] else now
+            reset_seconds = max(1, int(60.0 - (now - oldest)))
             raise RateLimitExceededError(
-                f"Rate limit exceeded ({max_requests} requests per minute). Please retry later."
+                f"Rate limit exceeded ({max_requests} requests per minute). Please retry later.",
+                retry_after=reset_seconds,
+                limit=max_requests,
+                remaining=0,
             )
 
         self.requests[key].append(now)
@@ -52,12 +106,146 @@ class InMemoryRateLimiter:
             self.requests.clear()
 
 
-# Global rate limiter instances tailored by endpoint sensitivity
-rate_limiter = InMemoryRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
-ip_rate_limiter = InMemoryRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
-token_rate_limiter = InMemoryRateLimiter(requests_per_minute=300)
-auth_rate_limiter = InMemoryRateLimiter(requests_per_minute=20)
-webhook_rate_limiter = InMemoryRateLimiter(requests_per_minute=180)
+class RedisSlidingWindowRateLimiter:
+    """Distributed Redis sliding-window rate limiter with automatic in-memory fallback."""
+
+    def __init__(
+        self,
+        requests_per_minute: int = 120,
+        redis_url: Optional[str] = None,
+        key_prefix: str = "revora:ratelimit",
+    ):
+        self.requests_per_minute = requests_per_minute
+        self.redis_url = redis_url or settings.REDIS_URL
+        self.key_prefix = key_prefix
+        self.fallback = InMemoryRateLimiter(requests_per_minute=requests_per_minute)
+
+        self._client: Optional[Any] = None
+        self._script_sha: Optional[str] = None
+        self._redis_healthy = True
+        self._last_health_check = 0.0
+
+    def _get_client(self) -> Optional[Any]:
+        if not REDIS_AVAILABLE:
+            return None
+
+        now = time.time()
+        # If Redis marked unhealthy, retry connection probing every 10 seconds
+        if not self._redis_healthy and (now - self._last_health_check < 10.0):
+            return None
+
+        if self._client is None:
+            try:
+                self._client = redis.Redis.from_url(
+                    self.redis_url,
+                    socket_connect_timeout=0.2,
+                    socket_timeout=0.2,
+                    decode_responses=True,
+                )
+                self._script_sha = self._client.script_load(LUA_SLIDING_WINDOW_SCRIPT)
+                self._redis_healthy = True
+            except Exception as e:
+                self._redis_healthy = False
+                self._last_health_check = now
+                logger.warning(
+                    f"Redis rate limiter unavailable at {self.redis_url} ({e}). "
+                    "Operating in seamless local in-memory fallback mode."
+                )
+                return None
+
+        return self._client
+
+    def check(self, key: str, limit: Optional[int] = None, window_seconds: float = 60.0) -> None:
+        """Atomically enforce sliding window limit. Falls back to in-memory on any Redis fault."""
+        max_requests = limit if limit is not None else self.requests_per_minute
+        client = self._get_client()
+
+        if client is not None:
+            redis_key = f"{self.key_prefix}:{key}"
+            now = time.time()
+            req_id = str(uuid4())
+
+            try:
+                if not self._script_sha:
+                    self._script_sha = client.script_load(LUA_SLIDING_WINDOW_SCRIPT)
+
+                # Returns: {allowed (0 or 1), count, reset_seconds}
+                res = client.evalsha(
+                    self._script_sha,
+                    1,
+                    redis_key,
+                    now,
+                    window_seconds,
+                    max_requests,
+                    req_id,
+                )
+
+                allowed = int(res[0])
+                _count = int(res[1])
+                reset_sec = int(res[2])
+
+                if allowed == 0:
+                    raise RateLimitExceededError(
+                        f"Rate limit exceeded ({max_requests} requests per minute). Please retry later.",
+                        retry_after=reset_sec,
+                        limit=max_requests,
+                        remaining=0,
+                    )
+                return
+            except RateLimitExceededError:
+                raise
+            except Exception as exc:
+                self._redis_healthy = False
+                self._last_health_check = time.time()
+                logger.warning(
+                    f"Redis error during rate check for '{key}' ({exc}). Falling back to in-memory limiter."
+                )
+
+        # Fallback in-memory check
+        self.fallback.check(key, limit=max_requests)
+
+    def get_info(self, key: str, limit: Optional[int] = None) -> Tuple[int, int, int]:
+        max_requests = limit if limit is not None else self.requests_per_minute
+        client = self._get_client()
+        if client is not None:
+            redis_key = f"{self.key_prefix}:{key}"
+            try:
+                now = time.time()
+                window_start = now - 60.0
+                pipe = client.pipeline()
+                pipe.zremrangebyscore(redis_key, 0, window_start)
+                pipe.zcard(redis_key)
+                pipe.zrange(redis_key, 0, 0, withscores=True)
+                _, count, oldest = pipe.execute()
+                remaining = max(0, max_requests - count)
+                reset_sec = max(0, int(60.0 - (now - oldest[0][1]))) if oldest else 0
+                return max_requests, remaining, reset_sec
+            except Exception:
+                pass
+        return self.fallback.get_info(key, limit=max_requests)
+
+    def reset(self, key: Optional[str] = None) -> None:
+        """Clear rate limit history in Redis and local fallback."""
+        self.fallback.reset(key)
+        client = self._get_client()
+        if client is not None:
+            try:
+                if key:
+                    client.delete(f"{self.key_prefix}:{key}")
+                else:
+                    keys = client.keys(f"{self.key_prefix}:*")
+                    if keys:
+                        client.delete(*keys)
+            except Exception:
+                pass
+
+
+# Global distributed rate limiter instances tailored by endpoint sensitivity
+rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
+ip_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
+token_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=300)
+auth_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=20)
+webhook_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=180)
 
 
 def get_client_ip(request: Request) -> str:

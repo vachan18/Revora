@@ -71,12 +71,21 @@ class FindingService:
         finding.finding_status = "confirmed"
         return await self.finding_repo.update(finding)
 
-    async def get_security_telemetry(self, repository_id: Optional[str] = None) -> dict:
+    async def get_security_telemetry(
+        self, repository_id: Optional[str] = None, organization_id: Optional[str] = None
+    ) -> dict:
         """Retrieve aggregated security telemetry across scanners and categories."""
         from sqlalchemy import select
+
+        from app.models.repository import Repository
+
         query = select(ReviewFinding)
         if repository_id:
             query = query.where(ReviewFinding.repository_id == repository_id)
+        elif organization_id:
+            query = query.join(Repository, ReviewFinding.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
 
         all_findings = list((await self.session.execute(query)).scalars().all())
 
@@ -114,6 +123,7 @@ class FindingService:
     async def list_findings(
         self,
         repository_id: Optional[str] = None,
+        organization_id: Optional[str] = None,
         review_id: Optional[str] = None,
         severity: Optional[str] = None,
         category: Optional[str] = None,
@@ -123,6 +133,7 @@ class FindingService:
     ) -> Tuple[List[ReviewFinding], int]:
         return await self.finding_repo.list_findings(
             repository_id=repository_id,
+            organization_id=organization_id,
             review_id=review_id,
             severity=severity,
             category=category,
