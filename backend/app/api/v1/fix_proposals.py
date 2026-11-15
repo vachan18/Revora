@@ -28,6 +28,12 @@ async def generate_fix_proposal(
     db: AsyncSession = Depends(get_db),
 ):
     """Generate an AI remediation proposal with before/after snippets and side-effects analysis."""
+    from app.services.finding_service import FindingService
+    finding = await FindingService(db).get_by_id(finding_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(finding.repository_id, session, db)
+
     service = FixProposalService(db)
     custom_inst = body.custom_instructions if body else None
     return await service.generate_proposal_for_finding(
@@ -44,6 +50,12 @@ async def list_proposals_for_finding(
     db: AsyncSession = Depends(get_db),
 ):
     """List all generated fix proposals for a finding."""
+    from app.services.finding_service import FindingService
+    finding = await FindingService(db).get_by_id(finding_id)
+    if current_user.organization_id:
+        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+        await verify_repository_access(finding.repository_id, session, db)
+
     service = FixProposalService(db)
     return await service.get_proposals_for_finding(finding_id)
 

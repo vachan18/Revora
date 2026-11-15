@@ -1,14 +1,17 @@
-"""Authentication, Password Hashing, JWT, and Security Utilities."""
+"""Authentication, Password Hashing, JWT, Cryptography, and Security Utilities."""
 
+import base64
+import hashlib
 import ipaddress
-import socket
+import time
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Dict, Optional
-from urllib.parse import urlparse
+from uuid import uuid4
 
 import bcrypt
 import jwt
+from cryptography.fernet import Fernet, InvalidToken
 from jwt.exceptions import PyJWTError as JWTError
 
 from app.core.config import settings
@@ -19,6 +22,50 @@ class Role(str, Enum):
     ADMIN = "admin"
     MEMBER = "member"
     VIEWER = "viewer"
+
+
+def derive_fernet_key(raw_key: str) -> bytes:
+    """Derive a URL-safe base64-encoded 32-byte Fernet key."""
+    if not raw_key:
+        raise ValueError("Encryption key cannot be empty.")
+    try:
+        raw_bytes = raw_key.encode("utf-8")
+        decoded = base64.urlsafe_b64decode(raw_bytes)
+        if len(decoded) == 32:
+            return raw_bytes
+    except Exception:
+        pass
+    digest = hashlib.sha256(raw_key.encode("utf-8")).digest()
+    return base64.urlsafe_b64encode(digest)
+
+
+def encrypt_secret(value: Optional[str], key: Optional[str] = None) -> Optional[str]:
+    """Encrypt a secret string using Fernet AES encryption."""
+    if value is None:
+        return None
+    if value == "":
+        return ""
+    fernet = Fernet(derive_fernet_key(key or settings.ENCRYPTION_KEY))
+    return fernet.encrypt(value.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_secret(value: Optional[str], key: Optional[str] = None) -> Optional[str]:
+    """Decrypt a Fernet AES-encrypted ciphertext back to plain text."""
+    if value is None:
+        return None
+    if value == "":
+        return ""
+    fernet = Fernet(derive_fernet_key(key or settings.ENCRYPTION_KEY))
+    try:
+        return fernet.decrypt(value.encode("utf-8")).decode("utf-8")
+    except InvalidToken:
+        if not value.startswith("gAAAAA"):
+            return value
+        raise ValueError("Failed to decrypt secret: invalid encryption key or corrupted data.")
+
+
+# In-memory revocation cache with expiration timestamps: {jti: exp_timestamp}
+_REVOKED_TOKENS: Dict[str, float] = {}
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -41,6 +88,7 @@ def create_access_token(
     role: str = Role.MEMBER,
     organization_id: Optional[str] = None,
     expires_delta: Optional[timedelta] = None,
+    email: Optional[str] = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     if expires_delta:
@@ -53,11 +101,70 @@ def create_access_token(
         "role": role,
         "exp": expire,
         "iat": now,
+        "jti": str(uuid4()),
+        "token_type": "access",
     }
+    if email:
+        to_encode["email"] = email
     if organization_id:
         to_encode["org_id"] = str(organization_id)
 
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def create_refresh_token(
+    subject: str,
+    role: str = Role.MEMBER,
+    organization_id: Optional[str] = None,
+    email: Optional[str] = None,
+) -> str:
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+    to_encode: Dict[str, Any] = {
+        "sub": str(subject),
+        "role": role,
+        "exp": expire,
+        "iat": now,
+        "jti": str(uuid4()),
+        "token_type": "refresh",
+    }
+    if email:
+        to_encode["email"] = email
+    if organization_id:
+        to_encode["org_id"] = str(organization_id)
+
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def revoke_token(token: str) -> None:
+    """Revoke a token by its JTI."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            options={"verify_exp": False},
+        )
+        jti = payload.get("jti")
+        exp = payload.get("exp", time.time() + 86400)
+        if jti:
+            _REVOKED_TOKENS[jti] = float(exp)
+    except Exception:
+        pass
+
+
+def is_token_revoked(payload: Dict[str, Any]) -> bool:
+    """Check if token's JTI is in revocation registry."""
+    jti = payload.get("jti")
+    if not jti:
+        return False
+    now = time.time()
+    if jti in _REVOKED_TOKENS:
+        if _REVOKED_TOKENS[jti] < now:
+            del _REVOKED_TOKENS[jti]
+            return False
+        return True
+    return False
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
@@ -67,7 +174,11 @@ def decode_access_token(token: str) -> Dict[str, Any]:
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
         )
+        if is_token_revoked(payload):
+            raise AuthenticationError("Token has been revoked.")
         return payload
+    except AuthenticationError:
+        raise
     except JWTError as e:
         raise AuthenticationError("Could not validate credentials") from e
 
@@ -111,57 +222,9 @@ def validate_url_ssrf_safe(url: str, allow_loopback: bool = False) -> str:
     Rejects non-HTTP(S) schemes, embedded credentials, private/loopback/link-local/cloud-metadata IPs,
     and hostnames that resolve to restricted internal networks.
     """
-    if not url:
-        return url
-
-    parsed = urlparse(url)
-    if parsed.scheme.lower() not in ("http", "https"):
-        raise ValueError(
-            f"SSRF Protection: Unsupported scheme '{parsed.scheme}'. Only HTTP and HTTPS are permitted."
-        )
-
-    if parsed.username or parsed.password:
-        raise ValueError("SSRF Protection: Embedded credentials in URLs are forbidden.")
-
-    hostname = parsed.hostname
-    if not hostname:
-        raise ValueError("SSRF Protection: URL must contain a valid hostname.")
-
-    lower_host = hostname.lower()
-    if lower_host in ("localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal") and not allow_loopback:
-        raise ValueError(f"SSRF Protection: Access to restricted host '{hostname}' is blocked.")
+    from app.core.network import SSRFViolationError, validate_url
 
     try:
-        addr_info = socket.getaddrinfo(hostname, None)
-    except socket.gaierror as e:
-        raise ValueError(f"SSRF Protection: Unable to resolve hostname '{hostname}'.") from e
-
-    for item in addr_info:
-        ip_str = item[4][0]
-        try:
-            ip = ipaddress.ip_address(ip_str)
-        except ValueError:
-            continue
-
-        if allow_loopback and ip.is_loopback:
-            continue
-
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-        ):
-            raise ValueError(
-                f"SSRF Protection: Hostname '{hostname}' resolves to restricted IP address {ip_str}."
-            )
-
-        for net in FORBIDDEN_IP_NETWORKS:
-            if ip in net:
-                raise ValueError(
-                    f"SSRF Protection: Hostname '{hostname}' resolves to forbidden network {net}."
-                )
-
-    return url
+        return validate_url(url, allow_loopback=allow_loopback)
+    except SSRFViolationError as err:
+        raise ValueError(f"SSRF Protection: {err.message}") from err

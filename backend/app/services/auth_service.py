@@ -5,7 +5,13 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationError, ConflictError
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.models.organization import Organization
 from app.models.user import User
 from app.repositories.org_repository import OrganizationRepository
@@ -48,9 +54,17 @@ class AuthService:
             subject=created_user.id,
             role=created_user.role,
             organization_id=created_user.organization_id,
+            email=created_user.email,
+        )
+        refresh = create_refresh_token(
+            subject=created_user.id,
+            role=created_user.role,
+            organization_id=created_user.organization_id,
+            email=created_user.email,
         )
         return TokenResponse(
             access_token=token,
+            refresh_token=refresh,
             expires_in_seconds=86400,
             user_id=created_user.id,
             email=created_user.email,
@@ -70,9 +84,17 @@ class AuthService:
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
+            email=user.email,
+        )
+        refresh = create_refresh_token(
+            subject=user.id,
+            role=user.role,
+            organization_id=user.organization_id,
+            email=user.email,
         )
         return TokenResponse(
             access_token=token,
+            refresh_token=refresh,
             expires_in_seconds=86400,
             user_id=user.id,
             email=user.email,
@@ -96,9 +118,53 @@ class AuthService:
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
+            email=user.email,
+        )
+        refresh = create_refresh_token(
+            subject=user.id,
+            role=user.role,
+            organization_id=user.organization_id,
+            email=user.email,
         )
         return TokenResponse(
             access_token=token,
+            refresh_token=refresh,
+            expires_in_seconds=86400,
+            user_id=user.id,
+            email=user.email,
+            role=user.role,
+            organization_id=user.organization_id,
+        )
+
+    async def refresh_access_token(self, refresh_token_str: str) -> TokenResponse:
+        """Validate refresh token and issue a newly generated access token and refresh token."""
+        payload = decode_access_token(refresh_token_str)
+        if payload.get("token_type") != "refresh":
+            raise AuthenticationError("Invalid token type. Expected refresh token.")
+
+        user_id = payload.get("sub")
+        if not user_id:
+            raise AuthenticationError("Malformed refresh token.")
+
+        user = await self.user_repo.get_by_id(user_id)
+        if not user or not user.is_active:
+            raise AuthenticationError("User is inactive or not found.")
+
+        new_access = create_access_token(
+            subject=user.id,
+            role=user.role,
+            organization_id=user.organization_id,
+            email=user.email,
+        )
+        new_refresh = create_refresh_token(
+            subject=user.id,
+            role=user.role,
+            organization_id=user.organization_id,
+            email=user.email,
+        )
+        return TokenResponse(
+            access_token=new_access,
+            refresh_token=new_refresh,
             expires_in_seconds=86400,
             user_id=user.id,
             email=user.email,

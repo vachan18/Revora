@@ -20,6 +20,7 @@ async def github_webhook_handler(
     x_github_delivery: Optional[str] = Header(None, alias="X-GitHub-Delivery"),
     x_github_event: Optional[str] = Header(None, alias="X-GitHub-Event"),
     x_hub_signature_256: Optional[str] = Header(None, alias="X-Hub-Signature-256"),
+    x_hub_timestamp: Optional[str] = Header(None, alias="X-Hub-Timestamp"),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Ingest, verify, deduplicate, and process incoming GitHub webhooks."""
@@ -44,6 +45,7 @@ async def github_webhook_handler(
             payload_bytes=body_bytes,
             signature_header=x_hub_signature_256,
             delivery_id=x_github_delivery,
+            timestamp_header=x_hub_timestamp,
         )
         return result
     except AuthenticationError as auth_err:
@@ -52,9 +54,15 @@ async def github_webhook_handler(
             detail=str(auth_err.message),
         )
     except ValueError as val_err:
+        err_msg = str(val_err)
+        if "DELIVERY_STALE" in err_msg:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="DELIVERY_STALE: Webhook delivery payload is older than 10 minutes.",
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(val_err),
+            detail=err_msg,
         )
     except Exception as e:
         logger.error(f"Unexpected error in webhook processing: {e}", exc_info=True)

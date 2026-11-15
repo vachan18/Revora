@@ -62,15 +62,43 @@ class PermissionDeniedError(RevoraException):
 
 
 class RateLimitExceededError(RevoraException):
-    def __init__(self, message: str = "Rate limit exceeded. Please retry later."):
+    def __init__(
+        self,
+        message: str = "Rate limit exceeded. Please retry later.",
+        retry_after: int = 60,
+        limit: int = 120,
+        remaining: int = 0,
+    ):
         super().__init__(
             message=message,
             code="RATE_LIMIT_EXCEEDED",
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         )
+        self.retry_after = retry_after
+        self.limit = limit
+        self.remaining = remaining
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RateLimitExceededError)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceededError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "details": exc.details,
+                }
+            },
+            headers={
+                "Retry-After": str(exc.retry_after),
+                "X-RateLimit-Limit": str(exc.limit),
+                "X-RateLimit-Remaining": str(exc.remaining),
+                "X-RateLimit-Reset": str(exc.retry_after),
+            },
+        )
+
     @app.exception_handler(RevoraException)
     async def revora_exception_handler(request: Request, exc: RevoraException) -> JSONResponse:
         return JSONResponse(

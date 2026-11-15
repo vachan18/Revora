@@ -5,7 +5,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import PaginationParams, check_rate_limit, get_current_session, require_role
+from app.api.deps import (
+    PaginationParams,
+    check_rate_limit,
+    get_current_session,
+    require_role,
+    verify_repository_access,
+)
 from app.core.database import get_db
 from app.core.security import Role
 from app.review_engine.pipeline import ReviewPipeline
@@ -84,9 +90,18 @@ async def list_reviews(
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[ReviewRead]:
+    if pull_request_id:
+        from app.core.exceptions import NotFoundError
+        from app.models.pull_request import PullRequest
+        pr = await db.get(PullRequest, pull_request_id)
+        if not pr:
+            raise NotFoundError("PullRequest", pull_request_id)
+        await verify_repository_access(pr.repository_id, current_session, db)
+
     service = ReviewService(db)
     items, total = await service.list_reviews(
         pull_request_id=pull_request_id,
+        organization_id=current_session.organization_id,
         skip=pagination.skip,
         limit=pagination.limit,
     )
@@ -106,6 +121,7 @@ async def trigger_review(
     current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewRead:
+    await verify_repository_access(payload.repository_id, current_session, db)
     payload.triggered_by_user_id = current_session.user_id
     service = ReviewService(db)
     review, job = await service.create_review_and_job(payload)
@@ -119,7 +135,15 @@ async def execute_review_job(
     db: AsyncSession = Depends(get_db),
 ):
     """Manually run and publish a review job to GitHub."""
+    from app.core.exceptions import NotFoundError
+    from app.models.review_job import ReviewJob
     from app.services.github_review_publisher import GitHubReviewPublisher
+
+    job = await db.get(ReviewJob, job_id)
+    if not job:
+        raise NotFoundError("ReviewJob", job_id)
+    await verify_repository_access(job.repository_id, current_session, db)
+
     publisher = GitHubReviewPublisher(db)
     return await publisher.execute_review_job(job_id)
 
@@ -136,6 +160,7 @@ async def get_review_job_status(
     if not job:
         from app.core.exceptions import NotFoundError
         raise NotFoundError("ReviewJob", job_id)
+    await verify_repository_access(job.repository_id, current_session, db)
     return {
         "job_id": job.id,
         "review_id": job.review_id,
@@ -165,6 +190,7 @@ async def publish_pr_review(
     if not pr:
         from app.core.exceptions import NotFoundError
         raise NotFoundError("PullRequest", pull_request_id)
+    await verify_repository_access(pr.repository_id, current_session, db)
 
     review = Review(
         pull_request_id=pr.id,
@@ -197,6 +223,7 @@ async def get_review(
 ) -> ReviewRead:
     service = ReviewService(db)
     review = await service.get_by_id(review_id)
+    await verify_repository_access(review.repository_id, current_session, db)
     return ReviewRead.model_validate(review)
 
 
@@ -208,6 +235,7 @@ async def get_review_engine_result(
 ) -> ReviewEngineResult:
     service = ReviewService(db)
     review = await service.get_by_id(review_id)
+    await verify_repository_access(review.repository_id, current_session, db)
 
     # Map stored ReviewFindings to EngineFindings
     engine_findings = []

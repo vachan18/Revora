@@ -7,6 +7,7 @@ from app.repositories.pr_repository import PullRequestRepository
 from app.repositories.repo_repository import RepoRepository
 from app.repositories.review_repository import FindingRepository, ReviewRepository
 from app.repositories.user_repository import UserRepository
+from app.repositories.webhook_repository import WebhookRepository
 
 __all__ = [
     "BaseRepository",
@@ -17,5 +18,6 @@ __all__ = [
     "ReviewRepository",
     "FindingRepository",
     "AuditLogRepository",
+    "WebhookRepository",
 ]
 

@@ -30,8 +30,12 @@ async def get_security_metrics(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Aggregated security metrics, CWE breakdown, and scanner detection metrics."""
+    if repository_id:
+        await verify_repository_access(repository_id, current_session, db)
     service = FindingService(db)
-    return await service.get_security_telemetry(repository_id=repository_id)
+    return await service.get_security_telemetry(
+        repository_id=repository_id, organization_id=current_session.organization_id
+    )
 
 
 @router.get("/scanners/status", status_code=status.HTTP_200_OK)
@@ -57,9 +61,20 @@ async def list_findings(
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[FindingRead]:
+    if repository_id:
+        await verify_repository_access(repository_id, current_session, db)
+    if review_id:
+        from app.core.exceptions import NotFoundError
+        from app.models.review import Review
+        review = await db.get(Review, review_id)
+        if not review:
+            raise NotFoundError("Review", review_id)
+        await verify_repository_access(review.repository_id, current_session, db)
+
     service = FindingService(db)
     items, total = await service.list_findings(
         repository_id=repository_id,
+        organization_id=current_session.organization_id,
         review_id=review_id,
         severity=severity,
         category=category,
@@ -83,6 +98,7 @@ async def create_finding(
     current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
     db: AsyncSession = Depends(get_db),
 ) -> FindingRead:
+    await verify_repository_access(payload.repository_id, current_session, db)
     service = FindingService(db)
     finding = await service.create_finding(payload)
     return FindingRead.model_validate(finding)

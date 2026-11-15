@@ -35,9 +35,13 @@ async def list_pull_requests(
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[PullRequestRead]:
+    if repository_id:
+        await verify_repository_access(repository_id, current_session, db)
+
     service = PullRequestService(db)
     items, total = await service.list_pull_requests(
         repository_id=repository_id,
+        organization_id=current_session.organization_id,
         state=state,
         skip=pagination.skip,
         limit=pagination.limit,
@@ -58,6 +62,7 @@ async def create_pull_request(
     current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
     db: AsyncSession = Depends(get_db),
 ) -> PullRequestRead:
+    await verify_repository_access(payload.repository_id, current_session, db)
     service = PullRequestService(db)
     pr = await service.create_pull_request(payload)
     return PullRequestRead.model_validate(pr)

@@ -20,4 +20,5 @@ class WebhookDelivery(Base, TimestampMixin):
 
     __table_args__ = (
         Index("ix_webhook_event_action", "event_type", "action"),
+        Index("ix_webhook_deliveries_created_delivery", "created_at", "delivery_id"),
     )

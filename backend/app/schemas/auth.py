@@ -23,12 +23,19 @@ class RegisterRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
     expires_in_seconds: int
     user_id: str
     email: str
     role: str
     organization_id: Optional[str] = None
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class UserSession(BaseModel):

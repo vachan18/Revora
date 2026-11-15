@@ -1,6 +1,7 @@
 """GitHub Webhook Ingestion Service."""
 
 import json
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from sqlalchemy import select, update
@@ -75,14 +76,21 @@ class WebhookService:
             await self.session.flush()
         return org
 
+    async def prune_expired_deliveries(self, days: int = 30) -> int:
+        """Automated maintenance deleting webhook deliveries older than retention limit."""
+        from app.repositories.webhook_repository import WebhookRepository
+        repo = WebhookRepository(self.session)
+        return await repo.prune_expired_webhook_deliveries(days=days)
+
     async def process_webhook(
         self,
         event_type: str,
         payload_bytes: bytes,
         signature_header: Optional[str],
         delivery_id: str,
+        timestamp_header: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Verify signature, enforce idempotency, and route to specific event handler."""
+        """Verify signature, enforce replay defense, enforce idempotency, and route event."""
         # 1. Verify HMAC-SHA256 signature
         if not github_service.verify_webhook_signature(payload_bytes, signature_header):
             logger.warning("Rejected webhook: Invalid or missing HMAC signature.")
@@ -104,9 +112,45 @@ class WebhookService:
             logger.error(f"Failed to parse webhook JSON for delivery {delivery_id}: {e}")
             raise ValueError("Malformed JSON payload in webhook.")
 
+        # 4. Enforce Replay Defense TTL: reject delivery if timestamp is older than 10 minutes
+        timestamp_val = (
+            timestamp_header
+            or payload.get("timestamp")
+            or (payload.get("head_commit", {}).get("timestamp") if isinstance(payload.get("head_commit"), dict) else None)
+            or (payload.get("pull_request", {}).get("updated_at") if isinstance(payload.get("pull_request"), dict) else None)
+            or (payload.get("repository", {}).get("updated_at") if isinstance(payload.get("repository"), dict) else None)
+        )
+        if timestamp_val:
+            ts_epoch = None
+            try:
+                if isinstance(timestamp_val, (int, float)):
+                    ts_epoch = float(timestamp_val)
+                    if ts_epoch > 1e11:
+                        ts_epoch /= 1000.0
+                elif isinstance(timestamp_val, str):
+                    if timestamp_val.isdigit():
+                        ts_epoch = float(timestamp_val)
+                        if ts_epoch > 1e11:
+                            ts_epoch /= 1000.0
+                    else:
+                        dt = datetime.fromisoformat(timestamp_val.replace("Z", "+00:00"))
+                        ts_epoch = dt.timestamp()
+            except Exception:
+                pass
+
+            if ts_epoch is not None:
+                now_epoch = datetime.now(timezone.utc).timestamp()
+                age = now_epoch - ts_epoch
+                if age > settings.WEBHOOK_MAX_AGE_SECONDS:
+                    logger.warning(
+                        f"Rejected stale webhook delivery {delivery_id}: age {age:.1f}s exceeds "
+                        f"{settings.WEBHOOK_MAX_AGE_SECONDS}s TTL."
+                    )
+                    raise ValueError("DELIVERY_STALE")
+
         action = payload.get("action")
 
-        # 4. Record delivery as processing
+        # 5. Record delivery as processing
         await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
 
         try:

@@ -42,6 +42,37 @@ class ReviewRepository(BaseRepository[Review]):
         )
         return items, total
 
+    async def list_reviews(
+        self,
+        pull_request_id: Optional[str] = None,
+        organization_id: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> Tuple[List[Review], int]:
+        from app.models.repository import Repository
+
+        query = select(Review)
+        if organization_id:
+            query = query.join(Repository, Review.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+        if pull_request_id:
+            query = query.where(Review.pull_request_id == pull_request_id)
+
+        count_stmt = select(func.count()).select_from(query.subquery())
+        total = (await self.session.execute(count_stmt)).scalar_one()
+
+        items = list(
+            (
+                await self.session.execute(
+                    query.order_by(Review.created_at.desc()).offset(skip).limit(limit)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return items, total
+
 
 class FindingRepository(BaseRepository[ReviewFinding]):
     def __init__(self, session: AsyncSession):
@@ -50,6 +81,7 @@ class FindingRepository(BaseRepository[ReviewFinding]):
     async def list_findings(
         self,
         repository_id: Optional[str] = None,
+        organization_id: Optional[str] = None,
         review_id: Optional[str] = None,
         severity: Optional[str] = None,
         category: Optional[str] = None,
@@ -57,9 +89,16 @@ class FindingRepository(BaseRepository[ReviewFinding]):
         skip: int = 0,
         limit: int = 20,
     ) -> Tuple[List[ReviewFinding], int]:
+        from app.models.repository import Repository
+
         query = select(ReviewFinding)
         if repository_id:
             query = query.where(ReviewFinding.repository_id == repository_id)
+        elif organization_id:
+            query = query.join(Repository, ReviewFinding.repository_id == Repository.id).where(
+                Repository.organization_id == organization_id
+            )
+
         if review_id:
             query = query.where(ReviewFinding.review_id == review_id)
         if severity:

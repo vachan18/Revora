@@ -18,6 +18,8 @@ from app.core.telemetry import telemetry_manager
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Initializing REVORA backend application...")
+    # Validate secret entropy and fail startup in non-dev environments if insecure
+    settings.validate_environment_security()
     db_ok = await check_db_connection()
     if db_ok:
         logger.info("Database connectivity verified.")

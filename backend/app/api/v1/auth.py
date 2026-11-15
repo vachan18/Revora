@@ -7,10 +7,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_session
+from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_session, security_scheme
 from app.core.config import settings
 from app.core.database import get_db
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserSession
+from app.core.security import revoke_token
+from app.schemas.auth import (
+    LoginRequest,
+    RefreshTokenRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserSession,
+)
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depends(check_rate_limit)])
@@ -32,6 +39,26 @@ async def login(
 ) -> TokenResponse:
     service = AuthService(db)
     return await service.login(payload)
+
+
+@router.post("/refresh", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
+async def refresh_token_endpoint(
+    payload: RefreshTokenRequest,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """Exchange a valid refresh token for a fresh access token."""
+    service = AuthService(db)
+    return await service.refresh_access_token(payload.refresh_token)
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+async def logout(
+    credentials=Depends(security_scheme),
+) -> Dict[str, str]:
+    """Revoke the current access token and invalidate user session."""
+    if credentials and credentials.credentials:
+        revoke_token(credentials.credentials)
+    return {"message": "Successfully logged out and session revoked."}
 
 
 @router.get("/me", response_model=UserSession, status_code=status.HTTP_200_OK)
@@ -139,4 +166,5 @@ async def github_callback(
             full_name=gh_user.get("name") or gh_user.get("login"),
         )
 
-        return RedirectResponse(url=f"http://localhost:5173/auth?token={token_info.access_token}")
+        frontend_url = settings.FRONTEND_URL.rstrip("/")
+        return RedirectResponse(url=f"{frontend_url}/auth?token={token_info.access_token}")

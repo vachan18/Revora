@@ -2,12 +2,20 @@
 
 import asyncio
 import time
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.core.logging import logger
-from app.review_engine.schemas import EngineFinding, ParsedDiff
+from app.review_engine.schemas import (
+    EngineFinding,
+    ParsedDiff,
+    ReviewCategory,
+    Severity,
+    ValidationStatus,
+)
 from app.review_engine.static.base import BaseStaticScanner, ScanTarget
 from app.review_engine.static.context_validator import ContextValidator
+from app.review_engine.static.sandbox import SafeSandbox
 from app.review_engine.static.scanners.bandit_scanner import BanditScanner
 from app.review_engine.static.scanners.dependency_scanner import DependencyScanner
 from app.review_engine.static.scanners.eslint_scanner import ESLintScanner
@@ -28,24 +36,58 @@ class StaticAnalysisManager:
             SecretScanner(),
             DependencyScanner(),
         ]
+        self._semaphore = SafeSandbox.get_semaphore()
+        self._skipped_file_findings: List[EngineFinding] = []
 
     async def scan_diff(self, parsed_diff: ParsedDiff) -> List[EngineFinding]:
         """Execute all relevant scanners against modified hunks in parsed diff."""
         start_time = time.perf_counter()
+        self._skipped_file_findings = []
+
+        # 1. Diff-level pre-flight line limit gate (Issue #52)
+        total_lines = parsed_diff.total_additions + parsed_diff.total_deletions
+        max_diff_lines = getattr(settings, "MAX_DIFF_LINES", 50_000)
+        if total_lines > max_diff_lines:
+            logger.warning(
+                f"Diff size ({total_lines} lines) exceeds safety limit of {max_diff_lines} lines. "
+                "Static analysis safely skipped to prevent resource exhaustion."
+            )
+            return [
+                EngineFinding(
+                    finding_id=f"gate-diff-limit-{int(time.time())}",
+                    category=ReviewCategory.CODE_QUALITY,
+                    severity=Severity.LOW,
+                    file_path=parsed_diff.files[0].file_path if parsed_diff.files else "diff",
+                    line_start=1,
+                    line_end=1,
+                    title="Static Analysis Skipped: Diff Line Limit Exceeded",
+                    description=(
+                        f"Diff contains {total_lines} changed lines, exceeding the safety threshold of "
+                        f"{max_diff_lines} lines. Static scanning was skipped to prevent CPU exhaustion."
+                    ),
+                    technical_evidence=f"Total changed lines: {total_lines} (threshold: {max_diff_lines})",
+                    potential_impact="Automated static security and linting checks were skipped for this large diff.",
+                    suggested_remediation="Break down large PRs into smaller, reviewable increments.",
+                    confidence_score=1.0,
+                    validation_status=ValidationStatus.VALIDATED,
+                )
+            ]
+
+        # 2. Build target models with file size and line gates
         targets = self._build_targets_from_diff(parsed_diff)
-        if not targets:
+        if not targets and not self._skipped_file_findings:
             return []
 
-        # Run scanners in parallel across targets
+        # 3. Run scanners in parallel across targets with concurrency semaphore and 10s deadline
         tasks = []
         for scanner in self.scanners:
             for target in targets:
                 if scanner.can_scan(target.file_path, target.language):
-                    tasks.append(scanner.scan_target(target))
+                    tasks.append(self._execute_scanner_task(scanner, target))
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        raw_findings: List[EngineFinding] = []
+        raw_findings: List[EngineFinding] = list(self._skipped_file_findings)
         for r in results:
             if isinstance(r, Exception):
                 logger.warning(f"Scanner task encountered error: {r}")
@@ -66,9 +108,27 @@ class StaticAnalysisManager:
 
         return validated_findings
 
+    async def _execute_scanner_task(
+        self, scanner: BaseStaticScanner, target: ScanTarget
+    ) -> List[EngineFinding]:
+        """Execute a scanner with concurrency throttling and strict 10s timeout deadline."""
+        async with self._semaphore:
+            try:
+                return await asyncio.wait_for(scanner.scan_target(target), timeout=10.0)
+            except asyncio.TimeoutError:
+                logger.warning(
+                    f"Scanner '{scanner.name}' timed out after 10s scanning '{target.file_path}'. Terminating safely."
+                )
+                return []
+            except Exception as e:
+                logger.warning(f"Scanner '{scanner.name}' failed on '{target.file_path}': {e}")
+                return []
+
     def _build_targets_from_diff(self, parsed_diff: ParsedDiff) -> List[ScanTarget]:
-        """Convert ParsedDiff file entries into ScanTarget models with accurate line positioning."""
+        """Convert ParsedDiff file entries into ScanTarget models with accurate line positioning and file-size gates."""
         targets: List[ScanTarget] = []
+        max_file_bytes = getattr(settings, "MAX_SCAN_FILE_SIZE", 1024 * 1024)
+
         for f in parsed_diff.files:
             if f.status == "deleted":
                 continue
@@ -92,6 +152,36 @@ class StaticAnalysisManager:
             reconstructed_lines = [file_lines.get(i, "") for i in range(1, max_line + 1)]
             full_snippet = "\n".join(reconstructed_lines)
 
+            # Pre-flight gate: file size and line count check (Issue #52)
+            content_bytes = len(full_snippet.encode("utf-8", errors="ignore"))
+            line_count = len(reconstructed_lines)
+            if content_bytes > max_file_bytes or line_count > 10_000:
+                logger.warning(
+                    f"Pre-flight gate: Skipping oversized file '{f.file_path}' "
+                    f"({content_bytes} bytes, {line_count} lines)."
+                )
+                self._skipped_file_findings.append(
+                    EngineFinding(
+                        finding_id=f"gate-file-limit-{abs(hash(f.file_path))}",
+                        category=ReviewCategory.CODE_QUALITY,
+                        severity=Severity.LOW,
+                        file_path=f.file_path,
+                        line_start=1,
+                        line_end=1,
+                        title=f"Static Analysis Skipped: File Limit Exceeded ({f.file_path})",
+                        description=(
+                            f"File '{f.file_path}' exceeds the maximum allowed static scan limits "
+                            f"({content_bytes} bytes / {line_count} lines). Static analysis was skipped."
+                        ),
+                        technical_evidence=f"File size: {content_bytes} bytes (limit: {max_file_bytes}), Lines: {line_count}",
+                        potential_impact="Potential security issues or bugs in this file were not analyzed.",
+                        suggested_remediation="Exclude generated, minified, or large test files from static scanning.",
+                        confidence_score=1.0,
+                        validation_status=ValidationStatus.VALIDATED,
+                    )
+                )
+                continue
+
             targets.append(
                 ScanTarget(
                     file_path=f.file_path,
@@ -104,7 +194,7 @@ class StaticAnalysisManager:
             )
         return targets
 
-    def get_scanner_status(self) -> List[Dict]:
+    def get_scanner_status(self) -> List[Dict[str, Any]]:
         """Return metadata for all registered static analysis scanners."""
         status_list = []
         for scanner in self.scanners:

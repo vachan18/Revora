@@ -65,16 +65,18 @@ class PullRequestService:
     async def list_pull_requests(
         self,
         repository_id: Optional[str] = None,
+        organization_id: Optional[str] = None,
         state: Optional[str] = None,
         skip: int = 0,
         limit: int = 20,
     ) -> Tuple[List[PullRequest], int]:
-        filters = {}
-        if repository_id:
-            filters["repository_id"] = repository_id
-        if state:
-            filters["state"] = state
-        return await self.pr_repo.list(skip=skip, limit=limit, **filters)
+        return await self.pr_repo.list_pull_requests(
+            repository_id=repository_id,
+            organization_id=organization_id,
+            state=state,
+            skip=skip,
+            limit=limit,
+        )
 
     async def list_files_for_pr(self, pr_id: str) -> List[PullRequestFile]:
         stmt = select(PullRequestFile).where(PullRequestFile.pull_request_id == pr_id)
