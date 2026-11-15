@@ -258,7 +258,7 @@ export const RepositoriesPage: React.FC = () => {
                 <div className="space-y-2 min-w-0">
                   <div className="flex items-center gap-3 flex-wrap">
                     <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                      <div className="p-1 rounded-lg bg-violet-soft text-violet-deep">
+                      <div className="p-1 rounded-lg bg-violet-soft text-violet-deep dark:text-violet">
                         <GitBranch className="w-4 h-4 shrink-0" />
                       </div>
                       <span>{repo.full_name}</span>
@@ -294,7 +294,7 @@ export const RepositoriesPage: React.FC = () => {
                     <span>•</span>
                     <span>Repo: <span className="font-semibold text-ink">{repo.name}</span></span>
                     <span>•</span>
-                    <span>Branch: <span className="font-mono text-violet-deep font-semibold">{repo.default_branch}</span></span>
+                    <span>Branch: <span className="font-mono text-violet-deep dark:text-violet font-semibold">{repo.default_branch}</span></span>
                     <span>•</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-ink-secondary" />

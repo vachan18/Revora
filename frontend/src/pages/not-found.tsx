@@ -13,7 +13,7 @@ export const NotFoundPage: React.FC = () => {
       </div>
 
       <h1 className="text-5xl font-extrabold tracking-tight text-ink mb-2">404</h1>
-      <h2 className="text-xl font-bold text-violet-deep mb-3 tracking-tight">Page Not Found</h2>
+      <h2 className="text-xl font-bold text-violet-deep dark:text-violet mb-3 tracking-tight">Page Not Found</h2>
       <p className="text-sm text-ink-secondary max-w-md mb-8 leading-relaxed font-normal">
         The requested review route, diff workspace, or security report does not exist or has been relocated.
       </p>

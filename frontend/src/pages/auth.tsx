@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { apiClient } from '@/services/api'
 
 export const AuthPage: React.FC = () => {
@@ -73,6 +74,10 @@ export const AuthPage: React.FC = () => {
       {/* Ambient soft lavender glow in background */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-violet/20 via-violet-soft/60 to-mint/30 rounded-full blur-3xl pointer-events-none -z-10" />
 
+      <div className="absolute top-8 right-8">
+        <ThemeToggle />
+      </div>
+
       <Link
         to="/"
         className="absolute top-8 left-8 inline-flex items-center gap-2 text-xs font-semibold text-ink-secondary hover:text-ink transition-colors"
@@ -102,10 +107,10 @@ export const AuthPage: React.FC = () => {
 
           <CardContent className="space-y-4 pt-1">
             {authSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                <p className="text-sm font-bold text-emerald-800">Authentication Successful!</p>
-                <p className="text-xs text-emerald-600">Redirecting to your review dashboard...</p>
+              <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Authentication Successful!</p>
+                <p className="text-xs text-emerald-600 dark:text-emerald-400">Redirecting to your review dashboard...</p>
               </div>
             ) : (
               <>

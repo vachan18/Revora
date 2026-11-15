@@ -4,6 +4,7 @@ import { Bell, Search, ShieldAlert } from 'lucide-react'
 import { GithubIcon } from '@/components/ui/icons'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 
 interface HeaderProps {
@@ -34,10 +35,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <NavLink
           to="/security"
-          className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-xs"
+          className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors shadow-xs"
         >
           <ShieldAlert className="w-3.5 h-3.5" />
           <span>2 Critical Findings</span>
@@ -50,6 +51,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
           <Bell className="w-4 h-4" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-deep ring-2 ring-surface" />
         </button>
+
+        <ThemeToggle />
 
         <a
           href="https://github.com/vachan18/revora"

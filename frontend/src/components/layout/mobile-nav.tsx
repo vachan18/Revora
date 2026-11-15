@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 
 interface MobileNavProps {
@@ -74,7 +75,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={isActive ? 'text-violet-deep' : 'text-ink-secondary'}>{item.icon}</span>
+                    <span className={isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary'}>{item.icon}</span>
                     <span>{item.label}</span>
                   </>
                 )}
@@ -83,12 +84,15 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
           </nav>
         </div>
 
-        <div className="pt-4 border-t border-border flex items-center gap-3">
-          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-ink truncate">{user.display_name}</span>
-            <span className="text-[11px] text-ink-secondary truncate">@{user.username}</span>
+        <div className="pt-4 border-t border-border flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs font-semibold text-ink truncate">{user.display_name}</span>
+              <span className="text-[11px] text-ink-secondary truncate">@{user.username}</span>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
       </div>
     </div>

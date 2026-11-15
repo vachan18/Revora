@@ -150,26 +150,26 @@ export const SecurityPage: React.FC = () => {
         <MetricCard
           title="Critical Vulnerabilities"
           value={criticalCount}
-          icon={<ShieldAlert className="w-4 h-4 text-rose-600" />}
+          icon={<ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
           description="Blocking production deployments"
-          className={criticalCount > 0 ? 'border-rose-200 bg-rose-50/20 hover:border-rose-300' : ''}
+          className={criticalCount > 0 ? 'border-rose-200 bg-rose-50/20 hover:border-rose-300 dark:border-rose-800/40 dark:bg-rose-950/20 dark:hover:border-rose-700/60' : ''}
         />
         <MetricCard
           title="High Severity Flaws"
           value={highCount}
-          icon={<AlertTriangle className="w-4 h-4 text-amber-600" />}
+          icon={<AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
           description="Requires prioritized remediation"
         />
         <MetricCard
           title="Confirmed Remediations"
           value={resolvedCount}
-          icon={<ShieldCheck className="w-4 h-4 text-emerald-600" />}
+          icon={<ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
           description="Verified patches applied"
         />
         <MetricCard
           title="Monitored CWE Scope"
           value="OWASP Top 10"
-          icon={<Lock className="w-4 h-4 text-violet-deep" />}
+          icon={<Lock className="w-4 h-4 text-violet-deep dark:text-violet" />}
           description="Static & LLM combined gates"
         />
       </div>
@@ -251,9 +251,9 @@ export const SecurityPage: React.FC = () => {
                   isDismissed
                     ? 'border-border/60 bg-canvas/60 opacity-70'
                     : finding.severity === 'critical'
-                    ? 'border-rose-200 bg-surface hover:border-rose-300 hover:shadow-md'
+                    ? 'border-rose-200 dark:border-rose-800/60 bg-surface hover:border-rose-300 dark:hover:border-rose-700 hover:shadow-md'
                     : finding.severity === 'high'
-                    ? 'border-amber-200 bg-surface hover:border-amber-300 hover:shadow-md'
+                    ? 'border-amber-200 dark:border-amber-800/60 bg-surface hover:border-amber-300 dark:hover:border-amber-700 hover:shadow-md'
                     : 'border-border bg-surface hover:border-violet/40 hover:shadow-md'
                 }`}
               >
@@ -279,10 +279,10 @@ export const SecurityPage: React.FC = () => {
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${
                           isConfirmed
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                             : isDismissed
-                            ? 'bg-slate-100 text-slate-500 line-through border-slate-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-slate-100 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 line-through border-slate-200 dark:border-slate-700'
+                            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
                         }`}
                       >
                         {finding.finding_status || 'OPEN'}
@@ -296,7 +296,7 @@ export const SecurityPage: React.FC = () => {
                             onClick={() => handleConfirm(finding.id)}
                             variant="secondary"
                             size="sm"
-                            leftIcon={<Check className="w-3.5 h-3.5 text-emerald-600" />}
+                            leftIcon={<Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
                           >
                             Confirm
                           </Button>
@@ -304,7 +304,7 @@ export const SecurityPage: React.FC = () => {
                             onClick={() => handleOpenDismiss(finding)}
                             variant="ghost"
                             size="sm"
-                            className="text-ink-secondary hover:text-rose-700 hover:bg-rose-50"
+                            className="text-ink-secondary hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                           >
                             Dismiss
                           </Button>
@@ -316,7 +316,7 @@ export const SecurityPage: React.FC = () => {
                   <p className="text-xs text-ink-secondary leading-relaxed">{finding.description}</p>
 
                   <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
-                    <span className="flex items-center gap-1 font-mono text-violet-deep font-semibold">
+                    <span className="flex items-center gap-1 font-mono text-violet-deep dark:text-violet font-semibold">
                       <FileCode className="w-3.5 h-3.5" />
                       {finding.file_path}:{finding.line_start}
                     </span>

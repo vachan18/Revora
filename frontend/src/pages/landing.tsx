@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Shield, Sparkles, GitPullRequest, ArrowRight, Zap, Terminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 
 export const LandingPage: React.FC = () => {
   return (
@@ -18,7 +19,8 @@ export const LandingPage: React.FC = () => {
           </div>
           <span className="font-bold text-xl tracking-tight text-ink">REVORA</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
           <Link to="/auth">
             <Button variant="ghost" size="sm">Sign In</Button>
           </Link>
