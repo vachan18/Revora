@@ -43,12 +43,15 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
       <div className="relative z-10 w-64 bg-surface h-full border-r border-border p-4 flex flex-col justify-between animate-in slide-in-from-left duration-200 shadow-2xl">
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-border">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shadow-xs">
+            <NavLink to="/" onClick={onClose} className="flex items-center gap-2.5 group cursor-pointer" title="Back to Main Page">
+              <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
                 <Sparkles className="w-4 h-4 text-white" />
               </div>
-              <span className="font-bold text-ink text-base tracking-tight">REVORA</span>
-            </div>
+              <div className="flex flex-col">
+                <span className="font-bold text-ink text-base tracking-tight leading-tight group-hover:text-violet-deep transition-colors">REVORA</span>
+                <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
+              </div>
+            </NavLink>
             <button
               onClick={onClose}
               className="p-1 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft cursor-pointer"
