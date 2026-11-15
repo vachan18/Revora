@@ -91,6 +91,14 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await page.getByRole('button', { name: 'Forgot password?' }).click()
     await expect(page.getByText('Password Recovery')).toBeVisible()
     await page.getByRole('button', { name: 'Got it' }).click()
+    await expect(page.getByText('Password Recovery')).not.toBeVisible()
+
+    // Test GitHub App Connection modal & Escape key handling
+    await page.getByRole('button', { name: 'Sign in with GitHub' }).click()
+    await expect(page.getByText('GitHub App Connection Mode')).toBeVisible()
+    await expect(page.getByText('GitHub OAuth Client ID Not Yet Configured in .env')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('GitHub App Connection Mode')).not.toBeVisible()
 
     // Test Sign Up mode toggle
     await page.getByRole('button', { name: 'Sign up' }).click()

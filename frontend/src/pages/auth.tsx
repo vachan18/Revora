@@ -686,15 +686,16 @@ export const AuthPage: React.FC = () => {
         onClose={() => setIsConfigModalOpen(false)}
         title="GitHub App Connection Mode"
         description="Choose how you want to access the REVORA platform."
+        theme="dark"
       >
         <div className="space-y-4 py-2">
-          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs space-y-2">
-            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold">
-              <ShieldAlert className="w-4 h-4 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-800/60 text-xs space-y-2">
+            <div className="flex items-center gap-2 text-amber-300 font-bold">
+              <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
               <span>GitHub OAuth Client ID Not Yet Configured in .env</span>
             </div>
-            <p className="text-amber-700 dark:text-amber-400 leading-relaxed">
-              To perform live GitHub OAuth redirection, configure <code className="bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded text-amber-900 dark:text-amber-200 font-mono">GITHUB_CLIENT_ID</code> and <code className="bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded text-amber-900 dark:text-amber-200 font-mono">GITHUB_CLIENT_SECRET</code> in your backend <code className="text-amber-900 dark:text-amber-200 font-mono">.env</code>.
+            <p className="text-amber-200/90 leading-relaxed">
+              To perform live GitHub OAuth redirection, configure <code className="bg-amber-900/60 px-1 py-0.5 rounded text-amber-200 font-mono">GITHUB_CLIENT_ID</code> and <code className="bg-amber-900/60 px-1 py-0.5 rounded text-amber-200 font-mono">GITHUB_CLIENT_SECRET</code> in your backend <code className="text-amber-200 font-mono">.env</code>.
             </p>
           </div>
 
@@ -703,11 +704,11 @@ export const AuthPage: React.FC = () => {
               onClick={handleContinueAsDemo}
               variant="primary"
               size="md"
-              className="w-full justify-between"
+              className="w-full justify-between bg-violet-600 hover:bg-violet-500 text-white border-violet-600 shadow-md"
               rightIcon={<Play className="w-4 h-4" />}
             >
               <span>Continue in Workspace Mode</span>
-              <span className="text-xs opacity-75 font-normal">Explore full UI</span>
+              <span className="text-xs opacity-80 font-normal">Explore full UI</span>
             </Button>
 
             <a
@@ -729,6 +730,7 @@ export const AuthPage: React.FC = () => {
         onClose={() => setIsForgotPasswordOpen(false)}
         title="Password Recovery"
         description="Reset your developer credentials."
+        theme="dark"
       >
         <div className="space-y-4 py-2 text-xs">
           <p className="text-slate-300 leading-relaxed">
@@ -742,7 +744,7 @@ export const AuthPage: React.FC = () => {
             type="button"
             variant="primary"
             size="md"
-            className="w-full"
+            className="w-full bg-violet-600 hover:bg-violet-500 text-white border-violet-600"
             onClick={() => setIsForgotPasswordOpen(false)}
           >
             Got it
