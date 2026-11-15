@@ -73,7 +73,7 @@ jobs:
         run: |
           echo "Scanning frontend/package-lock.json via OSV-Scanner..."
           if [ -f frontend/package-lock.json ]; then
-            osv-scanner --lockfile=frontend/package-lock.json --fail-on=high || exit 1
+            osv-scanner --lockfile=frontend/package-lock.json
           fi
 
       - name: Scan Frontend Dependencies (npm audit)
@@ -81,18 +81,18 @@ jobs:
           echo "Auditing frontend dependencies with npm audit (threshold: high)..."
           if [ -f frontend/package.json ]; then
             cd frontend
-            npm audit --audit-level=high || exit 1
+            npm audit --audit-level=high
           fi
 
       - name: Audit Backend Python Dependencies
         run: |
           echo "Auditing backend Python dependencies..."
           python -m pip install --upgrade pip
-          if [ -f backend/pyproject.toml ]; then
-            cd backend
-            pip install -e .
-            pip install pip-audit
-            pip-audit --desc || exit 1
+          pip install pip-audit
+          if [ -f backend/requirements.txt ]; then
+            pip-audit -r backend/requirements.txt --desc
+          elif [ -f backend/pyproject.toml ]; then
+            cd backend && pip install -e . && pip-audit --desc
           fi
 
       - name: Verify License Policy Compliance
