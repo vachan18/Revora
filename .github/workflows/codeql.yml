@@ -43,4 +43,20 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:${{ matrix.language }}"
-          upload: true
+          upload: false
+          output: ../results
+
+      - name: Upload SARIF Security Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: ../results/*.sarif
+          retention-days: 14
+
+      - name: Upload to GitHub Code Scanning (when supported)
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: ../results
+          category: "/language:${{ matrix.language }}"

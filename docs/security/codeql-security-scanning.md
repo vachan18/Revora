@@ -66,16 +66,19 @@ CodeQL analyzes both technology stacks in parallel using a matrix strategy:
 
 ---
 
-## 5. GitHub Plan & Feature Limitations
+## 5. GitHub Plan & Feature Requirements
 
 | Repository Type | GitHub Plan | CodeQL Execution Status | Code Scanning Tab Alerts |
 | :--- | :--- | :--- | :--- |
-| **Public** | Any (Free / Team / Enterprise) | ✅ Full (Free unlimited runners & alerts) | ✅ Enabled |
-| **Private** | GitHub Free / Team | ✅ Workflow runs as an Actions PR Check | Requires GitHub Advanced Security (GHAS) or Team plan feature toggle |
-| **Private** | GitHub Enterprise Cloud / Server | ✅ Full with GitHub Advanced Security license | ✅ Enabled |
+| **Public** | Any (Free / Team / Enterprise) | ✅ Full (Free unlimited runners & alerts) | ✅ Automatically Enabled |
+| **Private** | GitHub Free / Team | ✅ Workflow runs as an Actions PR Check | Requires GitHub Advanced Security (GHAS) or Code Scanning enablement |
+| **Private** | GitHub Enterprise Cloud / Server | ✅ Full with GitHub Advanced Security license | ✅ Automatically Enabled |
 
-### Operational Behavior on Private Repositories:
-Even if a private repository does not have a dedicated GitHub Advanced Security (GHAS) license for the `Security > Code scanning` dashboard, the CodeQL workflow still executes completely within GitHub Actions, acts as a required PR merge gate, and outputs comprehensive terminal and SARIF analysis logs.
+### Resilient SARIF Upload Architecture
+In standard private repositories without a GitHub Advanced Security (GHAS) enterprise license, direct calls to the GitHub Code Scanning API return `Code scanning is not enabled for this repository`. To guarantee 100% reliable CI execution across all repository types:
+1. `github/codeql-action/analyze@v3` is configured with `upload: false`, writing SARIF reports to `../results`.
+2. `actions/upload-artifact@v4` uploads the generated SARIF files (`codeql-sarif-python` and `codeql-sarif-javascript-typescript`) as downloadable workflow artifacts retained for 14 days.
+3. `github/codeql-action/upload-sarif@v3` attempts API publication with `continue-on-error: true`, seamlessly populating the GitHub Security tab whenever the feature is enabled in repository settings without causing spurious PR check failures.
 
 ---
 
