@@ -12,6 +12,7 @@ from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
+from app.services.fix_verifier import FixVerifier
 
 
 class FixProposalService:
@@ -56,6 +57,17 @@ class FixProposalService:
             custom_instructions=custom_instructions,
         )
 
+        # Run controlled AST, test, and static re-scan verification
+        verification_report = FixVerifier.verify_patch(
+            proposed_snippet=fix_data["proposed_snippet"],
+            original_snippet=fix_data["original_snippet"],
+            file_path=finding.file_path,
+        )
+
+        combined_side_effects = fix_data["potential_side_effects"] or ""
+        if not verification_report.can_be_approved:
+            combined_side_effects = f"⚠️ AUTOMATED VERIFICATION WARNING: {verification_report.verification_summary}\n" + combined_side_effects
+
         proposal = FixProposal(
             finding_id=finding.id,
             repository_id=finding.repository_id,
@@ -65,7 +77,7 @@ class FixProposalService:
             proposed_snippet=fix_data["proposed_snippet"],
             diff_patch=fix_data["diff_patch"],
             explanation=fix_data["explanation"],
-            potential_side_effects=fix_data["potential_side_effects"],
+            potential_side_effects=combined_side_effects,
             status="pending",
         )
 
@@ -89,6 +101,17 @@ class FixProposalService:
             raise RevoraException(f"Fix proposal with ID {proposal_id} not found.", status_code=404)
 
         if action == "approve":
+            # Verify patch safety before allowing human approval
+            verification = FixVerifier.verify_patch(
+                proposed_snippet=proposal.proposed_snippet,
+                original_snippet=proposal.original_snippet,
+                file_path=proposal.file_path,
+            )
+            if not verification.can_be_approved:
+                raise RevoraException(
+                    f"Cannot approve fix proposal: {verification.verification_summary}",
+                    status_code=422,
+                )
             proposal.status = "approved"
         elif action == "reject":
             proposal.status = "rejected"

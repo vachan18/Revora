@@ -88,6 +88,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL_NAME: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
+    ANTHROPIC_MODEL_NAME: str = "claude-3-5-sonnet-20241022"
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL_NAME: str = "llama-3.3-70b-versatile"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL_NAME: str = "llama3"
 

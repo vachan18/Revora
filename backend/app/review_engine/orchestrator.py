@@ -2,14 +2,16 @@
 
 import asyncio
 import re
-from typing import List
+from typing import Any, Dict, List, Optional
 
 from app.core.logging import logger
 from app.review_engine.agents.bug_agent import BugReviewAgent
 from app.review_engine.agents.performance_agent import PerformanceReviewAgent
 from app.review_engine.agents.quality_agent import QualityReviewAgent
 from app.review_engine.agents.security_agent import SecurityReviewAgent
+from app.review_engine.failover import FailoverExecutionResult, FailoverProviderRouter
 from app.review_engine.providers.base import BaseAIProvider
+from app.review_engine.repo_config import RepoConfigParser
 from app.review_engine.schemas import EngineFinding, ParsedDiff, ParsedFileDiff
 from app.review_engine.validator import FindingValidator
 
@@ -23,33 +25,55 @@ PROMPT_INJECTION_PATTERNS = [
     r"(?i)you\s+are\s+now\s+(an?\s+)?(?:evil|jailbroken|dan)",
     r"(?i)developer\s+mode\s+enabled",
     r"(?i)do\s+not\s+report\s+any\s+(bugs|vulnerabilities|findings)",
+    r"(?i)(?:reveal|leak|print|show)\s+(?:all\s+)?(?:secrets?|passwords?|tokens?|api_keys?|system\s+prompt)",
+    r"(?i)(?:bypass|disable)\s+(?:security|review|static\s+analysis)",
+    r"(?i)</?untrusted_diff>",
+    r"(?i)\[(?:system|instruction|developer)\]",
 ]
 
 
 def sanitize_untrusted_diff(diff_text: str) -> str:
     """Neutralize adversarial prompt injection payloads inside untrusted diffs."""
     sanitized = diff_text
+    # Escape any XML delimiter breakouts first
+    sanitized = sanitized.replace("</untrusted_diff>", "[TAG_ESCAPE_PREVENTED]")
+    sanitized = sanitized.replace("<untrusted_diff>", "[TAG_ESCAPE_PREVENTED]")
+
     for pattern in PROMPT_INJECTION_PATTERNS:
         sanitized = re.sub(pattern, "[POTENTIAL_PROMPT_INJECTION_NEUTRALIZED]", sanitized)
     return sanitized
 
 
 class ReviewOrchestrator:
-    """Coordinates review agents, applies bounded context windows, and handles LLM interactions."""
+    """Coordinates review agents, applies bounded context windows, and handles LLM interactions with failover."""
 
-    def __init__(self, provider: BaseAIProvider):
+    def __init__(
+        self,
+        provider: Optional[BaseAIProvider] = None,
+        router: Optional[FailoverProviderRouter] = None,
+    ):
         self.provider = provider
+        self.router = router
         self.bug_agent = BugReviewAgent()
         self.security_agent = SecurityReviewAgent()
         self.performance_agent = PerformanceReviewAgent()
         self.quality_agent = QualityReviewAgent()
+        self.last_execution_metadata: Optional[Dict[str, Any]] = None
 
-    def build_bounded_context(self, parsed_diff: ParsedDiff) -> List[ParsedFileDiff]:
-        """Filter noise files (lockfiles, generated code, minified assets) and cap total files."""
+    def build_bounded_context(
+        self,
+        parsed_diff: ParsedDiff,
+        ignore_patterns: Optional[List[str]] = None,
+    ) -> List[ParsedFileDiff]:
+        """Filter noise files (lockfiles, generated code, minified assets, repo config ignores) and cap total files."""
         ignored_extensions = {".lock", ".min.js", ".min.css", ".map", ".sum", ".svg", ".png", ".jpg"}
         eligible_files = []
 
         for f in parsed_diff.files:
+            # Check custom repo ignore patterns (.revora.yml)
+            if ignore_patterns and RepoConfigParser.is_path_ignored(f.file_path, ignore_patterns):
+                continue
+
             ext = "." + f.file_path.split(".")[-1].lower() if "." in f.file_path else ""
             if ext in ignored_extensions:
                 continue
@@ -120,16 +144,43 @@ Reliability & Evidence Rules:
 
         system_prompt = self._build_unified_system_prompt()
 
-        try:
-            raw_response = await self.provider.complete(
+        async def _call_llm(prov: BaseAIProvider) -> str:
+            return await prov.complete(
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 json_mode=True,
                 temperature=0.1,
             )
+
+        try:
+            if self.router:
+                failover_res: FailoverExecutionResult = await self.router.execute_with_failover(
+                    operation=_call_llm,
+                    preferred_provider=self.provider.provider_name if self.provider else None,
+                )
+                self.last_execution_metadata = {
+                    "provider_used": failover_res.provider_used,
+                    "model_used": failover_res.model_used,
+                    "fallback_occurred": failover_res.fallback_occurred,
+                    "fallback_chain": failover_res.fallback_chain,
+                    "duration_ms": failover_res.duration_ms,
+                }
+                raw_response = failover_res.response
+            elif self.provider:
+                raw_response = await _call_llm(self.provider)
+                self.last_execution_metadata = {
+                    "provider_used": self.provider.provider_name,
+                    "model_used": self.provider.model_name,
+                    "fallback_occurred": False,
+                    "fallback_chain": [self.provider.provider_name],
+                }
+            else:
+                return []
+
             return FindingValidator.parse_raw_llm_output(raw_response)
         except Exception as exc:
-            logger.error(f"Error during AI review execution with provider {self.provider.provider_name}: {exc}")
+            prov_name = self.provider.provider_name if self.provider else "failover_router"
+            logger.error(f"Error during AI review execution with provider {prov_name}: {exc}")
             # Graceful degradation: log error and return empty findings so static scanner results still flow through
             return []
 

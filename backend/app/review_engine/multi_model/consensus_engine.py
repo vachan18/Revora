@@ -21,7 +21,15 @@ class ConsensusEngine:
 
     @staticmethod
     def _is_similar_finding(f1: EngineFinding, f2: EngineFinding) -> bool:
-        """Evaluate if two findings from different models reference the same underlying issue."""
+        """Evaluate if two findings from different models reference the same underlying issue using semantic similarity."""
+        try:
+            from app.review_engine.deduplication import SemanticDeduplicator
+            is_sim, _ = SemanticDeduplicator.are_semantically_similar(f1, f2, threshold=0.82)
+            if is_sim:
+                return True
+        except Exception:
+            pass
+
         if f1.file_path != f2.file_path:
             return False
 

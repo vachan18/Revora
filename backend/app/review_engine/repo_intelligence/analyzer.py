@@ -4,7 +4,7 @@ import ast
 import json
 import os
 import re
-from typing import Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from app.core.logging import logger
 from app.review_engine.repo_intelligence.schemas import (
@@ -132,6 +132,66 @@ class RepoIntelligenceAnalyzer:
 
         rendered = intel.to_prompt_context(cls.MAX_CONTEXT_CHARS)
         intel.token_budget_used = len(rendered.split())
+        return intel
+
+    @classmethod
+    async def analyze_repository_with_cache(
+        cls,
+        root_path: str,
+        changed_files: Optional[List[str]] = None,
+        file_contents: Optional[Dict[str, str]] = None,
+        repository_id: Optional[str] = None,
+        pr_number: Optional[int] = None,
+        is_synchronize: bool = False,
+        cache_manager: Optional[Any] = None,
+    ) -> RepositoryIntelligence:
+        """Perform cached, incremental differential AST repository analysis."""
+        from app.review_engine.repo_intelligence.context_cache import ContextCacheManager
+
+        mgr = cache_manager or ContextCacheManager()
+
+        if repository_id and pr_number:
+            cached_intel = await mgr.get_cached_context(repository_id, pr_number)
+            if cached_intel and is_synchronize:
+                # Differential update: keep base architecture, only re-evaluate symbols for changed_files
+                differential_symbols: List[RelatedSymbol] = []
+                contents = file_contents or {}
+                changed = changed_files or []
+                abs_root = os.path.abspath(root_path)
+
+                for fpath in changed[:5]:
+                    code = contents.get(fpath)
+                    full_code_path = os.path.abspath(os.path.join(root_path, fpath))
+                    if not full_code_path.startswith(abs_root):
+                        continue
+                    if code is None and os.path.exists(full_code_path):
+                        try:
+                            with open(full_code_path, "r", encoding="utf-8", errors="ignore") as f:
+                                code = f.read()
+                        except Exception:
+                            code = None
+
+                    if code and fpath.endswith(".py"):
+                        cls._extract_python_symbols(fpath, code, differential_symbols)
+                    elif code and fpath.endswith((".ts", ".tsx", ".js", ".jsx")):
+                        cls._extract_js_symbols(fpath, code, differential_symbols)
+
+                # Merge symbols
+                existing_symbols = [s for s in cached_intel.related_symbols if s.file_path not in set(changed)]
+                merged_symbols = (differential_symbols + existing_symbols)[:8]
+                cached_intel.related_symbols = merged_symbols
+
+                rendered = cached_intel.to_prompt_context(cls.MAX_CONTEXT_CHARS)
+                cached_intel.token_budget_used = len(rendered.split())
+
+                await mgr.store_cached_context(repository_id, pr_number, cached_intel)
+                logger.info(f"Reused cached PR context for repo {repository_id} PR #{pr_number} with differential AST update")
+                return cached_intel
+
+        # Full analysis
+        intel = cls.analyze_repository(root_path, changed_files, file_contents)
+        if repository_id and pr_number:
+            await mgr.store_cached_context(repository_id, pr_number, intel)
         return intel
 
     @classmethod

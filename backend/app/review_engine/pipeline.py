@@ -8,10 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import logger
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
+from app.review_engine.failover import FailoverProviderRouter
 from app.review_engine.orchestrator import ReviewOrchestrator
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
+from app.review_engine.repo_config import RepoConfigParser, RepoConfigSchema
 from app.review_engine.schemas import ReviewEngineResult
 from app.review_engine.static.manager import StaticAnalysisManager
 from app.review_engine.validator import FindingValidator
@@ -20,9 +22,14 @@ from app.review_engine.validator import FindingValidator
 class ReviewPipeline:
     """12-Stage Code Review Pipeline orchestrating parsing, static scanning, AI reasoning, validation, and persistence."""
 
-    def __init__(self, provider: Optional[BaseAIProvider] = None):
+    def __init__(
+        self,
+        provider: Optional[BaseAIProvider] = None,
+        router: Optional[FailoverProviderRouter] = None,
+    ):
         self.provider = provider or get_ai_provider()
-        self.orchestrator = ReviewOrchestrator(self.provider)
+        self.router = router or FailoverProviderRouter()
+        self.orchestrator = ReviewOrchestrator(provider=self.provider, router=self.router)
         self.static_manager = StaticAnalysisManager()
 
     async def run(
@@ -33,18 +40,29 @@ class ReviewPipeline:
         repository_id: Optional[str] = None,
         pull_request_id: Optional[str] = None,
         db: Optional[AsyncSession] = None,
+        repo_config_yaml: Optional[str] = None,
+        pr_number: Optional[int] = None,
+        is_synchronize: bool = False,
     ) -> ReviewEngineResult:
         start_time = time.perf_counter()
 
         logger.info(f"Starting review pipeline for commit {commit_sha} using provider {self.provider.provider_name}")
 
+        # Parse .revora.yml in-repo configuration if provided
+        repo_config, config_warning = RepoConfigParser.parse_yaml_content(repo_config_yaml or "")
+        if config_warning:
+            logger.warning(f"In-repo config notice: {config_warning}")
+
         # Stage 1 & 2: Parse modified files from unified diff
         parsed_diff = DiffParser.parse_diff(diff_text)
 
-        # Stage 3, 4 & 5: Language identification, hunk extraction, bounded review context
-        bounded_files = self.orchestrator.build_bounded_context(parsed_diff)
+        # Stage 3, 4 & 5: Language identification, hunk extraction, bounded review context with in-repo ignore patterns
+        bounded_files = self.orchestrator.build_bounded_context(
+            parsed_diff,
+            ignore_patterns=repo_config.ignore,
+        )
 
-        # Stage 6: Deterministic Static Analysis & Security Intelligence (Bandit, Ruff, ESLint, Semgrep, Secrets, Dependencies)
+        # Stage 6: Deterministic Static Analysis & Security Intelligence
         static_findings = await self.static_manager.scan_diff(parsed_diff)
 
         # Stage 7 & 8: Execute AI review categories and parse structured AI responses
@@ -54,17 +72,44 @@ class ReviewPipeline:
         all_raw_findings = static_findings + ai_findings
         validated_findings = FindingValidator.validate_line_references(all_raw_findings, parsed_diff)
 
-        # Stage 10: Deduplicate findings across static analysis and AI models
-        final_findings = FindingValidator.deduplicate_findings(validated_findings)
+        # Stage 10: Deduplicate findings across static analysis and AI models (using SemanticDeduplicator)
+        deduped_findings = FindingValidator.deduplicate_findings(validated_findings)
 
-        # Stage 11: Calculate Review Summary & Statistics
+        # Filter by repo_config confidence threshold and min severity
+        severity_ranks = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+        min_rank = severity_ranks.get(repo_config.min_severity.lower(), 1)
+
+        final_findings = [
+            f for f in deduped_findings
+            if f.confidence_score >= repo_config.confidence_threshold
+            and severity_ranks.get(
+                (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).lower(), 0
+            ) >= min_rank
+        ]
+
+        # Stage 11: Calculate Review Summary & Statistics with failover metadata
         duration_ms = int((time.perf_counter() - start_time) * 1000)
+
+        provider_name = self.provider.provider_name
+        model_name = self.provider.model_name
+        if self.orchestrator.last_execution_metadata:
+            provider_name = self.orchestrator.last_execution_metadata.get("provider_used", provider_name)
+            model_name = self.orchestrator.last_execution_metadata.get("model_used", model_name)
+
         summary = FindingValidator.calculate_summary(
             findings=final_findings,
             duration_ms=duration_ms,
-            provider_used=self.provider.provider_name,
-            model_used=self.provider.model_name,
+            provider_used=provider_name,
+            model_used=model_name,
         )
+
+        if self.orchestrator.last_execution_metadata and self.orchestrator.last_execution_metadata.get("fallback_occurred"):
+            chain = " -> ".join(self.orchestrator.last_execution_metadata.get("fallback_chain", []))
+            summary.overview_markdown = (
+                f"> [!WARNING]\n"
+                f"> **Failover Active**: Primary review provider encountered an issue. Review completed via fallback: `{chain}`.\n\n"
+                + summary.overview_markdown
+            )
 
         # Stage 12: Store review results in Database (if session provided)
         if db:
