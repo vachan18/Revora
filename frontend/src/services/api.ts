@@ -185,6 +185,18 @@ export const dashboardApi = {
   getMetrics: () => apiClient.get<DashboardMetrics>('/analytics/dashboard'),
   getDeveloperIntelligence: (repoId: string) =>
     apiClient.get<Record<string, unknown>>(`/analytics/repositories/${repoId}/developer-intelligence`),
+  exportCsvUrl: (repoId?: string) => {
+    const base = `${API_BASE_URL}/analytics/export?format=csv`
+    return repoId ? `${base}&repository_id=${encodeURIComponent(repoId)}` : base
+  },
+  exportJsonUrl: (repoId?: string) => {
+    const base = `${API_BASE_URL}/analytics/export?format=json`
+    return repoId ? `${base}&repository_id=${encodeURIComponent(repoId)}` : base
+  },
+  auditReportUrl: (repoId?: string) => {
+    const base = `${API_BASE_URL}/analytics/export/audit-report`
+    return repoId ? `${base}?repository_id=${encodeURIComponent(repoId)}` : base
+  },
 }
 
 export const repositoryApi = {

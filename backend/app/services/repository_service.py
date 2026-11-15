@@ -9,6 +9,7 @@ from app.models.repository import Repository
 from app.models.review_configuration import ReviewConfiguration
 from app.repositories.repo_repository import RepoRepository
 from app.schemas.repository import RepositoryCreate, RepositoryUpdate
+from app.services.audit_service import AuditService
 
 
 class RepositoryService:
@@ -51,6 +52,16 @@ class RepositoryService:
         self.session.add(config)
         await self.session.commit()
 
+        # Audit log repository creation
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="REPO_INSTALLED",
+            resource_type="repository",
+            resource_id=created.id,
+            organization_id=created.organization_id,
+            details={"full_name": created.full_name, "is_private": created.is_private},
+        )
+
         return created
 
     async def update_repository(self, repo_id: str, data: RepositoryUpdate) -> Repository:
@@ -59,7 +70,17 @@ class RepositoryService:
             repo.is_active = data.is_active
         if data.default_branch is not None:
             repo.default_branch = data.default_branch
-        return await self.repo_repo.update(repo)
+        updated = await self.repo_repo.update(repo)
+
+        audit_service = AuditService(self.session)
+        await audit_service.record_event(
+            action="REPO_UPDATED",
+            resource_type="repository",
+            resource_id=updated.id,
+            organization_id=updated.organization_id,
+            details={"is_active": updated.is_active, "default_branch": updated.default_branch},
+        )
+        return updated
 
     async def list_repositories(
         self,

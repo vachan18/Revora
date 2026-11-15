@@ -1,0 +1,69 @@
+# Production Monitoring, Alerting & Observability Guide
+
+## 1. Observability Stack Overview
+
+REVORA provides an enterprise-ready observability architecture comprising:
+1. **Application Health Probes**: Liveness and readiness HTTP endpoints (`/api/v1/health`, `/api/v1/health/ready`).
+2. **OpenTelemetry (OTEL) Metrics & Tracing**: Distributed tracing of webhook ingestion, AST analysis, and AI model latency.
+3. **Structured JSON Logging**: Standardized JSON logs with trace correlation (`trace_id`, `request_id`, `tenant_id`).
+4. **System Status & Telemetry**: Dynamic runtime analytics (`/api/v1/system/status`).
+
+---
+
+## 2. Health Endpoints & Probe Contracts
+
+| Endpoint | Method | Expected Code | Purpose | Orchestrator Role |
+|---|:---:|:---:|---|---|
+| `/api/v1/health` | GET | `200 OK` | Fast process liveness check | Kubernetes Liveness Probe |
+| `/api/v1/health/ready` | GET | `200 OK` or `503 Service Unavailable` | Deep readiness check: DB connection, Redis pool | Kubernetes Readiness Probe |
+| `/api/v1/system/status` | GET | `200 OK` | Runtime telemetry, worker queue depths, memory, uptime | Status dashboards |
+
+### Sample Readiness Response (`200 OK`):
+```json
+{
+  "status": "healthy",
+  "version": "0.1.0",
+  "database": "connected",
+  "redis": "connected",
+  "timestamp": "2026-11-15T10:00:00Z"
+}
+```
+
+---
+
+## 3. Key Operational SLIs & Alerting Rules
+
+REVORA defines Prometheus-compatible Service Level Indicators (SLIs) and Service Level Objectives (SLOs):
+
+### Alerting Rules Matrix
+
+| Alert Name | Condition | Severity | Action |
+|---|---|:---:|---|
+| `RevoraHighErrorRate` | 5xx responses > 1% over 5m | **Critical (P0)** | Page On-Call SRE. Check DB pool and logs for uncaught exceptions. |
+| `RevoraDatabaseUnhealthy` | `/api/v1/health/ready` database != "connected" for 2m | **Critical (P0)** | Check PostgreSQL connection pool, replica lag, and CPU. |
+| `RevoraHighWebhookLatency` | Webhook ingestion p95 > 2,000ms over 5m | **Warning (P1)** | Inspect worker queue depth and rate limiting subsystem. |
+| `RevoraReviewEngineQueueStall` | Review jobs in `queued` state > 50 for > 10m | **Warning (P1)** | Scale up Celery/background workers. |
+| `RevoraRateLimitSpike` | 429 response rate > 10% of total traffic | **Warning (P2)** | Inspect potential brute-force or webhook replay storms. |
+| `RevoraMemoryExhaustion` | Worker memory usage > 85% for 5m | **Warning (P1)** | Restart or scale out worker pods. |
+
+---
+
+## 4. Structured JSON Logging Architecture
+
+In production (`ENVIRONMENT=production`), logs are emitted in JSON format conforming to OpenTelemetry semantic conventions:
+
+```json
+{
+  "timestamp": "2026-11-15T10:04:18.123Z",
+  "level": "INFO",
+  "logger": "revora",
+  "message": "Review job completed successfully",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "request_id": "req-98765-abc",
+  "tenant_id": "revora-org",
+  "job_id": "job-112233",
+  "findings_count": 3
+}
+```
+
+Sensitive fields (`password`, `token`, `secret`, `authorization`, `api_key`) are systematically sanitized and redacted at the logging adapter layer.

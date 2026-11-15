@@ -205,6 +205,24 @@ class ReviewPipeline:
                     )
                     db.add(finding_row)
                 await db.commit()
+
+                try:
+                    from app.services.audit_service import AuditService
+                    audit = AuditService(db)
+                    await audit.record_event(
+                        action="REVIEW_COMPLETED",
+                        resource_type="review",
+                        resource_id=review.id,
+                        details={
+                            "repository_id": repository_id,
+                            "commit_sha": commit_sha,
+                            "conclusion": summary.conclusion,
+                            "total_findings": summary.total_findings,
+                            "duration_ms": duration_ms,
+                        },
+                    )
+                except Exception as audit_exc:
+                    logger.warning(f"Audit log recording skipped for review: {audit_exc}")
         except Exception as exc:
             logger.error(f"Failed to persist review results to database: {exc}")
             await db.rollback()
