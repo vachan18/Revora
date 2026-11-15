@@ -31,8 +31,11 @@ export const PRDetailPage: React.FC = () => {
   const [isRerunning, setIsRerunning] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  // Real-Time SSE review streaming hook (Issue #55)
-  const stream = useReviewStream(latestReview?.id)
+  const [activeStreamId, setActiveStreamId] = useState<string | null>(null)
+
+  // Real-Time SSE review streaming hook (Issue #55) - only connect for active or re-triggered reviews
+  const isReviewActive = Boolean(latestReview && (latestReview.status === 'pending' || latestReview.status === 'in_progress'))
+  const stream = useReviewStream(activeStreamId || (isReviewActive ? latestReview?.id : null))
 
   const loadPRDetails = useCallback(async () => {
     if (!id) return
@@ -177,6 +180,13 @@ export const PRDetailPage: React.FC = () => {
     loadPRDetails()
   }, [loadPRDetails])
 
+  useEffect(() => {
+    if (activeStreamId && (stream.status === 'completed' || stream.status === 'failed')) {
+      setActiveStreamId(null)
+      loadPRDetails()
+    }
+  }, [activeStreamId, stream.status, loadPRDetails])
+
   const handleRerunReview = async () => {
     if (!pr) return
     setIsRerunning(true)
@@ -185,9 +195,10 @@ export const PRDetailPage: React.FC = () => {
         repository_id: pr.repository_id,
         pull_request_id: pr.id,
       })
-      if (newReview) {
-        await loadPRDetails()
+      if (newReview?.id) {
+        setActiveStreamId(newReview.id)
       }
+      await loadPRDetails()
     } catch {
       await loadPRDetails()
     } finally {
@@ -219,7 +230,7 @@ export const PRDetailPage: React.FC = () => {
   }
 
   const fileFindings = findings.filter((f) => f.file_path === selectedFile?.filename)
-  const isStreaming = stream.status === 'streaming' || stream.status === 'connecting'
+  const isStreaming = Boolean(activeStreamId || isReviewActive) && (stream.status === 'streaming' || stream.status === 'connecting')
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">

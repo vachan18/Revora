@@ -17,6 +17,7 @@ from app.schemas.auth import UserSession
 from app.schemas.settings import (
     AIProviderCreate,
     AIProviderRead,
+    AIProviderTestResult,
     ReviewConfigurationRead,
     ReviewConfigurationUpdate,
 )
@@ -87,4 +88,15 @@ async def toggle_ai_provider(
 ) -> AIProviderRead:
     service = SettingsService(db)
     return await service.toggle_ai_provider(provider_id, current_session.organization_id)
+
+
+@router.post("/ai-providers/{provider_id}/test", response_model=AIProviderTestResult, status_code=status.HTTP_200_OK)
+async def test_ai_provider(
+    provider_id: str,
+    current_session: UserSession = Depends(require_role([Role.ADMIN])),
+    db: AsyncSession = Depends(get_db),
+) -> AIProviderTestResult:
+    service = SettingsService(db)
+    res = await service.test_ai_provider(provider_id, current_session.organization_id)
+    return AIProviderTestResult(**res)
 

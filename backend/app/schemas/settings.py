@@ -73,3 +73,11 @@ class AIProviderRead(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AIProviderTestResult(BaseModel):
+    id: str
+    provider_name: str
+    model_name: str
+    healthy: bool
+    message: str

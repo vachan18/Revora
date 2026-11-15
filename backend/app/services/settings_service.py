@@ -1,6 +1,6 @@
 """Settings and AI Provider Service."""
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -162,4 +162,41 @@ class SettingsService:
             created_at=provider.created_at,
             updated_at=provider.updated_at,
         )
+
+    async def test_ai_provider(
+        self, provider_id: str, org_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        stmt = select(AIProvider).where(AIProvider.id == provider_id)
+        if org_id:
+            stmt = stmt.where(AIProvider.organization_id == org_id)
+        res = await self.session.execute(stmt)
+        provider = res.scalar_one_or_none()
+        if not provider:
+            from app.core.exceptions import NotFoundError
+            raise NotFoundError("AIProvider", provider_id)
+
+        from app.review_engine.providers.factory import get_ai_provider
+        try:
+            p = get_ai_provider(
+                provider_name=provider.provider_name,
+                model_name=provider.model_name,
+                api_key=provider.encrypted_api_key,
+            )
+            is_healthy = await p.check_health()
+            msg = f"{provider.provider_name.capitalize()} connection verified successfully." if is_healthy else f"Health check failed for {provider.provider_name}. Verify API key and network access."
+            return {
+                "id": provider.id,
+                "provider_name": provider.provider_name,
+                "model_name": provider.model_name,
+                "healthy": is_healthy,
+                "message": msg,
+            }
+        except Exception as e:
+            return {
+                "id": provider.id,
+                "provider_name": provider.provider_name,
+                "model_name": provider.model_name,
+                "healthy": False,
+                "message": f"Connection check failed: {str(e)}",
+            }
 

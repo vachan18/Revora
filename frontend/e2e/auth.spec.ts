@@ -93,12 +93,26 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await page.getByRole('button', { name: 'Got it' }).click()
     await expect(page.getByText('Password Recovery')).not.toBeVisible()
 
-    // Test GitHub App Connection modal & Escape key handling
+    // Test GitHub App Connection modal & Escape key handling (intercept fallback when unconfigured)
+    await page.route('**/api/v1/auth/github/url', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          configured: false,
+          url: null,
+          message: 'GITHUB_CLIENT_ID is not configured in backend environment.',
+        }),
+      })
+    })
+
     await page.getByRole('button', { name: 'Sign in with GitHub' }).click()
     await expect(page.getByText('GitHub App Connection Mode')).toBeVisible()
     await expect(page.getByText('GitHub OAuth Client ID Not Yet Configured in .env')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByText('GitHub App Connection Mode')).not.toBeVisible()
+
+    await page.unroute('**/api/v1/auth/github/url')
 
     // Test Sign Up mode toggle
     await page.getByRole('button', { name: 'Sign up' }).click()
