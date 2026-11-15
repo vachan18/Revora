@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
-import { fixtureUser } from '@/fixtures'
+import { useUser } from '@/hooks/useUser'
 
 interface MobileNavProps {
   open: boolean
@@ -22,6 +22,7 @@ interface MobileNavProps {
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
+  const { user } = useUser()
   if (!open) return null
 
   const navItems = [
@@ -75,10 +76,10 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
         </div>
 
         <div className="pt-4 border-t border-border flex items-center gap-3">
-          <Avatar src={fixtureUser.avatar_url} fallback={fixtureUser.display_name} size="sm" />
+          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-white truncate">{fixtureUser.display_name}</span>
-            <span className="text-[11px] text-muted truncate">@{fixtureUser.username}</span>
+            <span className="text-xs font-semibold text-white truncate">{user.display_name}</span>
+            <span className="text-[11px] text-muted truncate">@{user.username}</span>
           </div>
         </div>
       </div>

@@ -1,10 +1,22 @@
 /**
  * REVORA API Client
  * Centralized HTTP client for backend communication.
- * During development, this connects to the FastAPI backend.
+ * Connects to the FastAPI backend with token persistence, response normalizing, and typed endpoints.
  */
 
-import type { ApiError } from '@/types'
+import type {
+  ApiError,
+  PaginatedResponse,
+  Repository,
+  PullRequest,
+  ReviewRun,
+  Finding,
+  DashboardMetrics,
+  AIProvider,
+  FixProposal,
+  User,
+  ChangedFile,
+} from '@/types'
 
 export function resolveApiBaseUrl(): string {
   if (import.meta.env.VITE_API_BASE_URL) {
@@ -21,7 +33,7 @@ export function resolveApiBaseUrl(): string {
   return 'http://localhost:8000/api/v1'
 }
 
-const API_BASE_URL = resolveApiBaseUrl()
+export const API_BASE_URL = resolveApiBaseUrl()
 
 class ApiClient {
   private baseUrl: string
@@ -29,31 +41,50 @@ class ApiClient {
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl
+    if (typeof window !== 'undefined') {
+      this.token = localStorage.getItem('revora_token')
+    }
   }
 
   setToken(token: string) {
     this.token = token
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('revora_token', token)
+    }
   }
 
   clearToken() {
     this.token = null
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('revora_token')
+    }
+  }
+
+  getToken(): string | null {
+    if (!this.token && typeof window !== 'undefined') {
+      this.token = localStorage.getItem('revora_token')
+    }
+    return this.token
   }
 
   private getHeaders(): HeadersInit {
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
     }
-    if (this.token) {
-      headers['Authorization'] = `Bearer ${this.token}`
+    const token = this.getToken()
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
     }
     return headers
   }
 
-  private buildUrl(path: string, params?: Record<string, string | number>): URL {
+  private buildUrl(path: string, params?: Record<string, string | number | boolean | undefined>): URL {
     const isAbsolute = this.baseUrl.startsWith('http://') || this.baseUrl.startsWith('https://')
     const base = isAbsolute
       ? this.baseUrl
-      : (typeof window !== 'undefined' ? `${window.location.origin}${this.baseUrl}` : `http://localhost:8000${this.baseUrl}`)
+      : typeof window !== 'undefined'
+        ? `${window.location.origin}${this.baseUrl}`
+        : `http://localhost:8000${this.baseUrl}`
     const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base
     const cleanPath = path.startsWith('/') ? path : `/${path}`
     const url = new URL(`${cleanBase}${cleanPath}`)
@@ -75,10 +106,13 @@ class ApiClient {
       }))
       throw new ApiClientError(error.detail, error.status_code, error.error_code)
     }
+    if (response.status === 204) {
+      return {} as T
+    }
     return response.json()
   }
 
-  async get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
+  async get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
     const url = this.buildUrl(path, params)
     const response = await fetch(url.toString(), {
       method: 'GET',
@@ -141,20 +175,101 @@ export class ApiClientError extends Error {
 
 export const apiClient = new ApiClient(API_BASE_URL)
 
-// ─── Security & Static Analysis API Methods ─────────────────────────────────
+// ─── Typed API Endpoints ────────────────────────────────────────────────────
 
-export interface DismissFindingPayload {
-  dismissal_reason: string
+export const userApi = {
+  getMe: () => apiClient.get<User>('/users/me'),
+}
+
+export const dashboardApi = {
+  getMetrics: () => apiClient.get<DashboardMetrics>('/analytics/dashboard'),
+  getDeveloperIntelligence: (repoId: string) =>
+    apiClient.get<Record<string, unknown>>(`/analytics/repositories/${repoId}/developer-intelligence`),
+}
+
+export const repositoryApi = {
+  list: (params?: { page?: number; page_size?: number }) =>
+    apiClient.get<PaginatedResponse<Repository>>('/repositories', params),
+  get: (id: string) => apiClient.get<Repository>(`/repositories/${id}`),
+}
+
+export const pullRequestApi = {
+  list: (params?: { page?: number; page_size?: number; repository_id?: string; state?: string }) =>
+    apiClient.get<PaginatedResponse<PullRequest>>('/pull-requests', params),
+  get: (id: string) => apiClient.get<PullRequest>(`/pull-requests/${id}`),
+  getDiff: (id: string) => apiClient.get<ChangedFile[]>(`/pull-requests/${id}/diff`),
+}
+
+export const reviewApi = {
+  list: (params?: { page?: number; page_size?: number; pull_request_id?: string }) =>
+    apiClient.get<PaginatedResponse<ReviewRun>>('/reviews', params),
+  get: (id: string) => apiClient.get<ReviewRun>(`/reviews/${id}`),
+  getEngineResult: (id: string) => apiClient.get<Record<string, unknown>>(`/reviews/${id}/engine-result`),
+  trigger: (payload: { repository_id: string; pull_request_id: string; commit_sha?: string }) =>
+    apiClient.post<ReviewRun>('/reviews', payload),
+  getStreamUrl: (reviewId: string) => {
+    const token = apiClient.getToken()
+    const query = token ? `?token=${encodeURIComponent(token)}` : ''
+    const base = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
+    return `${base}/reviews/${reviewId}/stream${query}`
+  },
+}
+
+export const findingApi = {
+  list: (params?: {
+    page?: number
+    page_size?: number
+    repository_id?: string
+    review_id?: string
+    severity?: string
+    category?: string
+  }) => apiClient.get<PaginatedResponse<Finding>>('/findings', params),
+  get: (id: string) => apiClient.get<Finding>(`/findings/${id}`),
+  dismiss: (id: string, reason: string) =>
+    apiClient.post(`/findings/${id}/dismiss`, { dismissal_reason: reason }),
+  confirm: (id: string) => apiClient.post(`/findings/${id}/confirm`),
 }
 
 export const securityApi = {
-  getMetrics: () => apiClient.get<Record<string, unknown>>('/findings/security/metrics'),
+  getMetrics: (repository_id?: string) =>
+    apiClient.get<Record<string, unknown>>('/findings/security/metrics', { repository_id }),
   getScannerStatus: () => apiClient.get<Record<string, unknown>>('/findings/scanners/status'),
   dismissFinding: (id: string, reason: string) =>
     apiClient.post(`/findings/${id}/dismiss`, { dismissal_reason: reason }),
-  confirmFinding: (id: string) =>
-    apiClient.post(`/findings/${id}/confirm`),
+  confirmFinding: (id: string) => apiClient.post(`/findings/${id}/confirm`),
   runStaticScan: (payload: { diff_content?: string; files?: Record<string, string> }) =>
     apiClient.post('/reviews/scan-static', payload),
 }
 
+export const settingsApi = {
+  listAiProviders: () => apiClient.get<AIProvider[]>('/settings/ai-providers'),
+  createAiProvider: (payload: {
+    provider_name: string
+    model_name: string
+    api_key: string
+    api_base_url?: string
+    is_default?: boolean
+  }) => apiClient.post<AIProvider>('/settings/ai-providers', payload),
+  deleteAiProvider: (id: string) => apiClient.delete(`/settings/ai-providers/${id}`),
+  toggleAiProvider: (id: string) => apiClient.patch<AIProvider>(`/settings/ai-providers/${id}/toggle`),
+  getRepoConfig: (repoId: string) => apiClient.get<Record<string, unknown>>(`/settings/repositories/${repoId}/config`),
+  updateRepoConfig: (repoId: string, payload: Record<string, unknown>) =>
+    apiClient.patch<Record<string, unknown>>(`/settings/repositories/${repoId}/config`, payload),
+}
+
+export const fixProposalApi = {
+  getForFinding: (findingId: string) => apiClient.get<FixProposal[]>(`/findings/${findingId}/fix-proposals`),
+  generate: (findingId: string, customInstructions?: string) =>
+    apiClient.post<FixProposal>(`/findings/${findingId}/fix-proposal`, {
+      custom_instructions: customInstructions,
+    }),
+  get: (proposalId: string) => apiClient.get<FixProposal>(`/fix-proposals/${proposalId}`),
+  review: (proposalId: string, action: 'approved' | 'rejected', reviewNotes?: string) =>
+    apiClient.post<FixProposal>(`/fix-proposals/${proposalId}/review`, {
+      action,
+      review_notes: reviewNotes,
+    }),
+  apply: (proposalId: string) => apiClient.post<{ proposal_id: string; status: string; message: string }>(
+    `/fix-proposals/${proposalId}/apply`
+  ),
+}

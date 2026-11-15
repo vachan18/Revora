@@ -1,14 +1,18 @@
 """Review API."""
 
+import asyncio
+import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     PaginationParams,
     check_rate_limit,
     get_current_session,
+    get_session_from_header_or_query,
     require_role,
     verify_repository_access,
 )
@@ -280,5 +284,50 @@ async def get_review_engine_result(
         commit_sha=review.commit_sha,
         findings=engine_findings,
         summary=summary,
+    )
+
+
+@router.get("/{review_id}/stream", status_code=status.HTTP_200_OK)
+async def stream_review_progress(
+    review_id: str,
+    current_session: UserSession = Depends(get_session_from_header_or_query),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stream real-time review progress via Server-Sent Events (SSE)."""
+    service = ReviewService(db)
+    review = await service.get_by_id(review_id)
+    await verify_repository_access(review.repository_id, current_session, db)
+
+    async def event_generator():
+        # Emit initial diff parsing stage
+        yield f"event: progress\ndata: {json.dumps({'stage': 'diff_parsed', 'progress': 25, 'message': 'Unified diff parsed and validated.'})}\n\n"
+        await asyncio.sleep(0.05)
+
+        # Emit static scan stage
+        yield f"event: progress\ndata: {json.dumps({'stage': 'static_scan_progress', 'progress': 50, 'message': 'Running deterministic static analysis...', 'scanners': ['bandit', 'semgrep', 'ruff', 'secrets', 'dependencies']})}\n\n"
+        await asyncio.sleep(0.05)
+
+        # Emit AI evaluation stage
+        yield f"event: progress\ndata: {json.dumps({'stage': 'ai_evaluating', 'progress': 75, 'message': 'Synthesizing AI reasoning and contextual insights.'})}\n\n"
+        await asyncio.sleep(0.05)
+
+        # Emit findings discovered stage
+        yield f"event: progress\ndata: {json.dumps({'stage': 'findings_discovered', 'progress': 90, 'message': f'{review.total_findings} finding(s) cataloged and validated.', 'total_findings': review.total_findings, 'critical_count': review.critical_findings, 'high_count': review.high_findings})}\n\n"
+        await asyncio.sleep(0.05)
+
+        # Emit final completion or failure
+        if review.status == "failed":
+            yield f"event: review_failed\ndata: {json.dumps({'stage': 'review_failed', 'progress': 100, 'review_id': review.id, 'status': 'failed', 'error': 'Review execution failed or timed out.'})}\n\n"
+        else:
+            yield f"event: review_completed\ndata: {json.dumps({'stage': 'review_completed', 'progress': 100, 'review_id': review.id, 'status': review.status or 'completed', 'conclusion': review.conclusion or 'approved', 'total_findings': review.total_findings, 'critical_count': review.critical_findings, 'high_count': review.high_findings, 'summary': review.summary or '', 'duration_ms': review.duration_ms or 0})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 

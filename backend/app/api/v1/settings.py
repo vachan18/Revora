@@ -68,3 +68,23 @@ async def create_ai_provider(
     service = SettingsService(db)
     return await service.create_ai_provider(payload, current_session.organization_id)
 
+
+@router.delete("/ai-providers/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_ai_provider(
+    provider_id: str,
+    current_session: UserSession = Depends(require_role([Role.ADMIN])),
+    db: AsyncSession = Depends(get_db),
+):
+    service = SettingsService(db)
+    await service.delete_ai_provider(provider_id, current_session.organization_id)
+
+
+@router.patch("/ai-providers/{provider_id}/toggle", response_model=AIProviderRead, status_code=status.HTTP_200_OK)
+async def toggle_ai_provider(
+    provider_id: str,
+    current_session: UserSession = Depends(require_role([Role.ADMIN])),
+    db: AsyncSession = Depends(get_db),
+) -> AIProviderRead:
+    service = SettingsService(db)
+    return await service.toggle_ai_provider(provider_id, current_session.organization_id)
+

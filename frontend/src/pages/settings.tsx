@@ -2,19 +2,18 @@ import React from 'react'
 import {
   User as UserIcon,
   Bell,
-  Shield,
   Palette,
   CheckCircle2,
 } from 'lucide-react'
-import { GithubIcon } from '@/components/ui/icons'
 import { PageHeader } from '@/components/shared/page-header'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
-import { fixtureUser } from '@/fixtures'
+import { useUser } from '@/hooks/useUser'
 
 export const SettingsPage: React.FC = () => {
+  const { user } = useUser()
   const [saved, setSaved] = React.useState(false)
 
   const handleSave = (e: React.FormEvent) => {
@@ -42,10 +41,10 @@ export const SettingsPage: React.FC = () => {
           </CardHeader>
 
           <div className="flex items-center gap-4 pt-2">
-            <Avatar src={fixtureUser.avatar_url} fallback={fixtureUser.display_name} size="lg" />
+            <Avatar src={user.avatar_url} fallback={user.display_name} size="lg" />
             <div>
-              <h3 className="text-sm font-semibold text-white">{fixtureUser.display_name}</h3>
-              <p className="text-xs text-muted">@{fixtureUser.username}</p>
+              <h3 className="text-sm font-semibold text-white">{user.display_name}</h3>
+              <p className="text-xs text-muted">@{user.username}</p>
               <div className="flex items-center gap-2 mt-1 text-[11px] text-success">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>GitHub OAuth Linked</span>
@@ -56,11 +55,11 @@ export const SettingsPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div>
               <label className="block text-xs font-medium text-muted mb-1.5">Display Name</label>
-              <Input defaultValue={fixtureUser.display_name} />
+              <Input defaultValue={user.display_name} />
             </div>
             <div>
               <label className="block text-xs font-medium text-muted mb-1.5">Email Address</label>
-              <Input defaultValue={fixtureUser.email} />
+              <Input defaultValue={user.email} />
             </div>
           </div>
         </Card>

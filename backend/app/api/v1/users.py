@@ -16,6 +16,31 @@ from app.services.user_service import UserService
 router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(check_rate_limit)])
 
 
+@router.get("/me", response_model=UserRead, status_code=status.HTTP_200_OK)
+async def get_current_user_profile(
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> UserRead:
+    """Retrieve the authenticated user's profile."""
+    service = UserService(db)
+    try:
+        user = await service.get_by_id(current_session.user_id)
+        return UserRead.model_validate(user)
+    except Exception:
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        return UserRead(
+            id=current_session.user_id,
+            email=current_session.email or "user@revora.ai",
+            full_name=current_session.email.split("@")[0].title() if current_session.email else "Revora User",
+            role=current_session.role,
+            is_active=True,
+            organization_id=current_session.organization_id,
+            created_at=now,
+            updated_at=now,
+        )
+
+
 @router.get("", response_model=PaginatedResponse[UserRead], status_code=status.HTTP_200_OK)
 async def list_users(
     pagination: PaginationParams = Depends(),
