@@ -76,7 +76,7 @@ CodeQL analyzes both technology stacks in parallel using a matrix strategy:
 
 ### Resilient SARIF Upload Architecture
 In standard private repositories without a GitHub Advanced Security (GHAS) enterprise license, direct calls to the GitHub Code Scanning API return `Code scanning is not enabled for this repository`. To guarantee 100% reliable CI execution across all repository types:
-1. `github/codeql-action/analyze@v3` is configured with `upload: false`, writing SARIF reports to `../results`.
+1. `github/codeql-action/analyze@v3` is configured with `upload: false`, writing SARIF reports to `sarif-results`.
 2. `actions/upload-artifact@v4` uploads the generated SARIF files (`codeql-sarif-python` and `codeql-sarif-javascript-typescript`) as downloadable workflow artifacts retained for 14 days.
 3. `github/codeql-action/upload-sarif@v3` attempts API publication with `continue-on-error: true`, seamlessly populating the GitHub Security tab whenever the feature is enabled in repository settings without causing spurious PR check failures.
 
