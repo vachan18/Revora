@@ -7,7 +7,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
-from jose import jwt
+import jwt
 
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError, RevoraException
