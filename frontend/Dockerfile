@@ -21,10 +21,11 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: Production Nginx web server
 # ------------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS runner
+FROM nginx:alpine AS runner
 
-# Remove default nginx configurations
-RUN rm -rf /etc/nginx/conf.d/* /usr/share/nginx/html/*
+# Upgrade OS packages to apply security patches and clean defaults
+RUN apk upgrade --no-cache && \
+    rm -rf /etc/nginx/conf.d/* /usr/share/nginx/html/*
 
 # Copy custom Nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf

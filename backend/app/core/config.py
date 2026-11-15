@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Default to sqlite+aiosqlite for local development & mock-free testing without requiring docker/external DB
     DATABASE_URL: str = "sqlite+aiosqlite:///./revora.db"
     DATABASE_ECHO: bool = False
+    AUTO_MIGRATE: bool = True
 
     # Security & JWT
     SECRET_KEY: str = "revora-super-secret-key-for-development-only-min-32-chars"
@@ -46,6 +47,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
+    USE_CELERY: bool = False
 
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 120
@@ -53,10 +55,15 @@ class Settings(BaseSettings):
     # GitHub App
     GITHUB_APP_ID: Optional[str] = None
     GITHUB_APP_PRIVATE_KEY: Optional[str] = None
+    GITHUB_PRIVATE_KEY: Optional[str] = None  # Alias for GITHUB_APP_PRIVATE_KEY
     GITHUB_APP_PRIVATE_KEY_PATH: Optional[str] = None
     GITHUB_WEBHOOK_SECRET: Optional[str] = None
     GITHUB_CLIENT_ID: Optional[str] = None
     GITHUB_CLIENT_SECRET: Optional[str] = None
+
+    @property
+    def effective_github_private_key(self) -> Optional[str]:
+        return self.GITHUB_APP_PRIVATE_KEY or self.GITHUB_PRIVATE_KEY
 
     # AI Provider Defaults
     AI_PROVIDER: str = "gemini"

@@ -6,7 +6,22 @@
 
 import type { ApiError } from '@/types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+export function resolveApiBaseUrl(): string {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL
+  }
+  // In production / hosted environments, never fall back to localhost
+  if (
+    typeof window !== 'undefined' &&
+    (import.meta.env.PROD ||
+      (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'))
+  ) {
+    return '/api/v1'
+  }
+  return 'http://localhost:8000/api/v1'
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 class ApiClient {
   private baseUrl: string
@@ -34,6 +49,24 @@ class ApiClient {
     return headers
   }
 
+  private buildUrl(path: string, params?: Record<string, string | number>): URL {
+    const isAbsolute = this.baseUrl.startsWith('http://') || this.baseUrl.startsWith('https://')
+    const base = isAbsolute
+      ? this.baseUrl
+      : (typeof window !== 'undefined' ? `${window.location.origin}${this.baseUrl}` : `http://localhost:8000${this.baseUrl}`)
+    const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base
+    const cleanPath = path.startsWith('/') ? path : `/${path}`
+    const url = new URL(`${cleanBase}${cleanPath}`)
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          url.searchParams.set(key, String(value))
+        }
+      })
+    }
+    return url
+  }
+
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
       const error: ApiError = await response.json().catch(() => ({
@@ -46,12 +79,7 @@ class ApiClient {
   }
 
   async get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
-    const url = new URL(`${this.baseUrl}${path}`)
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        url.searchParams.set(key, String(value))
-      })
-    }
+    const url = this.buildUrl(path, params)
     const response = await fetch(url.toString(), {
       method: 'GET',
       headers: this.getHeaders(),
@@ -60,7 +88,8 @@ class ApiClient {
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const url = this.buildUrl(path)
+    const response = await fetch(url.toString(), {
       method: 'POST',
       headers: this.getHeaders(),
       body: body ? JSON.stringify(body) : undefined,
@@ -69,7 +98,8 @@ class ApiClient {
   }
 
   async put<T>(path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const url = this.buildUrl(path)
+    const response = await fetch(url.toString(), {
       method: 'PUT',
       headers: this.getHeaders(),
       body: body ? JSON.stringify(body) : undefined,
@@ -78,7 +108,8 @@ class ApiClient {
   }
 
   async patch<T>(path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const url = this.buildUrl(path)
+    const response = await fetch(url.toString(), {
       method: 'PATCH',
       headers: this.getHeaders(),
       body: body ? JSON.stringify(body) : undefined,
@@ -87,7 +118,8 @@ class ApiClient {
   }
 
   async delete<T>(path: string): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const url = this.buildUrl(path)
+    const response = await fetch(url.toString(), {
       method: 'DELETE',
       headers: this.getHeaders(),
     })

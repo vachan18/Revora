@@ -73,6 +73,31 @@ services:
     networks:
       - revora-local-net
 
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-worker-local
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info"]
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-revora_user}:${POSTGRES_PASSWORD:-revora_dev_password}@postgres:5432/${POSTGRES_DB:-revora_db}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-revora_super_secret_dev_key_32_characters_minimum}
+      - AUTO_MIGRATE=false
+    volumes:
+      - ../backend/app:/app/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - revora-local-net
+
   frontend:
     build:
       context: ../frontend

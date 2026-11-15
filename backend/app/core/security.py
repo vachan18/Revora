@@ -8,7 +8,8 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError as JWTError
 
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError

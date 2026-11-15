@@ -32,13 +32,13 @@ async def liveness_probe() -> Dict[str, str]:
 @router.get("/ready", response_model=ReadinessResponse, status_code=status.HTTP_200_OK)
 async def readiness_probe(response: Response) -> ReadinessResponse:
     """Readiness probe checking database and redis dependencies without exposing secrets."""
-    db_healthy = await check_db_connection()
+    db_healthy = await check_db_connection(max_retries=2, backoff=0.2)
     checks: Dict[str, Any] = {
         "database": "connected" if db_healthy else "disconnected",
         "redis": "skipped",
     }
 
-    if settings.REDIS_URL and settings.ENVIRONMENT == "uat":
+    if settings.REDIS_URL and settings.ENVIRONMENT in ("uat", "production", "prod"):
         try:
             import redis.asyncio as aioredis
             r = aioredis.from_url(settings.REDIS_URL, socket_connect_timeout=2)

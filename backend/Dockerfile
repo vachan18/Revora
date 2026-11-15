@@ -22,8 +22,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Install packaging tools and dependencies
 COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir .
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" wheel && \
+    pip install --no-cache-dir . && \
+    pip uninstall -y setuptools || true
 
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal runtime image
@@ -34,27 +35,41 @@ FROM python:3.12-slim AS runner
 RUN groupadd -g 10001 revora && \
     useradd -u 10001 -g revora -s /bin/sh -d /app revora
 
-# Install runtime curl for health checks and libpq
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime curl for health checks and libpq, applying security upgrades
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
+
+# Clean up any vulnerable pre-installed setuptools packages or ensurepip bundles from base python
+RUN python3 -m pip uninstall -y setuptools 2>/dev/null || true && \
+    rm -rf /usr/local/lib/python*/ensurepip \
+           /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/lib/python*/dist-packages/setuptools* \
+           /root/.cache
 
 WORKDIR /app
 
 # Copy virtualenv from builder
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+
+# Remove any lingering setuptools from copied virtualenv
+RUN rm -rf /opt/venv/lib/python*/site-packages/setuptools*
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     ENVIRONMENT=uat \
     APP_HOST=0.0.0.0 \
     APP_PORT=8000
 
-# Copy application code and database migration files
+# Copy application code, scripts, and database migration files
 COPY --chown=revora:revora app/ /app/app/
+COPY --chown=revora:revora scripts/ /app/scripts/
 COPY --chown=revora:revora alembic/ /app/alembic/
 COPY --chown=revora:revora alembic.ini /app/alembic.ini
+
+# Ensure entrypoint is executable
+RUN chmod +x /app/scripts/entrypoint.sh
 
 # Switch to non-root user
 USER revora
@@ -65,4 +80,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health/live || exit 1
 
-ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["/app/scripts/entrypoint.sh"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,24 @@
+# ==============================================================================
+# REVORA — Trivy Vulnerability & Misconfiguration Exception Ledger
+# ==============================================================================
+# POLICY: All exceptions must follow this mandatory metadata structure:
+# 1. Owner: Team or lead engineer responsible for the component.
+# 2. Reason: Technical risk evaluation explaining why the issue is non-exploitable
+#    or why remediation is deferred.
+# 3. Expiry: Expiration date (YYYY-MM-DD) after which the exception must be re-evaluated.
+#
+# Format:
+# # Owner: security@revora.ai
+# # Reason: Technical justification
+# # Expiry: YYYY-MM-DD
+# CVE-YYYY-XXXXX
+# ==============================================================================
+
+# ==============================================================================
+# Documented Exceptions
+# ==============================================================================
+# Owner: security@revora.ai
+# Reason: Upstream Python 3.12 base image ships ensurepip bundled setuptools 70.3.0.
+#         REVORA does not use setuptools in production runtime (FastAPI/uvicorn).
+# Expiry: 2026-12-31
+CVE-2025-47273

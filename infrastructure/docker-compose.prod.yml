@@ -1,0 +1,145 @@
+# ==============================================================================
+# REVORA Production Docker Compose Configuration (BLUEPRINT ONLY — DO NOT DEPLOY)
+# Cycle 1: Infrastructure Architecture Blueprint
+# ==============================================================================
+# NOTE: This configuration defines the independent production topology.
+# In accordance with project safety guidelines, production deployment is restricted.
+# This file provides the isolated service architecture, networking, and volumes.
+# ==============================================================================
+
+version: '3.8'
+
+services:
+  postgres-prod:
+    image: postgres:16-alpine
+    container_name: revora-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_USER: ${PROD_POSTGRES_USER:?PROD_POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${PROD_POSTGRES_PASSWORD:?PROD_POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${PROD_POSTGRES_DB:?PROD_POSTGRES_DB is required}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PROD_POSTGRES_USER} -d ${PROD_POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - revora-prod-net
+
+  redis-prod:
+    image: redis:7-alpine
+    container_name: revora-redis-prod
+    restart: always
+    command: ["redis-server", "--requirepass", "${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD is required}", "--appendonly", "yes"]
+    volumes:
+      - redis_prod_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${PROD_REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - revora-prod-net
+
+  backend-prod:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-backend-prod
+    restart: always
+    environment:
+      - ENVIRONMENT=production
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8000
+      - AUTO_MIGRATE=true
+      - USE_CELERY=true
+      - DATABASE_URL=postgresql+asyncpg://${PROD_POSTGRES_USER}:${PROD_POSTGRES_PASSWORD}@postgres-prod:5432/${PROD_POSTGRES_DB}
+      - REDIS_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY is required}
+      - FRONTEND_URL=${PROD_FRONTEND_URL:?PROD_FRONTEND_URL is required}
+      - CORS_ORIGINS=["${PROD_FRONTEND_URL}"]
+      - LOG_LEVEL=WARNING
+      - LOG_FORMAT=json
+      - OTEL_ENABLED=${PROD_OTEL_ENABLED:-true}
+      - OTEL_SERVICE_NAME=revora-backend-prod
+      - GITHUB_APP_ID=${PROD_GITHUB_APP_ID:?PROD_GITHUB_APP_ID is required}
+      - GITHUB_PRIVATE_KEY=${PROD_GITHUB_PRIVATE_KEY:?PROD_GITHUB_PRIVATE_KEY is required}
+      - GITHUB_WEBHOOK_SECRET=${PROD_GITHUB_WEBHOOK_SECRET:?PROD_GITHUB_WEBHOOK_SECRET is required}
+    depends_on:
+      postgres-prod:
+        condition: service_healthy
+      redis-prod:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      revora-prod-net:
+        aliases:
+          - backend
+
+  worker-prod:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-worker-prod
+    restart: always
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "warning", "-c", "4"]
+    environment:
+      - ENVIRONMENT=production
+      - AUTO_MIGRATE=false
+      - DATABASE_URL=postgresql+asyncpg://${PROD_POSTGRES_USER}:${PROD_POSTGRES_PASSWORD}@postgres-prod:5432/${PROD_POSTGRES_DB}
+      - REDIS_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY is required}
+      - LOG_LEVEL=WARNING
+      - LOG_FORMAT=json
+      - GITHUB_APP_ID=${PROD_GITHUB_APP_ID:?PROD_GITHUB_APP_ID is required}
+      - GITHUB_PRIVATE_KEY=${PROD_GITHUB_PRIVATE_KEY:?PROD_GITHUB_PRIVATE_KEY is required}
+      - GITHUB_WEBHOOK_SECRET=${PROD_GITHUB_WEBHOOK_SECRET:?PROD_GITHUB_WEBHOOK_SECRET is required}
+    depends_on:
+      postgres-prod:
+        condition: service_healthy
+      redis-prod:
+        condition: service_healthy
+    networks:
+      - revora-prod-net
+
+  frontend-prod:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: revora-frontend-prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      backend-prod:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - revora-prod-net
+
+volumes:
+  postgres_prod_data:
+    name: revora_postgres_prod_data
+  redis_prod_data:
+    name: revora_redis_prod_data
+
+networks:
+  revora-prod-net:
+    name: revora-prod-net
+    driver: bridge
