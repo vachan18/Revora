@@ -167,7 +167,7 @@ export interface RecentActivity {
 export interface AIProvider {
   id: string
   name: string
-  slug: 'gemini' | 'openai' | 'anthropic'
+  slug: 'gemini' | 'openai' | 'anthropic' | 'groq' | 'custom'
   models: AIModel[]
   is_configured: boolean
   is_active: boolean

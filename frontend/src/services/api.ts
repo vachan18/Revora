@@ -264,6 +264,10 @@ export const settingsApi = {
   }) => apiClient.post<AIProvider>('/settings/ai-providers', payload),
   deleteAiProvider: (id: string) => apiClient.delete(`/settings/ai-providers/${id}`),
   toggleAiProvider: (id: string) => apiClient.patch<AIProvider>(`/settings/ai-providers/${id}/toggle`),
+  testAiProvider: (id: string) =>
+    apiClient.post<{ id: string; provider_name: string; model_name: string; healthy: boolean; message: string }>(
+      `/settings/ai-providers/${id}/test`
+    ),
   getRepoConfig: (repoId: string) => apiClient.get<Record<string, unknown>>(`/settings/repositories/${repoId}/config`),
   updateRepoConfig: (repoId: string, payload: Record<string, unknown>) =>
     apiClient.patch<Record<string, unknown>>(`/settings/repositories/${repoId}/config`, payload),

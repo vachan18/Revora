@@ -60,6 +60,30 @@ async def test_settings_and_analytics(client: AsyncClient, auth_headers: dict):
     assert list_ai_res.status_code == 200
     assert len(list_ai_res.json()) >= 1
 
+    # 4b. Create Groq AI Provider & Test endpoint
+    groq_payload = {
+        "provider_name": "groq",
+        "model_name": "llama-3.3-70b-versatile",
+        "api_key": "gsk_secretGroqApiKey12345",
+        "is_default": False,
+    }
+    groq_res = await client.post(
+        "/api/v1/settings/ai-providers",
+        json=groq_payload,
+        headers=auth_headers,
+    )
+    assert groq_res.status_code == 201
+    groq_id = groq_res.json()["id"]
+
+    # Test the AI provider test connection endpoint
+    test_res = await client.post(
+        f"/api/v1/settings/ai-providers/{groq_id}/test",
+        headers=auth_headers,
+    )
+    assert test_res.status_code == 200
+    assert test_res.json()["provider_name"] == "groq"
+    assert "healthy" in test_res.json()
+
     # 5. Dashboard Analytics
     analytics_res = await client.get("/api/v1/analytics/dashboard", headers=auth_headers)
     assert analytics_res.status_code == 200
