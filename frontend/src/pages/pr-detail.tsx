@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { StatusBadge } from '@/components/shared/status-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/error-state'
 import { DiffViewer } from '@/components/shared/diff-viewer'
@@ -129,8 +128,8 @@ export const PRDetailPage: React.FC = () => {
           pull_request_id: id,
           status: top.status || 'completed',
           trigger: 'auto',
-          ai_provider: 'gemini',
-          ai_model: 'gemini-2.5-pro',
+          ai_provider: top.ai_provider || 'groq',
+          ai_model: top.ai_model || 'llama-3.3-70b-versatile',
           started_at: top.created_at,
           completed_at: top.updated_at,
           duration_ms: top.duration_ms || 1200,
@@ -181,8 +180,10 @@ export const PRDetailPage: React.FC = () => {
   }, [loadPRDetails])
 
   useEffect(() => {
-    if (activeStreamId && (stream.status === 'completed' || stream.status === 'failed')) {
-      setActiveStreamId(null)
+    if (stream.status === 'completed' || stream.status === 'failed') {
+      if (activeStreamId) {
+        setActiveStreamId(null)
+      }
       loadPRDetails()
     }
   }, [activeStreamId, stream.status, loadPRDetails])
@@ -254,7 +255,22 @@ export const PRDetailPage: React.FC = () => {
                 #{pr.number}
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{pr.title}</h1>
-              <StatusBadge status={latestReview ? latestReview.status : pr.state} />
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize border ${
+                pr.state === 'open'
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : pr.state === 'merged'
+                  ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
+                  : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20'
+              }`}>
+                {pr.state}
+              </span>
+              {isStreaming ? (
+                <Badge variant="violet" size="sm">Auditing Pipeline...</Badge>
+              ) : latestReview ? (
+                <Badge variant={latestReview.critical_count > 0 ? 'error' : 'success'} size="sm">
+                  Gate: {latestReview.critical_count > 0 ? 'BLOCKED' : 'PASSED'}
+                </Badge>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
@@ -329,8 +345,8 @@ export const PRDetailPage: React.FC = () => {
           </div>
         )}
 
-        {/* Review Gate Banner */}
-        {latestReview && (
+        {/* Review Gate Banner (Displayed when not streaming active progress) */}
+        {!isStreaming && latestReview && (
           <div className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep dark:text-violet shrink-0 shadow-xs">
@@ -367,12 +383,14 @@ export const PRDetailPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Changed Files Sidebar */}
         <div className="lg:col-span-1 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+          <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary whitespace-nowrap">
               Changed Files ({changedFiles.length})
             </h3>
-            <span className="text-[11px] font-mono text-ink-secondary font-medium">
-              <span className="text-emerald-600 font-bold">+{pr.additions}</span> / <span className="text-rose-600 font-bold">-{pr.deletions}</span>
+            <span className="text-[11px] font-mono text-ink-secondary font-medium whitespace-nowrap">
+              <span className="text-emerald-600 font-bold">+{pr.additions}</span>
+              <span className="text-ink-secondary mx-1">/</span>
+              <span className="text-rose-600 font-bold">-{pr.deletions}</span>
             </span>
           </div>
 

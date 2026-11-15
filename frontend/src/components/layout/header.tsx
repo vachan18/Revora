@@ -1,11 +1,12 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
-import { Bell, Search, ShieldAlert } from 'lucide-react'
+import { Bell, Search, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { GithubIcon } from '@/components/ui/icons'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
+import { useTelemetry } from '@/hooks/useTelemetry'
 
 interface HeaderProps {
   onOpenMobileNav?: () => void
@@ -13,6 +14,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
   const { user } = useUser()
+  const { criticalCount } = useTelemetry()
   return (
     <header className="h-16 border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 shadow-[0_1px_2px_0_rgba(31,32,35,0.02)]">
       <div className="flex items-center gap-3 flex-1 max-w-md">
@@ -38,10 +40,23 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
       <div className="flex items-center gap-2 sm:gap-3">
         <NavLink
           to="/security"
-          className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors shadow-xs"
+          className={
+            criticalCount > 0
+              ? 'hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors shadow-xs'
+              : 'hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-950/70 transition-colors shadow-xs'
+          }
         >
-          <ShieldAlert className="w-3.5 h-3.5" />
-          <span>2 Critical Findings</span>
+          {criticalCount > 0 ? (
+            <>
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>{criticalCount} Critical Finding{criticalCount > 1 ? 's' : ''}</span>
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>0 Critical Findings</span>
+            </>
+          )}
         </NavLink>
 
         <button

@@ -129,6 +129,21 @@ async def trigger_review(
     payload.triggered_by_user_id = current_session.user_id
     service = ReviewService(db)
     review, job = await service.create_review_and_job(payload)
+
+    # Automatically dispatch background execution for review job
+    from app.core.database import AsyncSessionLocal
+    from app.core.logging import logger
+    from app.services.github_review_publisher import GitHubReviewPublisher
+
+    async def _run_publisher(j_id: str):
+        try:
+            async with AsyncSessionLocal() as bg_session:
+                publisher = GitHubReviewPublisher(bg_session)
+                await publisher.execute_review_job(j_id)
+        except Exception as exc:
+            logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
+
+    asyncio.create_task(_run_publisher(job.id))
     return ReviewRead.model_validate(review)
 
 
@@ -329,7 +344,7 @@ async def stream_review_progress(
         if review_status_val == "failed":
             yield f"event: review_failed\ndata: {json.dumps({'stage': 'review_failed', 'progress': 100, 'review_id': review_id_val, 'status': 'failed', 'error': 'Review execution failed or timed out.'})}\n\n"
         else:
-            yield f"event: review_completed\ndata: {json.dumps({'stage': 'review_completed', 'progress': 100, 'review_id': review_id_val, 'status': review_status_val, 'conclusion': conclusion_val, 'total_findings': total_findings_val, 'critical_count': critical_findings_val, 'high_count': high_findings_val, 'summary': summary_val, 'duration_ms': duration_ms_val})}\n\n"
+            yield f"event: review_completed\ndata: {json.dumps({'stage': 'review_completed', 'progress': 100, 'review_id': review_id_val, 'status': review_status_val or 'completed', 'conclusion': conclusion_val, 'total_findings': total_findings_val, 'critical_count': critical_findings_val, 'high_count': high_findings_val, 'summary': summary_val, 'duration_ms': duration_ms_val})}\n\n"
 
     return StreamingResponse(
         event_generator(),

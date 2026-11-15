@@ -157,7 +157,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                       : line.type === 'del'
                       ? 'bg-rose-950/40 text-rose-300 hover:bg-rose-900/50'
                       : line.type === 'header'
-                      ? 'bg-violet-950/30 text-violet-300 font-semibold'
+                      ? 'bg-[#1c2128] text-[#79c0ff] font-semibold border-y border-white/10 my-0.5'
                       : 'text-slate-300 hover:bg-white/5'
                   }`}
                 >

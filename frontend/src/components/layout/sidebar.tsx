@@ -16,27 +16,36 @@ import {
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
+import { useTelemetry } from '@/hooks/useTelemetry'
 
 interface NavItem {
   label: string
   to: string
   icon: React.ReactNode
   badge?: string
+  end?: boolean
 }
 
 export const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false)
   const { user } = useUser()
+  const { criticalCount, highCount } = useTelemetry()
+  const totalThreats = criticalCount + highCount
 
   const navItems: NavItem[] = [
-    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
     { label: 'Repositories', to: '/repositories', icon: <GitBranch className="w-4 h-4" /> },
     { label: 'Pull Requests', to: '/pull-requests', icon: <GitPullRequest className="w-4 h-4" /> },
-    { label: 'Security Center', to: '/security', icon: <Shield className="w-4 h-4" />, badge: '5' },
+    {
+      label: 'Security Center',
+      to: '/security',
+      icon: <Shield className="w-4 h-4" />,
+      badge: totalThreats > 0 ? String(totalThreats) : undefined,
+    },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },
     { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" /> },
-    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" /> },
+    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true },
   ]
 
   return (
@@ -74,6 +83,7 @@ export const Sidebar: React.FC = () => {
           <NavLink
             key={item.to}
             to={item.to}
+            end={item.end}
             className={({ isActive }) =>
               cn(
                 'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all group relative',

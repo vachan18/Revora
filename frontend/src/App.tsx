@@ -5,6 +5,7 @@ import { Toaster } from 'sonner'
 import { router } from './router'
 import { UserProvider } from './context/user-context'
 import { ThemeProvider } from './context/theme-context'
+import { TelemetryProvider } from './context/telemetry-context'
 import { useTheme } from './hooks/useTheme'
 
 const queryClient = new QueryClient({
@@ -41,8 +42,10 @@ export const App: React.FC = () => {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <UserProvider>
-          <RouterProvider router={router} />
-          <ThemedToaster />
+          <TelemetryProvider>
+            <RouterProvider router={router} />
+            <ThemedToaster />
+          </TelemetryProvider>
         </UserProvider>
       </ThemeProvider>
     </QueryClientProvider>
