@@ -51,7 +51,7 @@ export const Dialog: React.FC<DialogProps> = ({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'relative z-10 w-full max-w-lg rounded-2xl border p-6 shadow-2xl transition-all',
+          'relative z-10 w-full max-w-lg sm:min-w-[460px] rounded-2xl border p-6 shadow-2xl transition-all',
           isDark
             ? 'border-[#34313F] bg-[#191920] text-[#F4F2F8]'
             : 'border-border bg-surface text-ink',

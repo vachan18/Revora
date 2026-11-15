@@ -244,7 +244,7 @@ export const AuthPage: React.FC = () => {
             <motion.div
               whileHover={{ scale: 1.01 }}
               transition={{ duration: 0.2 }}
-              className="bg-[#120B2F]/90 backdrop-blur-2xl border border-violet-500/40 rounded-2xl p-5 shadow-[0_20px_50px_rgba(8,4,24,0.8),0_0_36px_rgba(139,92,246,0.25)] max-w-lg"
+              className="bg-[#120B2F]/90 backdrop-blur-2xl border border-violet-500/40 rounded-2xl p-5 shadow-[0_20px_50px_rgba(8,4,24,0.8),0_0_36px_rgba(139,92,246,0.25)] w-full max-w-lg"
             >
               {/* Finding Header */}
               <div className="flex items-center justify-between gap-3 mb-2">
@@ -408,7 +408,7 @@ export const AuthPage: React.FC = () => {
               Build with confidence.
             </span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-md mt-2.5">
+          <p className="text-sm text-slate-300 leading-relaxed max-w-lg mt-2.5">
             Intelligent pull request reviews that help engineering teams detect vulnerabilities, catch bugs and ship safer software.
           </p>
 
@@ -454,7 +454,7 @@ export const AuthPage: React.FC = () => {
         </div>
 
         {/* Center: Auth Form Card */}
-        <div className="w-full max-w-[420px] mx-auto my-auto py-8 z-10">
+        <div className="w-full max-w-[440px] mx-auto my-auto py-8 z-10">
           {/* Logo & Heading */}
           <div className="text-center mb-8">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center mx-auto mb-4 shadow-[0_0_24px_rgba(139,92,246,0.4)] text-white">
