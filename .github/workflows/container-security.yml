@@ -1,0 +1,218 @@
+name: "Container Security Scanning"
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'backend/Dockerfile'
+      - 'frontend/Dockerfile'
+      - 'backend/.dockerignore'
+      - 'frontend/.dockerignore'
+      - 'backend/pyproject.toml'
+      - 'backend/requirements*.txt'
+      - 'frontend/package*.json'
+      - 'infrastructure/**'
+      - '.github/workflows/container-security.yml'
+      - '.trivyignore'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'backend/Dockerfile'
+      - 'frontend/Dockerfile'
+      - 'backend/.dockerignore'
+      - 'frontend/.dockerignore'
+      - 'backend/pyproject.toml'
+      - 'backend/requirements*.txt'
+      - 'frontend/package*.json'
+      - 'infrastructure/**'
+      - '.github/workflows/container-security.yml'
+      - '.trivyignore'
+  schedule:
+    - cron: '0 8 * * 1' # Runs every Monday at 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # Job 1: Infrastructure & Container Build Configuration Scan
+  # ----------------------------------------------------------------------------
+  config-security-scan:
+    name: Container Configurations & Dockerfile Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Scan Dockerfiles and Compose files for misconfigurations (Table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
+          trivyignores: '.trivyignore'
+
+      - name: Scan Dockerfiles and Compose files for misconfigurations (SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: always()
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-config-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          trivyignores: '.trivyignore'
+
+      - name: Archive Configuration SARIF Report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: trivy-config-sarif
+          path: trivy-config-results.sarif
+          retention-days: 14
+
+      - name: Upload to GitHub Code Scanning (when supported)
+        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy-config-results.sarif
+          category: "trivy-container-config"
+
+  # ----------------------------------------------------------------------------
+  # Job 2: Backend Container Security Scan
+  # ----------------------------------------------------------------------------
+  backend-container-scan:
+    name: Backend Container Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build Backend Docker Image
+        run: |
+          echo "Building actual backend production image from backend/Dockerfile..."
+          docker build -t revora-backend:scan ./backend
+
+      - name: Scan Backend Image for Vulnerabilities & Secrets (Table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'revora-backend:scan'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Generate Backend SARIF Security Report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: always()
+        with:
+          image-ref: 'revora-backend:scan'
+          format: 'sarif'
+          output: 'trivy-backend-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          trivyignores: '.trivyignore'
+
+      - name: Archive Backend Security Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: trivy-backend-sarif
+          path: trivy-backend-results.sarif
+          retention-days: 14
+
+      - name: Upload to GitHub Code Scanning (when supported)
+        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy-backend-results.sarif
+          category: "trivy-backend-image"
+
+      - name: Publish Backend Security Summary
+        if: always()
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          ### 🛡️ Backend Container Security Scan (Trivy)
+          - **Image Ref**: `revora-backend:scan`
+          - **Base Image**: `python:3.12-slim` (multi-stage)
+          - **User**: Non-root `revora` (UID 10001)
+          - **Scanners**: Vulnerabilities (`os,library`), Secrets, Misconfigurations
+          - **Policy**: Fail on `CRITICAL,HIGH`
+          - **Artifact**: `trivy-backend-results.sarif` uploaded
+          EOF
+
+  # ----------------------------------------------------------------------------
+  # Job 3: Frontend Container Security Scan
+  # ----------------------------------------------------------------------------
+  frontend-container-scan:
+    name: Frontend Container Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build Frontend Docker Image
+        run: |
+          echo "Building actual frontend production image from frontend/Dockerfile..."
+          docker build -t revora-frontend:scan ./frontend
+
+      - name: Scan Frontend Image for Vulnerabilities & Secrets (Table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'revora-frontend:scan'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Generate Frontend SARIF Security Report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: always()
+        with:
+          image-ref: 'revora-frontend:scan'
+          format: 'sarif'
+          output: 'trivy-frontend-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          trivyignores: '.trivyignore'
+
+      - name: Archive Frontend Security Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: trivy-frontend-sarif
+          path: trivy-frontend-results.sarif
+          retention-days: 14
+
+      - name: Upload to GitHub Code Scanning (when supported)
+        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy-frontend-results.sarif
+          category: "trivy-frontend-image"
+
+      - name: Publish Frontend Security Summary
+        if: always()
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          ### 🛡️ Frontend Container Security Scan (Trivy)
+          - **Image Ref**: `revora-frontend:scan`
+          - **Base Image**: `node:20-alpine` (builder) -> `nginx:1.27-alpine` (runner)
+          - **Scanners**: Vulnerabilities (`os,library`), Secrets, Misconfigurations
+          - **Policy**: Fail on `CRITICAL,HIGH`
+          - **Artifact**: `trivy-frontend-results.sarif` uploaded
+          EOF

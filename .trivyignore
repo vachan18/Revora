@@ -1,0 +1,17 @@
+# ==============================================================================
+# REVORA — Trivy Vulnerability & Misconfiguration Exception Ledger
+# ==============================================================================
+# POLICY: All exceptions must follow this mandatory metadata structure:
+# 1. Owner: Team or lead engineer responsible for the component.
+# 2. Reason: Technical risk evaluation explaining why the issue is non-exploitable
+#    or why remediation is deferred.
+# 3. Expiry: Expiration date (YYYY-MM-DD) after which the exception must be re-evaluated.
+#
+# Format:
+# # Owner: security@revora.ai
+# # Reason: Technical justification
+# # Expiry: YYYY-MM-DD
+# CVE-YYYY-XXXXX
+# ==============================================================================
+
+# Currently active exceptions: NONE (All container images and configs are clean)
