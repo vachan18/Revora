@@ -120,9 +120,9 @@ export const AnalyticsPage: React.FC = () => {
             href={dashboardApi.auditReportUrl()}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-violet/30 bg-violet-soft text-xs font-semibold text-violet-deep hover:bg-[#E8E4FF] transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-violet/30 bg-violet-soft text-xs font-semibold text-violet-deep dark:text-violet hover:bg-violet-soft/80 transition-colors shadow-xs"
           >
-            <FileText className="w-3.5 h-3.5 text-violet-deep" />
+            <FileText className="w-3.5 h-3.5 text-violet-deep dark:text-violet" />
             <span>Audit Report</span>
           </a>
         </div>
@@ -208,7 +208,7 @@ export const AnalyticsPage: React.FC = () => {
                   {[20, 45, 60, 30, 85, 95, 70].map((h, i) => (
                     <div key={i} className="flex flex-col items-center gap-1.5 h-full justify-end">
                       <div
-                        className="w-full bg-violet-soft hover:bg-violet-deep transition-colors rounded-t-md"
+                        className="w-full bg-violet-soft hover:bg-violet-deep dark:hover:bg-violet transition-colors rounded-t-md"
                         style={{ height: `${h}%` }}
                       />
                       <span className="text-[10px] text-ink-secondary font-mono">Day {i + 1}</span>
@@ -217,7 +217,7 @@ export const AnalyticsPage: React.FC = () => {
                 </div>
                 <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-ink-secondary">
                   <span>Weekly velocity volume</span>
-                  <span className="text-violet-deep font-semibold">100% automated pass rate</span>
+                  <span className="text-violet-deep dark:text-violet font-semibold">100% automated pass rate</span>
                 </div>
               </CardContent>
             </Card>

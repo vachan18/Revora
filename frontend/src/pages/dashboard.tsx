@@ -227,9 +227,9 @@ export const DashboardPage: React.FC = () => {
           <MetricCard
             title="Critical Findings"
             value={metrics.critical_findings}
-            icon={<ShieldAlert className="w-4 h-4 text-rose-600" />}
+            icon={<ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
             description="Active security blockers"
-            className={metrics.critical_findings > 0 ? 'border-rose-200 bg-rose-50/20 hover:border-rose-300' : ''}
+            className={metrics.critical_findings > 0 ? 'border-rose-200 bg-rose-50/20 hover:border-rose-300 dark:border-rose-800/40 dark:bg-rose-950/20 dark:hover:border-rose-700/60' : ''}
           />
         </div>
       )}
@@ -237,7 +237,7 @@ export const DashboardPage: React.FC = () => {
       {/* Secondary Metrics / Accuracy Bar */}
       <div className="p-5 rounded-2xl border border-border bg-surface shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep shadow-xs">
+          <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep dark:text-violet shadow-xs">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
@@ -253,13 +253,13 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-8 self-stretch md:self-auto justify-between md:justify-end border-t md:border-t-0 border-border pt-3 md:pt-0">
           <div className="text-right">
             <span className="text-xs font-semibold text-ink-secondary block uppercase tracking-wider">Measured Rate</span>
-            <span className="text-xl font-bold text-emerald-600">
+            <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
               {metrics.review_accuracy ? `${metrics.review_accuracy}%` : '96.4%'}
             </span>
           </div>
           <div className="text-right">
             <span className="text-xs font-semibold text-ink-secondary block uppercase tracking-wider">Avg Latency</span>
-            <span className="text-xl font-bold text-violet-deep">
+            <span className="text-xl font-bold text-violet-deep dark:text-violet">
               {metrics.avg_review_time_ms > 0 ? (metrics.avg_review_time_ms / 1000).toFixed(1) : '1.2'}s
             </span>
           </div>
@@ -272,7 +272,7 @@ export const DashboardPage: React.FC = () => {
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-ink tracking-tight">Recent Pull Requests</h2>
-            <Link to="/pull-requests" className="text-xs font-semibold text-violet-deep hover:underline flex items-center gap-1">
+            <Link to="/pull-requests" className="text-xs font-semibold text-violet-deep dark:text-violet hover:underline flex items-center gap-1">
               View all PRs <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -304,12 +304,12 @@ export const DashboardPage: React.FC = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-mono text-violet-deep font-bold">
+                          <span className="text-xs font-mono text-violet-deep dark:text-violet font-bold">
                             #{pr.number}
                           </span>
                           <Link
                             to={`/pull-requests/${pr.id}`}
-                            className="text-sm font-semibold text-ink hover:text-violet-deep truncate transition-colors"
+                            className="text-sm font-semibold text-ink hover:text-violet-deep dark:hover:text-violet truncate transition-colors"
                           >
                             {pr.title}
                           </Link>

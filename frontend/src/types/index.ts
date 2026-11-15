@@ -196,7 +196,7 @@ export interface UserSettings {
   email_notifications: boolean
   auto_review_default: boolean
   default_severity_threshold: Severity
-  theme: 'dark'
+  theme: 'light' | 'dark' | 'system'
 }
 
 // ─── API Response Wrappers ──────────────────────────────────────────────────

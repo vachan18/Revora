@@ -231,7 +231,7 @@ export const PRDetailPage: React.FC = () => {
         <span>/</span>
         <span className="text-ink font-mono font-medium">{pr.repository.full_name}</span>
         <span>/</span>
-        <span className="text-violet-deep font-mono font-bold">#{pr.number}</span>
+        <span className="text-violet-deep dark:text-violet font-mono font-bold">#{pr.number}</span>
       </div>
 
       {/* PR Header Card */}
@@ -239,7 +239,7 @@ export const PRDetailPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-base font-mono font-bold text-violet-deep">
+              <span className="text-base font-mono font-bold text-violet-deep dark:text-violet">
                 #{pr.number}
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{pr.title}</h1>
@@ -250,8 +250,8 @@ export const PRDetailPage: React.FC = () => {
               <span>Author: <strong className="text-ink font-semibold">@{pr.author}</strong></span>
               <span>•</span>
               <span className="flex items-center gap-1.5">
-                <GitBranch className="w-3.5 h-3.5 text-violet-deep" />
-                <span className="font-mono bg-violet-soft text-violet-deep font-semibold px-2 py-0.5 rounded-md border border-violet/20">
+                <GitBranch className="w-3.5 h-3.5 text-violet-deep dark:text-violet" />
+                <span className="font-mono bg-violet-soft text-violet-deep dark:text-violet font-semibold px-2 py-0.5 rounded-md border border-violet/20">
                   {pr.source_branch}
                 </span>{' '}
                 into{' '}
@@ -296,7 +296,7 @@ export const PRDetailPage: React.FC = () => {
         {isStreaming && (
           <div className="p-4 rounded-xl bg-violet-soft/80 border border-violet/30 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-violet-deep flex items-center gap-2">
+              <span className="font-bold text-violet-deep dark:text-violet flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Real-Time Review Pipeline Streaming</span>
               </span>
@@ -305,7 +305,7 @@ export const PRDetailPage: React.FC = () => {
             {/* Progress Bar */}
             <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border">
               <div
-                className="h-full bg-violet-deep transition-all duration-300"
+                className="h-full bg-violet-deep dark:bg-violet transition-all duration-300"
                 style={{ width: `${stream.progress}%` }}
               />
             </div>
@@ -322,19 +322,19 @@ export const PRDetailPage: React.FC = () => {
         {latestReview && (
           <div className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep shrink-0 shadow-xs">
+              <div className="p-2.5 rounded-xl bg-violet-soft border border-violet/30 text-violet-deep dark:text-violet shrink-0 shadow-xs">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
                 <span className="font-bold text-ink">AI Review Status: </span>
                 <span className="text-ink-secondary">
-                  Analyzed by <span className="text-violet-deep font-mono font-bold">{latestReview.ai_model}</span> in{' '}
+                  Analyzed by <span className="text-violet-deep dark:text-violet font-mono font-bold">{latestReview.ai_model}</span> in{' '}
                   {((latestReview.duration_ms || 1200) / 1000).toFixed(1)}s
                 </span>
                 <div className="flex items-center gap-3 mt-1 text-[11px] text-ink-secondary">
-                  <span className="text-rose-700 font-bold">{latestReview.critical_count} Critical</span>
+                  <span className="text-rose-700 dark:text-rose-400 font-bold">{latestReview.critical_count} Critical</span>
                   <span>•</span>
-                  <span className="text-amber-700 font-bold">{latestReview.high_count} High</span>
+                  <span className="text-amber-700 dark:text-amber-400 font-bold">{latestReview.high_count} High</span>
                   <span>•</span>
                   <span>{findings.length} Total Findings</span>
                 </div>

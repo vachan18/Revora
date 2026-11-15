@@ -85,17 +85,17 @@ export const Sidebar: React.FC = () => {
           >
             {({ isActive }) => (
               <>
-                <span className={cn('shrink-0 transition-colors', isActive ? 'text-violet-deep' : 'text-ink-secondary group-hover:text-ink')}>
+                <span className={cn('shrink-0 transition-colors', isActive ? 'text-violet-deep dark:text-violet' : 'text-ink-secondary group-hover:text-ink')}>
                   {item.icon}
                 </span>
                 {!collapsed && <span className="truncate">{item.label}</span>}
                 {!collapsed && item.badge && (
-                  <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
                     {item.badge}
                   </span>
                 )}
                 {collapsed && (
-                  <div className="absolute left-full ml-3 px-2.5 py-1 bg-ink text-white rounded-md text-xs whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-lg">
+                  <div className="absolute left-full ml-3 px-2.5 py-1 bg-ink text-canvas rounded-md text-xs whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-lg border border-border">
                     {item.label}
                   </div>
                 )}

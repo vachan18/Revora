@@ -236,12 +236,12 @@ export const PullRequestsPage: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-violet-deep">
+                      <span className="font-mono text-xs font-bold text-violet-deep dark:text-violet">
                         #{pr.number}
                       </span>
                       <Link
                         to={`/pull-requests/${pr.id}`}
-                        className="text-sm font-bold text-ink hover:text-violet-deep transition-colors truncate"
+                        className="text-sm font-bold text-ink hover:text-violet-deep dark:hover:text-violet transition-colors truncate"
                       >
                         {pr.title}
                       </Link>
@@ -255,7 +255,7 @@ export const PullRequestsPage: React.FC = () => {
                       <span>•</span>
                       <span>Updated {formatRelativeTime(pr.updated_at)}</span>
                       <span>•</span>
-                      <span className="font-mono text-violet-deep bg-violet-soft px-2 py-0.5 rounded-md border border-violet/20 font-semibold text-[11px]">
+                      <span className="font-mono text-violet-deep dark:text-violet bg-violet-soft px-2 py-0.5 rounded-md border border-violet/20 font-semibold text-[11px]">
                         {pr.source_branch}
                       </span>
                     </div>

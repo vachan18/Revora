@@ -132,13 +132,13 @@ export const ReviewsPage: React.FC = () => {
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {matchingPR && (
-                        <span className="font-mono text-xs font-bold text-violet-deep">
+                        <span className="font-mono text-xs font-bold text-violet-deep dark:text-violet">
                           #{matchingPR.number}
                         </span>
                       )}
                       <Link
                         to={matchingPR ? `/pull-requests/${matchingPR.id}` : '#'}
-                        className="text-sm font-bold text-ink hover:text-violet-deep transition-colors truncate"
+                        className="text-sm font-bold text-ink hover:text-violet-deep dark:hover:text-violet transition-colors truncate"
                       >
                         {matchingPR ? matchingPR.title : `Review Job #${run.id.slice(0, 8)}`}
                       </Link>
