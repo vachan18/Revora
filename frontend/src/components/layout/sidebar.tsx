@@ -48,13 +48,13 @@ export const Sidebar: React.FC = () => {
     >
       {/* Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-border">
-        <NavLink to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(124,58,237,0.35)]">
+        <NavLink to="/" className="flex items-center gap-2.5 overflow-hidden group cursor-pointer" title="Back to Main Page">
+          <div className="w-8 h-8 rounded-xl bg-violet-deep flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(124,58,237,0.35)] transition-transform group-hover:scale-105">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="font-bold text-base tracking-tight text-ink leading-tight">REVORA</span>
+              <span className="font-bold text-base tracking-tight text-ink leading-tight group-hover:text-violet-deep transition-colors">REVORA</span>
               <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
             </div>
           )}
