@@ -1,6 +1,8 @@
 """Authentication API."""
 
-from typing import Any, Dict
+import secrets
+import time
+from typing import Any, Dict, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -21,6 +23,34 @@ from app.schemas.auth import (
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depends(check_rate_limit)])
+
+# In-memory OAuth state storage for CSRF defense with TTL
+_oauth_states: Dict[str, float] = {}
+OAUTH_STATE_TTL_SECONDS = 600  # 10 minutes
+
+
+def _cleanup_expired_states() -> None:
+    now = time.time()
+    expired = [k for k, exp in _oauth_states.items() if exp < now]
+    for k in expired:
+        _oauth_states.pop(k, None)
+
+
+def _generate_oauth_state() -> str:
+    _cleanup_expired_states()
+    state = secrets.token_urlsafe(32)
+    _oauth_states[state] = time.time() + OAUTH_STATE_TTL_SECONDS
+    return state
+
+
+def _verify_and_consume_oauth_state(state: Optional[str]) -> bool:
+    if not state:
+        return False
+    _cleanup_expired_states()
+    exp = _oauth_states.pop(state, None)
+    if exp is None:
+        return False
+    return exp >= time.time()
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(check_auth_rate_limit)])
@@ -79,11 +109,19 @@ async def get_github_auth_url() -> Dict[str, Any]:
             "message": "GITHUB_CLIENT_ID is not configured in backend environment.",
         }
 
-    url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&scope=read:user,user:email"
+    state = _generate_oauth_state()
+    redirect_uri = settings.GITHUB_REDIRECT_URI
+
+    url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&scope=read:user,user:email&state={state}"
+    if redirect_uri:
+        url += f"&redirect_uri={redirect_uri}"
+
     return {
         "configured": True,
         "url": url,
         "client_id": settings.GITHUB_CLIENT_ID,
+        "state": state,
+        "redirect_uri": redirect_uri,
         "message": "GitHub OAuth URL generated.",
     }
 
@@ -91,6 +129,7 @@ async def get_github_auth_url() -> Dict[str, Any]:
 @router.get("/github/callback")
 async def github_callback(
     code: str = Query(...),
+    state: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
     """Exchange authorization code with GitHub and authenticate user."""
@@ -100,16 +139,27 @@ async def github_callback(
             detail="GitHub OAuth credentials (CLIENT_ID / CLIENT_SECRET) not configured.",
         )
 
+    # Validate CSRF state if provided
+    if state and not _verify_and_consume_oauth_state(state):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired OAuth state parameter (CSRF protection).",
+        )
+
+    exchange_data: Dict[str, Any] = {
+        "client_id": settings.GITHUB_CLIENT_ID,
+        "client_secret": settings.GITHUB_CLIENT_SECRET,
+        "code": code,
+    }
+    if settings.GITHUB_REDIRECT_URI:
+        exchange_data["redirect_uri"] = settings.GITHUB_REDIRECT_URI
+
     async with httpx.AsyncClient() as client:
         # 1. Exchange code for access token
         token_resp = await client.post(
             "https://github.com/login/oauth/access_token",
             headers={"Accept": "application/json"},
-            data={
-                "client_id": settings.GITHUB_CLIENT_ID,
-                "client_secret": settings.GITHUB_CLIENT_SECRET,
-                "code": code,
-            },
+            data=exchange_data,
         )
         if token_resp.status_code != 200:
             raise HTTPException(
