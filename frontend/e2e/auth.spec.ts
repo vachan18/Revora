@@ -15,7 +15,7 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
 
     // Verify successful redirection to dashboard
     await expect(page).toHaveURL(/\/(dashboard)?/)
-    
+
     // Check localStorage token persistence
     const token = await page.evaluate(() => localStorage.getItem('revora_token'))
     expect(token).toBeTruthy()
@@ -32,5 +32,73 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
       const clearedToken = await page.evaluate(() => localStorage.getItem('revora_token'))
       expect(clearedToken).toBeNull()
     }
+  })
+
+  test('Auth Universe split-screen displays brand cosmos and interactive remediation preview', async ({ page }) => {
+    // Set large viewport to test desktop split-screen
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/auth')
+
+    // Verify brand heading in left panel
+    await expect(page.getByText('Ship better code.')).toBeVisible()
+    await expect(page.getByText('Build with confidence.')).toBeVisible()
+
+    // Verify floating PR badges
+    await expect(page.getByText('PR #128')).toBeVisible()
+    await expect(page.getByText('feature/auth-security')).toBeVisible()
+    await expect(page.getByText('PR #132')).toBeVisible()
+    await expect(page.getByText('fix/validation')).toBeVisible()
+    await expect(page.getByText('PR #135')).toBeVisible()
+
+    // Verify Security Finding Card
+    await expect(page.getByText('Security Issue Detected')).toBeVisible()
+    await expect(page.getByText('SQL injection risk in user query')).toBeVisible()
+    await expect(page.getByText('Resolved ✓')).toBeVisible()
+
+    // Test interactive "Apply Fix" toggle
+    const applyFixBtn = page.getByRole('button', { name: 'Apply Fix' })
+    await expect(applyFixBtn).toBeVisible()
+    await applyFixBtn.click()
+
+    // After applying fix, button updates to "Revert Diff" and resolved state is active
+    await expect(page.getByRole('button', { name: 'Revert Diff' })).toBeVisible()
+    await expect(page.locator('code').filter({ hasText: 'db.query' }).first()).toBeVisible()
+
+    // Revert fix
+    await page.getByRole('button', { name: 'Revert Diff' }).click()
+    await expect(page.getByRole('button', { name: 'Apply Fix' })).toBeVisible()
+  })
+
+  test('Authentication panel supports password visibility toggle, modal recovery, and sign-up mode switch', async ({ page }) => {
+    await page.goto('/auth')
+
+    // Verify Welcome back header and primary GitHub CTA
+    await expect(page.getByText('Welcome back')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible()
+
+    // Test password visibility toggle
+    const passwordInput = page.locator('#auth-password')
+    await expect(passwordInput).toHaveAttribute('type', 'password')
+
+    const toggleBtn = page.getByRole('button', { name: 'Toggle password visibility' })
+    await toggleBtn.click()
+    await expect(passwordInput).toHaveAttribute('type', 'text')
+
+    await toggleBtn.click()
+    await expect(passwordInput).toHaveAttribute('type', 'password')
+
+    // Test Forgot Password modal
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await expect(page.getByText('Password Recovery')).toBeVisible()
+    await page.getByRole('button', { name: 'Got it' }).click()
+
+    // Test Sign Up mode toggle
+    await page.getByRole('button', { name: 'Sign up' }).click()
+    await expect(page.getByText('Create an account')).toBeVisible()
+    await expect(page.locator('#auth-fullname')).toBeVisible()
+
+    // Switch back to Sign in
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByText('Welcome back')).toBeVisible()
   })
 })
