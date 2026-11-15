@@ -22,6 +22,23 @@ export const linearDarkTheme = {
   textMuted: '#8b9098',
 } as const
 
+export const mixpanelLightTheme = {
+  primary: '#A78BFA',
+  primaryDeep: '#7C3AED',
+  secondary: '#1F2023',
+  tertiary: '#6E6A7A',
+  neutral: '#FAFAFA',
+  surface: '#FFFFFF',
+  onSurface: '#1F2023',
+  error: '#FF5A5F',
+  borderSubtle: '#E7E5EE',
+  borderStrong: '#1F2023',
+  textMuted: '#6E6A7A',
+  mint: '#C4F1ED',
+  violetSoft: '#F2F0FF',
+  violetTint: '#C956FF',
+} as const
+
 export const lightTheme = {
   canvas: '#FAFAFA',
   surface: '#FFFFFF',
@@ -73,6 +90,7 @@ export const themeTokens = {
   light: lightTheme,
   dark: darkTheme,
   linearDark: linearDarkTheme,
+  mixpanelLight: mixpanelLightTheme,
 } as const
 
 export const colors = {

@@ -14,13 +14,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles = 'inline-flex items-center justify-center font-[510] rounded-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]'
 
     const variantStyles = {
-      primary: 'bg-[#E5E5E6] hover:bg-[#FFFFFF] text-[#08090A] shadow-xs active:scale-[0.98]',
-      secondary: 'bg-transparent hover:bg-white/5 text-ink border border-border hover:border-border-hover',
-      outline: 'bg-transparent hover:bg-white/5 text-ink border border-border hover:border-violet/60',
+      primary: 'bg-[#1F2023] hover:bg-[#2F3035] text-[#FFFFFF] dark:bg-[#E5E5E6] dark:hover:bg-[#FFFFFF] dark:text-[#08090A] shadow-xs active:scale-[0.98]',
+      secondary: 'bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-ink border border-border hover:border-border-hover',
+      outline: 'bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-ink border border-border hover:border-primary/60',
       ghost: 'bg-transparent hover:bg-violet-soft text-ink-secondary hover:text-ink',
       danger: 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60 dark:hover:bg-rose-950/70 shadow-xs',
       subtle: 'bg-violet-soft hover:bg-violet-soft/80 text-violet-deep dark:text-violet border border-violet/30',
-      violet: 'bg-violet-deep hover:bg-[#5E5CE6] text-white shadow-xs hover:shadow-[0_2px_12px_rgba(113,112,255,0.3)]',
+      violet: 'bg-violet-deep hover:bg-violet-deep/90 text-white shadow-xs hover:shadow-[0_2px_12px_rgba(113,112,255,0.3)]',
     }
 
     const sizeStyles = {

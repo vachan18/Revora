@@ -123,10 +123,14 @@ export const PRDetailPage: React.FC = () => {
       const reviewItems: any[] = (reviewRes as any)?.items || (reviewRes as any)?.data || []
       if (reviewItems.length > 0) {
         const top = reviewItems[0]
+        const isStalled =
+          (top.status === 'pending' || top.status === 'in_progress') &&
+          top.created_at &&
+          Date.now() - new Date(top.created_at).getTime() > 60000
         const run: ReviewRun = {
           id: top.id,
           pull_request_id: id,
-          status: top.status || 'completed',
+          status: isStalled ? 'failed' : (top.status || 'completed'),
           trigger: 'auto',
           ai_provider: top.ai_provider || 'groq',
           ai_model: top.ai_model || 'llama-3.3-70b-versatile',
@@ -369,7 +373,9 @@ export const PRDetailPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2">
-              {latestReview.critical_count > 0 ? (
+              {latestReview.status === 'failed' ? (
+                <Badge variant="error" size="md">Review Gate: FAILED</Badge>
+              ) : latestReview.critical_count > 0 ? (
                 <Badge variant="error" size="md">Review Gate: BLOCKED</Badge>
               ) : (
                 <Badge variant="success" size="md">Review Gate: PASSED</Badge>

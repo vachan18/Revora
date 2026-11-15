@@ -12,21 +12,21 @@
   --theme-ink-secondary: #6E6A7A;
   --theme-border: #E7E5EE;
   --theme-border-hover: #D1CFDB;
-  --theme-border-strong: #E5E5E6;
+  --theme-border-strong: #1F2023;
 
-  --theme-violet: #7170FF;
-  --theme-violet-deep: #7170FF;
-  --theme-violet-soft: rgba(113, 112, 255, 0.1);
-  --theme-violet-tint: #7170FF;
-  --theme-accent: #7170FF;
-  --theme-mint: #8FE5D9;
+  --theme-violet: #A78BFA;
+  --theme-violet-deep: #7C3AED;
+  --theme-violet-soft: #F2F0FF;
+  --theme-violet-tint: #C956FF;
+  --theme-accent: #C4F1ED;
+  --theme-mint: #C4F1ED;
   --theme-coral: #FF5A5F;
 
   /* Feedback Semantics */
   --theme-success: #10B981;
   --theme-warning: #F59E0B;
   --theme-error: #FF5A5F;
-  --theme-info: #7170FF;
+  --theme-info: #3B82F6;
 
   /* Shadows - Subtle and mostly tonal */
   --theme-shadow-card: 0 1px 3px 0 rgba(31, 32, 35, 0.04), 0 1px 2px -1px rgba(31, 32, 35, 0.04);
@@ -80,12 +80,13 @@
 }
 
 @theme {
-  /* Linear Dark Design System Core Tokens */
-  --color-primary: #7170FF;
-  --color-secondary: #F7F8F8;
-  --color-tertiary: #9AA0A6;
-  --color-neutral: #08090A;
+  /* Linear × Mixpanel × Sentry × GitHub Master Design System Core Tokens */
+  --color-primary: var(--theme-violet);
+  --color-secondary: var(--theme-ink);
+  --color-tertiary: var(--theme-ink-secondary);
+  --color-neutral: var(--theme-canvas);
   --color-surface: var(--theme-surface);
+  --color-surface-elevated: var(--theme-surface-elevated);
   --color-on-surface: var(--theme-ink);
   --color-canvas: var(--theme-canvas);
   --color-ink: var(--theme-ink);
@@ -96,11 +97,11 @@
   --color-border-subtle: var(--theme-border);
   --color-border-strong: var(--theme-border-strong);
   
-  --color-violet: #7170FF;
-  --color-violet-deep: #7170FF;
+  --color-violet: var(--theme-violet);
+  --color-violet-deep: var(--theme-violet-deep);
   --color-violet-soft: var(--theme-violet-soft);
-  --color-violet-tint: #7170FF;
-  --color-accent: #7170FF;
+  --color-violet-tint: var(--theme-violet-tint);
+  --color-accent: var(--theme-accent);
   --color-mint: var(--theme-mint);
   --color-coral: #FF5A5F;
 

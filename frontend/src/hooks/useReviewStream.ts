@@ -94,7 +94,11 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
   const connect = useCallback(() => {
     if (!reviewId) {
+      cleanup()
       setStatus('idle')
+      setProgress(0)
+      setStage(null)
+      setMessage('')
       return
     }
 

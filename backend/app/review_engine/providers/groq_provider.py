@@ -39,6 +39,13 @@ class GroqProvider(BaseAIProvider):
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
+        # Groq strict requirement: If response_format is json_object,
+        # at least one message must explicitly contain the word 'json'.
+        if json_mode:
+            has_json = any("json" in m["content"].lower() for m in messages)
+            if not has_json:
+                messages[0]["content"] += "\n\nOutput format must be valid JSON."
+
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",

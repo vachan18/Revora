@@ -217,10 +217,10 @@ export const PullRequestsPage: React.FC = () => {
             <button
               key={s}
               onClick={() => setSeverityFilter(key)}
-              className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'bg-surface text-ink-secondary border border-border hover:bg-violet-soft hover:text-ink'
+                  ? 'bg-[#1F2023] text-white dark:bg-[#E5E5E6] dark:text-[#08090A] shadow-xs'
+                  : 'bg-surface text-ink-secondary border border-border hover:bg-black/5 dark:hover:bg-white/5 hover:text-ink'
               }`}
             >
               {s}
@@ -232,7 +232,7 @@ export const PullRequestsPage: React.FC = () => {
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-5 rounded-2xl border border-border bg-surface space-y-2.5 shadow-card">
+            <div key={i} className="p-5 rounded-[9px] border border-border bg-surface space-y-2.5 shadow-card">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-1/2" />
             </div>

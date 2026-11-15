@@ -20,9 +20,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className,
 }) => {
   return (
-    <div className={cn('flex flex-col items-center justify-center p-12 text-center border border-dashed border-border rounded-2xl bg-surface shadow-xs', className)}>
+    <div className={cn('flex flex-col items-center justify-center p-12 text-center border border-dashed border-border rounded-[9px] bg-surface shadow-xs', className)}>
       {icon && (
-        <div className="w-14 h-14 rounded-full bg-violet-soft border border-violet/30 flex items-center justify-center text-violet-deep mb-4 shadow-xs">
+        <div className="w-14 h-14 rounded-full bg-violet-soft border border-violet/30 flex items-center justify-center text-violet-deep dark:text-violet mb-4 shadow-xs">
           {icon}
         </div>
       )}
