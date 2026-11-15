@@ -18,7 +18,7 @@ export function getSystemTheme(): ResolvedTheme {
 }
 
 export function getStoredTheme(): Theme {
-  if (typeof window === 'undefined') return 'system'
+  if (typeof window === 'undefined') return 'dark'
   try {
     const item = localStorage.getItem(STORAGE_KEY)
     if (item === 'light' || item === 'dark' || item === 'system') {
@@ -27,7 +27,7 @@ export function getStoredTheme(): Theme {
   } catch {
     // localStorage might be unavailable/restricted
   }
-  return 'system'
+  return 'dark'
 }
 
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined)

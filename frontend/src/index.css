@@ -2,7 +2,7 @@
 
 /* ─── Base Palette & CSS Custom Properties ───────────────────────────────────── */
 :root {
-  /* Light Theme (Mixpanel Modern Foundation) */
+  /* Light Theme (Clean High-Contrast Pairing) */
   --theme-canvas: #FAFAFA;
   --theme-surface: #FFFFFF;
   --theme-surface-elevated: #FFFFFF;
@@ -12,26 +12,27 @@
   --theme-ink-secondary: #6E6A7A;
   --theme-border: #E7E5EE;
   --theme-border-hover: #D1CFDB;
+  --theme-border-strong: #E5E5E6;
 
-  --theme-violet: #A78BFA;
-  --theme-violet-deep: #7C3AED;
-  --theme-violet-soft: #F2F0FF;
-  --theme-violet-tint: #C956FF;
-  --theme-accent: #C4F1ED;
-  --theme-mint: #C4F1ED;
+  --theme-violet: #7170FF;
+  --theme-violet-deep: #7170FF;
+  --theme-violet-soft: rgba(113, 112, 255, 0.1);
+  --theme-violet-tint: #7170FF;
+  --theme-accent: #7170FF;
+  --theme-mint: #8FE5D9;
   --theme-coral: #FF5A5F;
 
   /* Feedback Semantics */
   --theme-success: #10B981;
   --theme-warning: #F59E0B;
   --theme-error: #FF5A5F;
-  --theme-info: #3B82F6;
+  --theme-info: #7170FF;
 
-  /* Shadows */
+  /* Shadows - Subtle and mostly tonal */
   --theme-shadow-card: 0 1px 3px 0 rgba(31, 32, 35, 0.04), 0 1px 2px -1px rgba(31, 32, 35, 0.04);
-  --theme-shadow-elevated: 0 10px 25px -3px rgba(31, 32, 35, 0.08), 0 4px 6px -2px rgba(31, 32, 35, 0.04);
-  --theme-shadow-glow: 0 0 24px rgba(167, 139, 250, 0.25);
-  --theme-shadow-glow-tint: 0 0 32px rgba(201, 86, 255, 0.15);
+  --theme-shadow-elevated: 0 10px 25px -3px rgba(31, 32, 35, 0.08);
+  --theme-shadow-glow: 0 0 16px rgba(113, 112, 255, 0.15);
+  --theme-shadow-glow-tint: 0 0 24px rgba(113, 112, 255, 0.1);
 
   /* Scrollbar */
   --theme-scrollbar-track: #FAFAFA;
@@ -40,22 +41,24 @@
 
 .dark,
 [data-theme="dark"] {
-  /* Dark Theme (Mixpanel Modern Dark Mode) */
-  --theme-canvas: #111116;
-  --theme-surface: #191920;
-  --theme-surface-elevated: #22222B;
-  --theme-surface-hover: #22222C;
-  --theme-surface-active: #2B2A38;
-  --theme-ink: #F4F2F8;
-  --theme-ink-secondary: #AAA5B8;
-  --theme-border: #34313F;
-  --theme-border-hover: #484457;
+  /* Linear Dark Design System (design.md) */
+  --theme-canvas: #08090A;
+  --theme-surface: #0F1011;
+  --theme-surface-elevated: #151618;
+  --theme-surface-hover: #161719;
+  --theme-surface-active: #1E1F22;
+  --theme-ink: #F7F8F8;
+  --theme-ink-secondary: #8B9098;
+  --theme-tertiary: #9AA0A6;
+  --theme-border: #ffffff14;
+  --theme-border-hover: #ffffff24;
+  --theme-border-strong: #E5E5E6;
 
-  --theme-violet: #A78BFA;
-  --theme-violet-deep: #8B5CF6;
-  --theme-violet-soft: rgba(167, 139, 250, 0.12);
-  --theme-violet-tint: #C956FF;
-  --theme-accent: #8FE5D9;
+  --theme-violet: #7170FF;
+  --theme-violet-deep: #7170FF;
+  --theme-violet-soft: rgba(113, 112, 255, 0.12);
+  --theme-violet-tint: #7170FF;
+  --theme-accent: #7170FF;
   --theme-mint: #8FE5D9;
   --theme-coral: #FF5A5F;
 
@@ -63,38 +66,43 @@
   --theme-success: #10B981;
   --theme-warning: #F59E0B;
   --theme-error: #FF5A5F;
-  --theme-info: #3B82F6;
+  --theme-info: #7170FF;
 
-  /* Restrained Dark Shadows */
+  /* Linear Subtle Tonal Shadows */
   --theme-shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
-  --theme-shadow-elevated: 0 12px 30px -4px rgba(0, 0, 0, 0.6), 0 4px 8px -2px rgba(0, 0, 0, 0.4);
-  --theme-shadow-glow: 0 0 24px rgba(167, 139, 250, 0.2);
-  --theme-shadow-glow-tint: 0 0 32px rgba(201, 86, 255, 0.12);
+  --theme-shadow-elevated: 0 10px 25px -4px rgba(0, 0, 0, 0.6);
+  --theme-shadow-glow: 0 0 16px rgba(113, 112, 255, 0.15);
+  --theme-shadow-glow-tint: 0 0 24px rgba(113, 112, 255, 0.1);
 
   /* Scrollbar */
-  --theme-scrollbar-track: #111116;
-  --theme-scrollbar-thumb: #34313F;
+  --theme-scrollbar-track: #08090A;
+  --theme-scrollbar-thumb: #2B2C2E;
 }
 
 @theme {
-  /* Mixpanel Modern Design System Core Colors */
+  /* Linear Dark Design System Core Tokens */
+  --color-primary: #7170FF;
+  --color-secondary: #F7F8F8;
+  --color-tertiary: #9AA0A6;
+  --color-neutral: #08090A;
+  --color-surface: var(--theme-surface);
+  --color-on-surface: var(--theme-ink);
+  --color-canvas: var(--theme-canvas);
   --color-ink: var(--theme-ink);
   --color-ink-secondary: var(--theme-ink-secondary);
-  --color-canvas: var(--theme-canvas);
-  --color-surface: var(--theme-surface);
-  --color-surface-elevated: var(--theme-surface-elevated);
-  --color-surface-hover: var(--theme-surface-hover);
-  --color-surface-active: var(--theme-surface-active);
+  --color-text-muted: var(--theme-ink-secondary);
   --color-border: var(--theme-border);
   --color-border-hover: var(--theme-border-hover);
+  --color-border-subtle: var(--theme-border);
+  --color-border-strong: var(--theme-border-strong);
   
-  --color-violet: var(--theme-violet);
-  --color-violet-deep: var(--theme-violet-deep);
+  --color-violet: #7170FF;
+  --color-violet-deep: #7170FF;
   --color-violet-soft: var(--theme-violet-soft);
-  --color-violet-tint: var(--theme-violet-tint);
-  --color-accent: var(--theme-accent);
+  --color-violet-tint: #7170FF;
+  --color-accent: #7170FF;
   --color-mint: var(--theme-mint);
-  --color-coral: var(--theme-coral);
+  --color-coral: #FF5A5F;
 
   /* Semantic Feedback */
   --color-success: var(--theme-success);
@@ -106,29 +114,30 @@
   --color-severity-critical: #FF5A5F;
   --color-severity-high: #F97316;
   --color-severity-medium: #F59E0B;
-  --color-severity-low: #3B82F6;
+  --color-severity-low: #7170FF;
   --color-severity-info: var(--theme-ink-secondary);
 
   /* Backward compatibility aliases */
   --color-midnight: var(--theme-canvas);
   --color-deep-navy: var(--theme-surface);
-  --color-electric-violet: var(--theme-violet-deep);
-  --color-purple-highlight: var(--theme-violet);
+  --color-electric-violet: #7170FF;
+  --color-purple-highlight: #7170FF;
   --color-muted: var(--theme-ink-secondary);
+  --color-chip: #1A1B1D;
 
-  /* Typography */
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+  /* Typography (Inter Variable & Berkeley Mono / JetBrains Mono) */
+  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Berkeley Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
 
-  /* Border Radii */
+  /* Border Radii - Linear Disciplined Curves */
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
   --radius-full: 9999px;
 
-  /* Restrained SaaS Shadows */
+  /* Linear Tonal Depth */
   --shadow-card: var(--theme-shadow-card);
   --shadow-elevated: var(--theme-shadow-elevated);
   --shadow-glow: var(--theme-shadow-glow);
