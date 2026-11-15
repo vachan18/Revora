@@ -14,7 +14,9 @@ These rules must be followed at all times. Do not begin the next phase until the
   - **CI/CD Status**: Automated GitHub Actions status (`✅ Passed`).
 - **Manual User Merge Only:** The agent must **NEVER** merge the Pull Request automatically (do not run `gh pr merge`, do not call GitHub merge APIs, and do not merge locally into `main`). Only the **USER** can manually press the Merge button on GitHub. The agent must raise the PR, verify that all CI/CD checks pass, provide the PR link to the user, and wait for the user's manual merge.
 - **Pass all checks before merging:** The PR must pass all CI/CD pipelines, automated tests, and linters before merging into `main`.
-- **Merge Conflicts Resolution:** If any merge conflicts arise, the agent must resolve them cleanly on the feature branch.
+- **Post-PR CI Verification & Mandatory Merge Conflict Resolution:** Immediately after raising any Pull Request, the agent MUST:
+  1. Monitor and confirm that all remote CI/CD workflows, automated unit/integration tests, linters, and security checks succeed with a 100% green passing report.
+  2. Actively verify PR mergeability (`gh pr view <PR> --json mergeable`). If ANY merge conflicts arise with the base branch (`main`) at any point, the agent MUST immediately fetch `origin/main`, merge cleanly on the feature branch, resolve all conflict markers correctly, re-run full testing suites to guarantee zero regressions, and push the resolution until GitHub confirms the PR is 100% mergeable and all checks pass.
 
 ---
 
@@ -47,3 +49,4 @@ Before proceeding to the next phase, perform a complete verification of the curr
 > **Never ask the user to manually raise a PR — the agent must always create the PR directly.**
 > **Never merge a PR automatically — only the USER can manually press Merge on GitHub.**
 > **Never push directly to `main` — always create a feature branch, raise a PR, and verify checks first.**
+> **After raising a PR, confirm all remote CI checks succeed and immediately resolve any merge conflicts on the feature branch until the PR is confirmed mergeable.**
