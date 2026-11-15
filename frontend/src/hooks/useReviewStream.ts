@@ -72,6 +72,11 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectAttemptRef = useRef<number>(0)
   const connectRef = useRef<() => void>(() => {})
+  const statusRef = useRef<StreamStatus>(status)
+
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
 
   const cleanup = useCallback(() => {
     if (eventSourceRef.current) {
@@ -175,7 +180,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
       es.onerror = () => {
         // If already completed or explicitly closed, ignore
-        if (status === 'completed') return
+        if (statusRef.current === 'completed') return
 
         if (reconnectAttemptRef.current < 3) {
           reconnectAttemptRef.current += 1
@@ -195,7 +200,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
       setStatus('failed')
       setError(err instanceof Error ? err.message : 'Failed to establish event stream')
     }
-  }, [reviewId, cleanup, status])
+  }, [reviewId, cleanup])
 
   useEffect(() => {
     connectRef.current = connect

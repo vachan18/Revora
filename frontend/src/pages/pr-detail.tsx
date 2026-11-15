@@ -129,8 +129,8 @@ export const PRDetailPage: React.FC = () => {
           pull_request_id: id,
           status: top.status || 'completed',
           trigger: 'auto',
-          ai_provider: 'gemini',
-          ai_model: 'gemini-2.5-pro',
+          ai_provider: top.ai_provider || 'groq',
+          ai_model: top.ai_model || 'llama-3.3-70b-versatile',
           started_at: top.created_at,
           completed_at: top.updated_at,
           duration_ms: top.duration_ms || 1200,
@@ -181,8 +181,10 @@ export const PRDetailPage: React.FC = () => {
   }, [loadPRDetails])
 
   useEffect(() => {
-    if (activeStreamId && (stream.status === 'completed' || stream.status === 'failed')) {
-      setActiveStreamId(null)
+    if (stream.status === 'completed' || stream.status === 'failed') {
+      if (activeStreamId) {
+        setActiveStreamId(null)
+      }
       loadPRDetails()
     }
   }, [activeStreamId, stream.status, loadPRDetails])
