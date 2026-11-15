@@ -34,11 +34,18 @@ Before proceeding to the next phase, perform a complete verification of the curr
 2. **Run all relevant tests:** Execute unit tests, integration tests, and linters across the project (frontend, backend, etc.).
 3. **Identify and fix errors:** Resolve any test failures, compile errors, type check errors, or linting issues before moving forward.
 4. **Check the acceptance criteria:** Verify that all phase requirements and deliverables match the established acceptance criteria.
-5. **Update the relevant GitHub issues:** Keep issues up to date with progress, linked commits, and closing keywords when complete.
+5. **Assign and update GitHub issues:** Any ticket, parent issue, or sub-issue that is worked on or being closed MUST be assigned to the user (`vachan18`). Always ensure `vachan18` is added as an assignee (`gh issue edit <number> --add-assignee vachan18`). Keep issues up to date with progress, linked commits, and closing keywords when complete.
 6. **Update the GitHub Project board:** Move relevant cards and task items to their appropriate status columns (In Progress, In Review, Done).
 7. **Update project documentation:** Ensure READMEs, architectural docs, API specs, and phase logs reflect the changes made.
 8. **Summarize completed and incomplete work:** Provide a clear summary detailing what was accomplished and what remains pending.
 9. **Automatically Raise PR & Verify CI:** The agent automatically creates the PR and verifies all automated CI checks pass.
+
+---
+
+## Strict Ticket & Sub-Issue Assignment Policy
+
+- **Mandatory User Assignment:** All tickets, feature requests, bugs, tasks, and sub-issues worked on or closed by the agent must be assigned to `vachan18`.
+- **Assignment at Inception and Closure:** When starting or actively working on any ticket or sub-issue, the agent must ensure it is assigned to `vachan18`. When completing and closing the ticket, the agent must verify that `vachan18` remains assigned. Never close or mark a ticket as done without `vachan18` assigned.
 
 ---
 
