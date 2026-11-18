@@ -222,6 +222,14 @@ In Phase 9, REVORA operates strictly across **two** active environments. Product
 
 ---
 
-## 10. License
+## 10. Contributor Rules
+
+All maintainers, contributors, reviewers, Copilot sessions, and coding agents must follow the canonical [CLAUDE.md](./CLAUDE.md) engineering and workflow rules. The [CONTRIBUTING.md](./CONTRIBUTING.md) guide summarizes the human contribution workflow, and [AGENTS.md](./AGENTS.md) plus [.github/copilot-instructions.md](./.github/copilot-instructions.md) provide tool-specific entry points.
+
+Pull requests may only be merged manually by a human person. Automated tools must not merge pull requests or push directly to `main`.
+
+---
+
+## 11. License
 
 This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
