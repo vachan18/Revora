@@ -134,6 +134,21 @@ When testing finds an issue:
 
 Never hide, ignore, or soften test failures.
 
+## Bug-Closing Ritual
+
+Before closing any bug ticket, verify and document all of the following:
+
+1. The fix is implemented and merged.
+2. The root cause is understood and captured briefly.
+3. Acceptance criteria and expected behavior are verified.
+4. A regression check covers surrounding functionality.
+5. Testing is completed in the appropriate environment: local, development, UAT, production, or the environment applicable to the bug.
+6. Evidence is attached when available, such as a screenshot, recording, test log, or command result.
+7. Release and changelog impact is considered.
+8. Any follow-up work is created as separate tickets rather than left hidden inside the bug ticket.
+
+A bug may be closed only after a final review confirms that every applicable item above is complete. Never close a bug based only on code implementation or PR creation.
+
 ## 10. Git and Branch Management
 
 - Never commit or push directly to `main` or `master`.

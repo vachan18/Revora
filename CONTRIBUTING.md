@@ -74,3 +74,5 @@ Example:
 8. Do not run `gh pr merge`, call a merge API, or merge locally into `main`.
 9. Wait for the repository owner/user to review and explicitly authorize each specific merge.
 10. After an authorized merge, verify the issue closure and move the GitHub Project ticket to Done.
+
+Before closing a bug, complete the bug-closing ritual documented in [CLAUDE.md](./CLAUDE.md): fix merged, root cause captured, acceptance criteria verified, surrounding regression checked, appropriate environment tested, evidence attached when available, release/changelog impact considered, and follow-up work separated into tickets.

@@ -7,3 +7,5 @@ These rules apply to every person and agent working in REVORA, including maintai
 Do not create a second, conflicting rule set. If instructions in another file differ from [CLAUDE.md](./CLAUDE.md), stop and follow the canonical file unless the user gives a task-specific override.
 
 Only a human person may merge a pull request. Never click Merge, run `gh pr merge`, call a merge API, or merge locally into `main`; wait for the user's explicit authorization to do each specific merge.
+
+Before closing a bug, verify and document: merge/completion, root cause, acceptance criteria, surrounding regression coverage, applicable environment testing, evidence, release/changelog impact, and any separate follow-up tickets.
