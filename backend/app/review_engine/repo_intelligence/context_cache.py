@@ -1,8 +1,9 @@
 """Incremental PR Context Caching and Differential AST Analysis (Issue #60)."""
 
+import hashlib
 import json
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from app.core.config import settings
 from app.core.logging import logger

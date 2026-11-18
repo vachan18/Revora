@@ -1,6 +1,7 @@
 """Tests for Issue #59: Semantic Finding Deduplication via Text Embeddings & Similarity Clustering."""
 
 import time
+import pytest
 
 from app.review_engine.deduplication import LightweightEmbeddingEngine, SemanticDeduplicator
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity

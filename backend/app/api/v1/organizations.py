@@ -11,6 +11,7 @@ from app.core.exceptions import PermissionDeniedError
 from app.core.security import Role
 from app.schemas.auth import UserSession
 from app.schemas.organization import (
+    OrganizationCreate,
     OrganizationInvitationCreate,
     OrganizationInvitationRead,
     OrganizationMemberRead,

@@ -7,7 +7,7 @@ import zlib
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.core.logging import logger
-from app.review_engine.schemas import EngineFinding
+from app.review_engine.schemas import EngineFinding, Severity
 
 STOP_WORDS: Set[str] = {
     "a", "an", "the", "in", "is", "at", "of", "on", "and", "or", "for", "with",

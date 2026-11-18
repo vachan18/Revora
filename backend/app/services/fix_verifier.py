@@ -3,10 +3,11 @@
 import ast
 import re
 from dataclasses import dataclass, field
-from typing import List
+from typing import Dict, List, Optional
 
 from app.core.logging import logger
 from app.review_engine.static.rules.secret_rules import SECRET_PATTERNS
+from app.review_engine.static.rules.bandit_rules import BANDIT_RULES
 
 
 @dataclass
@@ -66,7 +67,7 @@ class FixVerifier:
         # 2. Static Analysis Re-Scan: Secrets
         for item in SECRET_PATTERNS:
             if isinstance(item, tuple):
-                pattern, title = item[1], item[2]
+                rule_id, pattern, title = item[0], item[1], item[2]
             elif isinstance(item, dict):
                 pattern = item.get("pattern", "")
                 title = item.get("title", "Secret")

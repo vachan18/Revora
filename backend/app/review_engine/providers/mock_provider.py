@@ -111,29 +111,8 @@ class MockAIProvider(BaseAIProvider):
                 "remediation_snippet": "cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))"
             })
 
-        if "httpx" in prompt.lower() and "client.get(url)" in prompt.lower():
-            findings.append({
-                "category": "security",
-                "severity": "high",
-                "file_path": self._extract_first_file(prompt),
-                "line_start": self._extract_first_line(prompt, default=14),
-                "line_end": self._extract_first_line(prompt, default=14),
-                "title": "Server-Side Request Forgery",
-                "description": "An externally supplied URL is requested without destination validation.",
-                "technical_evidence": "httpx client requests the caller-provided url directly.",
-                "potential_impact": "Internal network services or cloud metadata endpoints may be accessed.",
-                "suggested_remediation": "Validate URL scheme and resolved destination against an SSRF deny policy.",
-                "confidence_score": 0.97,
-                "validation_status": "validated",
-                "remediation_snippet": "validated_url = validate_url_ssrf_safe(url)\nreturn await client.get(validated_url)"
-            })
-
         # Check for simulated performance issues
-        if (
-            "n+1" in prompt.lower()
-            or ("for item in" in prompt.lower() and "query" in prompt.lower())
-            or ("for user in" in prompt.lower() and ("db.query" in prompt.lower() or "db.execute" in prompt.lower()))
-        ):
+        if "n+1" in prompt.lower() or ("for item in" in prompt.lower() and "query" in prompt.lower()) or ("for user in" in prompt.lower() and "db.query" in prompt.lower()):
             findings.append({
                 "category": "performance",
                 "severity": "medium",
@@ -150,12 +129,7 @@ class MockAIProvider(BaseAIProvider):
                 "remediation_snippet": "records = db.query(Item).filter(Item.id.in_(item_ids)).all()"
             })
 
-        if (
-            "+= line" in prompt
-            or "output_text +=" in prompt
-            or "payload += str(r)" in prompt.lower()
-            or "string concatenation" in prompt.lower()
-        ):
+        if "+= line" in prompt or "output_text +=" in prompt or "string concatenation" in prompt.lower():
             findings.append({
                 "category": "performance",
                 "severity": "medium",
@@ -173,12 +147,7 @@ class MockAIProvider(BaseAIProvider):
             })
 
         # Check for simulated code quality issues
-        if (
-            "process_all_orders" in prompt
-            or "complex function" in prompt.lower()
-            or "too many branches" in prompt.lower()
-            or ("except exception" in prompt.lower() and "pass" in prompt.lower())
-        ):
+        if "process_all_orders" in prompt or "complex function" in prompt.lower() or "too many branches" in prompt.lower():
             findings.append({
                 "category": "code_quality",
                 "severity": "low",

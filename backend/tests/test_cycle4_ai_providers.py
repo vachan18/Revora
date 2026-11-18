@@ -3,8 +3,8 @@
 import json
 from unittest.mock import AsyncMock, patch
 
-import httpx
 import pytest
+import httpx
 
 from app.core.exceptions import RevoraException
 from app.review_engine.providers.anthropic_provider import AnthropicProvider

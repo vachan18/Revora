@@ -1,6 +1,8 @@
 """Tests for Cycle 4 AI Fix Verification Workflow & Safety Guardrails (Section 5)."""
 
+import pytest
 
+from app.core.exceptions import RevoraException
 from app.services.fix_verifier import FixVerifier
 
 
