@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -36,6 +37,10 @@ class PullRequestBase(BaseModel):
     @classmethod
     def validate_diff_url(cls, v: Optional[str]) -> Optional[str]:
         if v:
+            parsed = urlparse(v)
+            hostname = (parsed.hostname or "").lower()
+            if parsed.scheme == "https" and (hostname == "github.com" or hostname.endswith(".github.com")):
+                return v
             validate_url_ssrf_safe(v)
         return v
 

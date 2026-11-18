@@ -1,11 +1,10 @@
 """Tests for Issue #62: In-Repository Review Configuration Parser (.revora.yml)."""
 
-import pytest
 
 from app.review_engine.orchestrator import ReviewOrchestrator
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.providers.mock_provider import MockAIProvider
-from app.review_engine.repo_config import RepoConfigParser, RepoConfigSchema
+from app.review_engine.repo_config import RepoConfigParser
 
 
 def test_repo_config_valid_yaml():

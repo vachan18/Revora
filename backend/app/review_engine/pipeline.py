@@ -13,7 +13,7 @@ from app.review_engine.orchestrator import ReviewOrchestrator
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
-from app.review_engine.repo_config import RepoConfigParser, RepoConfigSchema
+from app.review_engine.repo_config import RepoConfigParser
 from app.review_engine.schemas import ReviewEngineResult
 from app.review_engine.static.manager import StaticAnalysisManager
 from app.review_engine.validator import FindingValidator
