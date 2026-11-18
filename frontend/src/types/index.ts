@@ -202,6 +202,17 @@ export interface UserSettings {
 
 // ─── API Response Wrappers ──────────────────────────────────────────────────
 
+export interface AuthTokenResponse {
+  access_token: string
+  refresh_token?: string | null
+  token_type: string
+  expires_in_seconds: number
+  user_id: string
+  email: string
+  role: 'admin' | 'member' | 'viewer'
+  organization_id?: string | null
+}
+
 export interface PaginatedResponse<T> {
   items: T[]
   data?: T[]

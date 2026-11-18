@@ -2,6 +2,19 @@ import { test, expect } from '@playwright/test'
 
 test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
   test('User can switch theme via UI toggle and settings, persisting across reload', async ({ page }) => {
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ user_id: 'user-1', email: 'developer@revora.ai', role: 'member' }),
+      })
+    })
+
+    await page.goto('/login')
+    await page.evaluate(() => {
+      localStorage.setItem('revora_token', 'test-e2e-session-token')
+    })
+
     // Navigate to landing or dashboard
     await page.goto('/')
 

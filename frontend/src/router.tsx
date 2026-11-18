@@ -14,6 +14,7 @@ import { AISettingsPage } from '@/pages/ai-settings'
 import { ReviewsPage } from '@/pages/reviews'
 import { SettingsPage } from '@/pages/settings'
 import { NotFoundPage } from '@/pages/not-found'
+import { ProtectedRoute } from '@/components/protected-route'
 
 export const router = createBrowserRouter([
   {
@@ -29,43 +30,48 @@ export const router = createBrowserRouter([
     element: <AuthPage />,
   },
   {
-    element: <AppLayout />,
+    element: <ProtectedRoute />,
     children: [
       {
-        path: '/dashboard',
-        element: <DashboardPage />,
-      },
-      {
-        path: '/repositories',
-        element: <RepositoriesPage />,
-      },
-      {
-        path: '/pull-requests',
-        element: <PullRequestsPage />,
-      },
-      {
-        path: '/pull-requests/:id',
-        element: <PRDetailPage />,
-      },
-      {
-        path: '/security',
-        element: <SecurityPage />,
-      },
-      {
-        path: '/analytics',
-        element: <AnalyticsPage />,
-      },
-      {
-        path: '/reviews',
-        element: <ReviewsPage />,
-      },
-      {
-        path: '/settings/ai',
-        element: <AISettingsPage />,
-      },
-      {
-        path: '/settings',
-        element: <SettingsPage />,
+        element: <AppLayout />,
+        children: [
+          {
+            path: '/dashboard',
+            element: <DashboardPage />,
+          },
+          {
+            path: '/repositories',
+            element: <RepositoriesPage />,
+          },
+          {
+            path: '/pull-requests',
+            element: <PullRequestsPage />,
+          },
+          {
+            path: '/pull-requests/:id',
+            element: <PRDetailPage />,
+          },
+          {
+            path: '/security',
+            element: <SecurityPage />,
+          },
+          {
+            path: '/analytics',
+            element: <AnalyticsPage />,
+          },
+          {
+            path: '/reviews',
+            element: <ReviewsPage />,
+          },
+          {
+            path: '/settings/ai',
+            element: <AISettingsPage />,
+          },
+          {
+            path: '/settings',
+            element: <SettingsPage />,
+          },
+        ],
       },
     ],
   },

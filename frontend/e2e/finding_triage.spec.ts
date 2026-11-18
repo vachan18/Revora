@@ -2,7 +2,14 @@ import { test, expect } from '@playwright/test'
 
 test.describe('Flow 4: Finding Triage & AI Fix Proposal', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ user_id: 'user-1', email: 'developer@revora.ai', role: 'member' }),
+      })
+    })
+    await page.goto('/login')
     await page.evaluate(() => {
       localStorage.setItem('revora_token', 'test-e2e-session-token')
     })

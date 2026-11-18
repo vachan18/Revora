@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   ExternalLink,
@@ -13,13 +13,12 @@ import {
   Sparkles,
   Zap,
   CheckCircle2,
-  Play,
   Wand2,
 } from 'lucide-react'
 import { GithubFilledIcon, RevoraLogoMark } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { apiClient } from '@/services/api'
+import { apiClient, ApiClientError, authApi } from '@/services/api'
 import {
   PR_CARDS,
   SECURITY_FINDING,
@@ -28,6 +27,7 @@ import {
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const prefersReducedMotion = useReducedMotion()
 
@@ -52,13 +52,14 @@ export const AuthPage: React.FC = () => {
     const token = searchParams.get('token')
     if (token) {
       apiClient.setToken(token)
-      localStorage.setItem('revora_token', token)
       setAuthSuccess(true)
       setTimeout(() => {
-        navigate('/dashboard')
+        const destination =
+          (location.state as { from?: string } | null)?.from || '/dashboard'
+        navigate(destination, { replace: true })
       }, 700)
     }
-  }, [searchParams, navigate])
+  }, [searchParams, navigate, location.state])
 
   const handleGitHubLogin = async () => {
     setLoading(true)
@@ -77,7 +78,7 @@ export const AuthPage: React.FC = () => {
     }
   }
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
 
@@ -87,21 +88,28 @@ export const AuthPage: React.FC = () => {
     }
 
     setLoading(true)
-    const token = `session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
-    apiClient.setToken(token)
-    localStorage.setItem('revora_token', token)
-    setAuthSuccess(true)
-    setTimeout(() => {
-      navigate('/dashboard')
-    }, 400)
-  }
+    try {
+      const result =
+        authMode === 'signin'
+          ? await authApi.login(email, password)
+          : await authApi.register(email, password, fullName)
 
-  const handleContinueAsDemo = () => {
-    const sessionToken = `demo_session_${Date.now()}`
-    apiClient.setToken(sessionToken)
-    localStorage.setItem('revora_token', sessionToken)
-    setIsConfigModalOpen(false)
-    navigate('/dashboard')
+      apiClient.setToken(result.access_token)
+      setAuthSuccess(true)
+      const destination =
+        (location.state as { from?: string } | null)?.from || '/dashboard'
+      setTimeout(() => {
+        navigate(destination, { replace: true })
+      }, 400)
+    } catch (error) {
+      setFormError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Unable to sign in. Please try again.',
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -719,14 +727,12 @@ export const AuthPage: React.FC = () => {
 
           <div className="space-y-2.5 pt-2">
             <Button
-              onClick={handleContinueAsDemo}
+              onClick={() => setIsConfigModalOpen(false)}
               variant="primary"
               size="md"
               className="w-full justify-between bg-violet-600 hover:bg-violet-500 text-white border-violet-600 shadow-md"
-              rightIcon={<Play className="w-4 h-4" />}
             >
-              <span>Continue in Workspace Mode</span>
-              <span className="text-xs opacity-80 font-normal">Explore full UI</span>
+              <span>Return to Email Sign-In</span>
             </Button>
 
             <a

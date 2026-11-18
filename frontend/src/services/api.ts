@@ -16,6 +16,7 @@ import type {
   FixProposal,
   User,
   ChangedFile,
+  AuthTokenResponse,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -100,6 +101,12 @@ class ApiClient {
 
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
+      if (response.status === 401) {
+        this.clearToken()
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('revora:unauthorized'))
+        }
+      }
       const error: ApiError = await response.json().catch(() => ({
         detail: response.statusText,
         status_code: response.status,
@@ -176,6 +183,20 @@ export class ApiClientError extends Error {
 export const apiClient = new ApiClient(API_BASE_URL)
 
 // ─── Typed API Endpoints ────────────────────────────────────────────────────
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    apiClient.post<AuthTokenResponse>('/auth/login', { email, password }),
+  register: (email: string, password: string, fullName?: string) =>
+    apiClient.post<AuthTokenResponse>('/auth/register', {
+      email,
+      password,
+      full_name: fullName || undefined,
+    }),
+  logout: () => apiClient.post<{ message: string }>('/auth/logout'),
+  getSession: () =>
+    apiClient.get<{ user_id: string; email: string; role: string; organization_id?: string | null }>('/auth/me'),
+}
 
 export const userApi = {
   getMe: () => apiClient.get<User>('/users/me'),
