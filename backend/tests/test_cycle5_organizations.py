@@ -3,15 +3,13 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
-from app.models.organization import Organization
+from app.core.exceptions import ConflictError, ValidationError
 from app.models.repository import Repository
 from app.models.user import User
 from app.schemas.organization import (
     OrganizationCreate,
     OrganizationInvitationCreate,
     OrganizationMemberUpdate,
-    OrganizationUpdate,
 )
 from app.services.organization_service import OrganizationService
 

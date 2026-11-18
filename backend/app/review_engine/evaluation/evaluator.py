@@ -2,13 +2,12 @@
 
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import List, Optional
 
-from app.core.logging import logger
 from app.review_engine.evaluation.dataset import EVALUATION_DATASET, EvalDiffTestCase
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.base import BaseAIProvider
-from app.review_engine.schemas import EngineFinding, ReviewEngineResult
+from app.review_engine.schemas import ReviewEngineResult
 
 
 @dataclass

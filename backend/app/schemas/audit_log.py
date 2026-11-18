@@ -1,7 +1,7 @@
 """Audit Log Pydantic Schemas (Cycle 5, Section 2)."""
 
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 

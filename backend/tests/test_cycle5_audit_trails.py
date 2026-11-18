@@ -1,11 +1,11 @@
 """Tests for Cycle 5 Audit Trails & Secret Sanitization (Section 2)."""
 
 import json
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.organization import Organization
-from app.models.user import User
 from app.services.audit_service import AuditService, sanitize_audit_details
 
 

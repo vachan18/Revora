@@ -1,10 +1,9 @@
 """Multi-Provider Dynamic Failover and Circuit Breaker Engine (Issue #58)."""
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable, Dict, List, Optional
 
 from app.core.exceptions import RevoraException
 from app.core.logging import logger
