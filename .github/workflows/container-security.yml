@@ -3,38 +3,8 @@ name: "Container Security Scanning"
 on:
   push:
     branches: [ "main" ]
-    paths:
-      - 'backend/Dockerfile'
-      - 'frontend/Dockerfile'
-      - 'backend/.dockerignore'
-      - 'frontend/.dockerignore'
-      - 'backend/app/**'
-      - 'backend/tests/**'
-      - 'backend/pyproject.toml'
-      - 'backend/requirements*.txt'
-      - 'frontend/src/**'
-      - 'frontend/e2e/**'
-      - 'frontend/package*.json'
-      - 'infrastructure/**'
-      - '.github/workflows/container-security.yml'
-      - '.trivyignore'
   pull_request:
     branches: [ "main" ]
-    paths:
-      - 'backend/Dockerfile'
-      - 'frontend/Dockerfile'
-      - 'backend/.dockerignore'
-      - 'frontend/.dockerignore'
-      - 'backend/app/**'
-      - 'backend/tests/**'
-      - 'backend/pyproject.toml'
-      - 'backend/requirements*.txt'
-      - 'frontend/src/**'
-      - 'frontend/e2e/**'
-      - 'frontend/package*.json'
-      - 'infrastructure/**'
-      - '.github/workflows/container-security.yml'
-      - '.trivyignore'
   schedule:
     - cron: '0 8 * * 1' # Runs every Monday at 08:00 UTC
   workflow_dispatch:
