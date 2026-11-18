@@ -54,9 +54,4 @@ describe('Auth Universe Design System & Data Contracts', () => {
     expect(titles).toContain('Smarter code understanding')
   })
 
-  it('validates session token format used for offline/demo developer auth', () => {
-    const mockToken = `session_${Date.now()}_abc1234`
-    expect(mockToken.startsWith('session_')).toBe(true)
-    expect(mockToken.length).toBeGreaterThan(15)
-  })
 })

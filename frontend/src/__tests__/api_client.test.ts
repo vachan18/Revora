@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { apiClient, ApiClientError, resolveApiBaseUrl } from '../services/api'
+import { apiClient, ApiClientError, authApi, resolveApiBaseUrl } from '../services/api'
 
 describe('ApiClient Unit Tests', () => {
   beforeEach(() => {
@@ -41,5 +41,56 @@ describe('ApiClient Unit Tests', () => {
     globalThis.fetch = mockFetch
 
     await expect(apiClient.get('/repositories/non-existent')).rejects.toThrow(ApiClientError)
+  })
+
+  it('uses backend login and stores only the returned access token', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        access_token: 'backend-issued-access-token',
+        refresh_token: 'backend-issued-refresh-token',
+        token_type: 'bearer',
+        expires_in_seconds: 86400,
+        user_id: 'user-1',
+        email: 'developer@revora.ai',
+        role: 'member',
+      }),
+    })
+    globalThis.fetch = mockFetch
+
+    const result = await authApi.login('developer@revora.ai', 'SecurePassword123!')
+
+    expect(result.access_token).toBe('backend-issued-access-token')
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/login'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'developer@revora.ai',
+          password: 'SecurePassword123!',
+        }),
+      }),
+    )
+  })
+
+  it('clears the stored token and dispatches an unauthorized event on 401', async () => {
+    apiClient.setToken('expired-token')
+    const unauthorizedListener = vi.fn()
+    window.addEventListener('revora:unauthorized', unauthorizedListener)
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ detail: 'Invalid or expired token', status_code: 401 }),
+    })
+    globalThis.fetch = mockFetch
+
+    await expect(apiClient.get('/auth/me')).rejects.toThrow(ApiClientError)
+    expect(apiClient.getToken()).toBeNull()
+    expect(unauthorizedListener).toHaveBeenCalledTimes(1)
+
+    window.removeEventListener('revora:unauthorized', unauthorizedListener)
   })
 })

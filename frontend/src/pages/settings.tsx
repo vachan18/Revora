@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTheme } from '@/hooks/useTheme'
+import { apiClient, authApi } from '@/services/api'
 import type { Theme } from '@/context/theme-context-def'
 
 export const SettingsPage: React.FC = () => {
@@ -32,8 +33,12 @@ export const SettingsPage: React.FC = () => {
     setTimeout(() => setSaved(false), 2000)
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('revora_token')
+  const handleLogout = async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      apiClient.clearToken()
+    }
     navigate('/login')
   }
 
