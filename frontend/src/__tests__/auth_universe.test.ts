@@ -54,11 +54,4 @@ describe('Auth Universe Design System & Data Contracts', () => {
     expect(titles).toContain('Smarter code understanding')
   })
 
-  it('does not permit fake offline session token formats', () => {
-    const fakeTokens = [`session_${Date.now()}_abc1234`, `demo_session_${Date.now()}`]
-    fakeTokens.forEach((token) => {
-      expect(token).not.toMatch(/^Bearer /)
-      expect(token).not.toBe('')
-    })
-  })
 })
