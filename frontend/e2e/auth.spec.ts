@@ -1,6 +1,27 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Flow 1: Authentication & Session Persistence', () => {
+  test('Protected routes reject anonymous and expired sessions', async ({ page }) => {
+    await page.goto('/dashboard')
+    await expect(page).toHaveURL(/\/login/)
+
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Invalid or expired token', status_code: 401 }),
+      })
+    })
+    await page.evaluate(() => {
+      localStorage.setItem('revora_token', 'expired-token')
+    })
+    await page.goto('/repositories')
+    await expect(page).toHaveURL(/\/login/)
+    await expect.poll(() =>
+      page.evaluate(() => localStorage.getItem('revora_token')),
+    ).toBeNull()
+  })
+
   test('User can authenticate, persist session, and log out', async ({ page }) => {
     await page.route('**/api/v1/auth/login', async (route) => {
       await route.fulfill({

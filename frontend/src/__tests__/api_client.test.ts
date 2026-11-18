@@ -73,4 +73,24 @@ describe('ApiClient Unit Tests', () => {
       }),
     )
   })
+
+  it('clears the stored token and dispatches an unauthorized event on 401', async () => {
+    apiClient.setToken('expired-token')
+    const unauthorizedListener = vi.fn()
+    window.addEventListener('revora:unauthorized', unauthorizedListener)
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ detail: 'Invalid or expired token', status_code: 401 }),
+    })
+    globalThis.fetch = mockFetch
+
+    await expect(apiClient.get('/auth/me')).rejects.toThrow(ApiClientError)
+    expect(apiClient.getToken()).toBeNull()
+    expect(unauthorizedListener).toHaveBeenCalledTimes(1)
+
+    window.removeEventListener('revora:unauthorized', unauthorizedListener)
+  })
 })
