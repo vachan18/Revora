@@ -12,11 +12,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Bell,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
+import { useNotificationStream } from '@/hooks/useNotificationStream'
 import { hasRequiredRole, type UserRole } from '@/types'
 
 interface NavItem {
@@ -32,6 +34,7 @@ export const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false)
   const { user } = useUser()
   const { criticalCount, highCount } = useTelemetry()
+  const { unreadCount } = useNotificationStream()
   const totalThreats = criticalCount + highCount
 
   const navItems: NavItem[] = [
@@ -43,6 +46,12 @@ export const Sidebar: React.FC = () => {
       to: '/security',
       icon: <Shield className="w-4 h-4" />,
       badge: totalThreats > 0 ? String(totalThreats) : undefined,
+    },
+    {
+      label: 'Notifications',
+      to: '/notifications',
+      icon: <Bell className="w-4 h-4" />,
+      badge: unreadCount > 0 ? String(unreadCount) : undefined,
     },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },

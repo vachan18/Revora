@@ -38,6 +38,12 @@ export interface UseNotificationStreamReturn {
   refreshUnreadCount: () => Promise<void>
 }
 
+export function notifyNotificationsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('revora:notifications-updated'))
+  }
+}
+
 export function useNotificationStream(enabled: boolean = true): UseNotificationStreamReturn {
   const [status, setStatus] = useState<StreamConnectionStatus>('idle')
   const [unreadCount, setUnreadCount] = useState<number>(0)
@@ -192,8 +198,18 @@ export function useNotificationStream(enabled: boolean = true): UseNotificationS
     refreshUnreadCount()
     connect()
 
+    const handleNotificationsUpdated = () => {
+      refreshUnreadCount()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('revora:notifications-updated', handleNotificationsUpdated)
+    }
+
     return () => {
       cleanup()
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('revora:notifications-updated', handleNotificationsUpdated)
+      }
     }
   }, [connect, cleanup, refreshUnreadCount])
 

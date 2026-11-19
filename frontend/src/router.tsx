@@ -17,6 +17,7 @@ const SecurityPage = React.lazy(() => import('@/pages/security').then(m => ({ de
 const AnalyticsPage = React.lazy(() => import('@/pages/analytics').then(m => ({ default: m.AnalyticsPage })))
 const AISettingsPage = React.lazy(() => import('@/pages/ai-settings').then(m => ({ default: m.AISettingsPage })))
 const ReviewsPage = React.lazy(() => import('@/pages/reviews').then(m => ({ default: m.ReviewsPage })))
+const NotificationsPage = React.lazy(() => import('@/pages/notifications').then(m => ({ default: m.NotificationsPage })))
 const SettingsPage = React.lazy(() => import('@/pages/settings').then(m => ({ default: m.SettingsPage })))
 const NotFoundPage = React.lazy(() => import('@/pages/not-found').then(m => ({ default: m.NotFoundPage })))
 
@@ -74,6 +75,10 @@ export const router = createBrowserRouter([
           {
             path: '/reviews',
             element: withLazy(ReviewsPage),
+          },
+          {
+            path: '/notifications',
+            element: withLazy(NotificationsPage),
           },
           // Role-restricted: Member & Admin can access general settings; Viewers are restricted
           {

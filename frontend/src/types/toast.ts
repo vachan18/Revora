@@ -64,13 +64,20 @@ export interface NotificationPreferenceUpdatePayload {
 export interface NotificationItem {
   id: string
   recipient_user_id: string
+  organization_id?: string
+  repository_id?: string
+  pull_request_id?: string
+  finding_id?: string
   event_type: string
   category: string
   severity: string
   title: string
   message: string
+  source_module?: string
   action_url?: string
   is_read: boolean
   read_at?: string
+  is_archived?: boolean
+  archived_at?: string
   created_at: string
 }
