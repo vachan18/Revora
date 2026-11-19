@@ -65,10 +65,13 @@ jobs:
             npm run lint
             npm test
             npm run build
+            echo "Bundle asset inventory:"
+            find dist/assets -type f -name '*.js' -printf '%s bytes  %p\n' | sort -nr
             largest_js="$(find dist/assets -type f -name '*.js' -printf '%s %p\n' | sort -nr | head -n 1 | awk '{print $1}')"
             test -n "$largest_js"
-            if [ "$largest_js" -gt 800000 ]; then
-              echo "Largest JavaScript chunk is ${largest_js} bytes; bundle budget is 800000 bytes."
+            echo "Largest JavaScript chunk is ${largest_js} bytes (budget: 450000 bytes)."
+            if [ "$largest_js" -gt 450000 ]; then
+              echo "Largest JavaScript chunk is ${largest_js} bytes; bundle budget is 450000 bytes."
               exit 1
             fi
           else

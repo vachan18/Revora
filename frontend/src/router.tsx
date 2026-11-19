@@ -1,33 +1,45 @@
+/* oxlint-disable react/only-export-components */
 import React from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from '@/components/layout'
-
-import { LandingPage } from '@/pages/landing'
-import { AuthPage } from '@/pages/auth'
-import { DashboardPage } from '@/pages/dashboard'
-import { RepositoriesPage } from '@/pages/repositories'
-import { PullRequestsPage } from '@/pages/pull-requests'
-import { PRDetailPage } from '@/pages/pr-detail'
-import { SecurityPage } from '@/pages/security'
-import { AnalyticsPage } from '@/pages/analytics'
-import { AISettingsPage } from '@/pages/ai-settings'
-import { ReviewsPage } from '@/pages/reviews'
-import { SettingsPage } from '@/pages/settings'
-import { NotFoundPage } from '@/pages/not-found'
 import { ProtectedRoute } from '@/components/protected-route'
+import { ChunkErrorBoundary } from '@/components/shared/chunk-error-boundary'
+import { RouteLoadingFallback } from '@/components/shared/route-loading-fallback'
+
+// Route-level code-splitting: Lazy-load page components into independent chunks
+const LandingPage = React.lazy(() => import('@/pages/landing').then(m => ({ default: m.LandingPage })))
+const AuthPage = React.lazy(() => import('@/pages/auth').then(m => ({ default: m.AuthPage })))
+const DashboardPage = React.lazy(() => import('@/pages/dashboard').then(m => ({ default: m.DashboardPage })))
+const RepositoriesPage = React.lazy(() => import('@/pages/repositories').then(m => ({ default: m.RepositoriesPage })))
+const PullRequestsPage = React.lazy(() => import('@/pages/pull-requests').then(m => ({ default: m.PullRequestsPage })))
+const PRDetailPage = React.lazy(() => import('@/pages/pr-detail').then(m => ({ default: m.PRDetailPage })))
+const SecurityPage = React.lazy(() => import('@/pages/security').then(m => ({ default: m.SecurityPage })))
+const AnalyticsPage = React.lazy(() => import('@/pages/analytics').then(m => ({ default: m.AnalyticsPage })))
+const AISettingsPage = React.lazy(() => import('@/pages/ai-settings').then(m => ({ default: m.AISettingsPage })))
+const ReviewsPage = React.lazy(() => import('@/pages/reviews').then(m => ({ default: m.ReviewsPage })))
+const SettingsPage = React.lazy(() => import('@/pages/settings').then(m => ({ default: m.SettingsPage })))
+const NotFoundPage = React.lazy(() => import('@/pages/not-found').then(m => ({ default: m.NotFoundPage })))
+
+const withLazy = (Component: React.LazyExoticComponent<React.ComponentType<any>>) => (
+  <ChunkErrorBoundary>
+    <React.Suspense fallback={<RouteLoadingFallback />}>
+      <Component />
+    </React.Suspense>
+  </ChunkErrorBoundary>
+)
 
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <LandingPage />,
+    element: withLazy(LandingPage),
   },
   {
     path: '/auth',
-    element: <AuthPage />,
+    element: withLazy(AuthPage),
   },
   {
     path: '/login',
-    element: <AuthPage />,
+    element: withLazy(AuthPage),
   },
   {
     element: <ProtectedRoute />,
@@ -37,31 +49,31 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/dashboard',
-            element: <DashboardPage />,
+            element: withLazy(DashboardPage),
           },
           {
             path: '/repositories',
-            element: <RepositoriesPage />,
+            element: withLazy(RepositoriesPage),
           },
           {
             path: '/pull-requests',
-            element: <PullRequestsPage />,
+            element: withLazy(PullRequestsPage),
           },
           {
             path: '/pull-requests/:id',
-            element: <PRDetailPage />,
+            element: withLazy(PRDetailPage),
           },
           {
             path: '/security',
-            element: <SecurityPage />,
+            element: withLazy(SecurityPage),
           },
           {
             path: '/analytics',
-            element: <AnalyticsPage />,
+            element: withLazy(AnalyticsPage),
           },
           {
             path: '/reviews',
-            element: <ReviewsPage />,
+            element: withLazy(ReviewsPage),
           },
           // Role-restricted: Member & Admin can access general settings; Viewers are restricted
           {
@@ -69,7 +81,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: '/settings',
-                element: <SettingsPage />,
+                element: withLazy(SettingsPage),
               },
             ],
           },
@@ -79,7 +91,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: '/settings/ai',
-                element: <AISettingsPage />,
+                element: withLazy(AISettingsPage),
               },
             ],
           },
@@ -89,6 +101,6 @@ export const router = createBrowserRouter([
   },
   {
     path: '*',
-    element: <NotFoundPage />,
+    element: withLazy(NotFoundPage),
   },
 ])
