@@ -27,6 +27,7 @@ class NotificationPreference(Base, TimestampMixin):
     notify_high_findings: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     notify_review_completed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     notify_review_failed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notify_repo_sync: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notify_webhook_failures: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     notify_ai_failures: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

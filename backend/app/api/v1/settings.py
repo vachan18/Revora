@@ -14,6 +14,10 @@ from app.api.deps import (
 from app.core.database import get_db
 from app.core.security import Role
 from app.schemas.auth import UserSession
+from app.schemas.notification import (
+    NotificationPreferenceRead,
+    NotificationPreferenceUpdate,
+)
 from app.schemas.settings import (
     AIProviderCreate,
     AIProviderRead,
@@ -21,6 +25,7 @@ from app.schemas.settings import (
     ReviewConfigurationRead,
     ReviewConfigurationUpdate,
 )
+from app.services.notification_service import NotificationService
 from app.services.settings_service import SettingsService
 
 router = APIRouter(prefix="/settings", tags=["Settings"], dependencies=[Depends(check_rate_limit)])
@@ -99,4 +104,28 @@ async def test_ai_provider(
     service = SettingsService(db)
     res = await service.test_ai_provider(provider_id, current_session.organization_id)
     return AIProviderTestResult(**res)
+
+
+@router.get("/notifications", response_model=NotificationPreferenceRead, status_code=status.HTTP_200_OK)
+async def get_user_notification_preferences(
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationPreferenceRead:
+    """Fetch user notification preferences (Issue #95)."""
+    service = NotificationService(db)
+    pref = await service.get_or_create_preferences(current_session.user_id)
+    return NotificationPreferenceRead.model_validate(pref)
+
+
+@router.put("/notifications", response_model=NotificationPreferenceRead, status_code=status.HTTP_200_OK)
+async def update_user_notification_preferences(
+    payload: NotificationPreferenceUpdate,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationPreferenceRead:
+    """Persist user notification preferences (Issue #95)."""
+    service = NotificationService(db)
+    pref = await service.update_preferences(current_session.user_id, payload)
+    return NotificationPreferenceRead.model_validate(pref)
+
 

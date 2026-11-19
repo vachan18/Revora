@@ -18,19 +18,89 @@ import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTheme } from '@/hooks/useTheme'
-import { apiClient, authApi } from '@/services/api'
+import { useToast } from '@/hooks/useToast'
+import { apiClient, authApi, notificationApi } from '@/services/api'
 import type { Theme } from '@/context/theme-context-def'
+import type { NotificationPreference } from '@/types/toast'
 
 export const SettingsPage: React.FC = () => {
   const { user } = useUser()
   const { theme, resolvedTheme, setTheme } = useTheme()
+  const { success, error: toastError } = useToast()
   const navigate = useNavigate()
   const [saved, setSaved] = React.useState(false)
+  const [loadingPrefs, setLoadingPrefs] = React.useState(true)
+  const [savingPrefs, setSavingPrefs] = React.useState(false)
+  const [prefs, setPrefs] = React.useState<NotificationPreference>({
+    id: '',
+    user_id: user.id || '',
+    notify_critical_findings: true,
+    notify_high_findings: true,
+    notify_review_completed: true,
+    notify_review_failed: true,
+    notify_repo_sync: false,
+    notify_webhook_failures: true,
+    notify_ai_failures: true,
+    email_notifications_enabled: false,
+    email_daily_digest: false,
+    digest_frequency: 'daily',
+  })
 
-  const handleSave = (e: React.FormEvent) => {
+  React.useEffect(() => {
+    let mounted = true
+    const fetchPrefs = async () => {
+      try {
+        const data = await notificationApi.getPreferences()
+        if (mounted && data) {
+          setPrefs(data)
+        }
+      } catch {
+        // Fallback to defaults on error
+      } finally {
+        if (mounted) setLoadingPrefs(false)
+      }
+    }
+    fetchPrefs()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const handleTogglePref = (key: keyof NotificationPreference) => {
+    // Critical findings cannot be suppressed per compliance rule
+    if (key === 'notify_critical_findings') return
+
+    setPrefs((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }))
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setSavingPrefs(true)
+    try {
+      const updated = await notificationApi.updatePreferences({
+        notify_critical_findings: true, // Always enforce compliance
+        notify_high_findings: prefs.notify_high_findings,
+        notify_review_completed: prefs.notify_review_completed,
+        notify_review_failed: prefs.notify_review_failed,
+        notify_repo_sync: prefs.notify_repo_sync,
+        notify_webhook_failures: prefs.notify_webhook_failures,
+        notify_ai_failures: prefs.notify_ai_failures,
+        email_notifications_enabled: prefs.email_notifications_enabled,
+        email_daily_digest: prefs.email_daily_digest,
+        digest_frequency: prefs.digest_frequency,
+      })
+      setPrefs(updated)
+      setSaved(true)
+      success('Preferences Saved', 'Notification rules and delivery thresholds updated successfully.')
+      setTimeout(() => setSaved(false), 2500)
+    } catch {
+      toastError('Save Failed', 'Could not save notification preferences. Please try again.')
+    } finally {
+      setSavingPrefs(false)
+    }
   }
 
   const handleLogout = async () => {
@@ -116,32 +186,200 @@ export const SettingsPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* Notifications & Triage */}
-        <Card className="p-6 border-border bg-surface shadow-card space-y-4">
+        {/* Notifications & User Preferences Engine (Issue #95) */}
+        <Card id="notifications" className="p-6 border-border bg-surface shadow-card space-y-4">
           <CardHeader className="p-0 pb-2">
-            <CardTitle className="text-base font-bold text-ink flex items-center gap-2">
-              <Bell className="w-4 h-4 text-violet-deep" />
-              <span>Review Notifications</span>
+            <CardTitle className="text-base font-bold text-ink flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-violet-deep" />
+                <span>Notification Preferences & Live Delivery</span>
+              </div>
+              {loadingPrefs && (
+                <span className="text-xs text-ink-secondary animate-pulse">Loading preferences...</span>
+              )}
             </CardTitle>
-            <CardDescription>Determine when REVORA alerts you about pull request outcomes.</CardDescription>
+            <CardDescription>
+              Configure real-time event filtering, toast alerts, and email summary digests.
+            </CardDescription>
           </CardHeader>
 
           <div className="space-y-3 pt-2">
-            <label className="flex items-center gap-3 p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
-              <input type="checkbox" defaultChecked className="accent-violet-deep w-4 h-4 cursor-pointer" />
-              <div className="text-xs">
-                <span className="font-bold text-ink block">Notify on Critical Security Findings</span>
-                <span className="text-ink-secondary">Receive immediate alerts when review gates are blocked.</span>
+            {/* Critical Security (Non-suppressible) */}
+            <div className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border/80">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={true}
+                  disabled
+                  className="accent-violet-deep w-4 h-4 mt-0.5 opacity-80 cursor-not-allowed"
+                />
+                <div className="text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-ink">Critical Security Alerts</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                      Compliance Required
+                    </span>
+                  </div>
+                  <span className="text-ink-secondary block mt-0.5">
+                    Critical security vulnerabilities and blocked gates are permanently retained and dispatched.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* High Security Findings */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_high_findings}
+                  onChange={() => handleTogglePref('notify_high_findings')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">High Severity Security Findings</span>
+                  <span className="text-ink-secondary">Receive immediate alerts when high-risk vulnerabilities or secrets are detected.</span>
+                </div>
               </div>
             </label>
 
-            <label className="flex items-center gap-3 p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
-              <input type="checkbox" defaultChecked className="accent-violet-deep w-4 h-4 cursor-pointer" />
-              <div className="text-xs">
-                <span className="font-bold text-ink block">Email Summary Reports</span>
-                <span className="text-ink-secondary">Daily roll-up of review turnaround velocity and prevented bugs.</span>
+            {/* Review Completed */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_review_completed}
+                  onChange={() => handleTogglePref('notify_review_completed')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">Pull Request Review Completed</span>
+                  <span className="text-ink-secondary">Instant notification when static analysis and AI automated reviews finish.</span>
+                </div>
               </div>
             </label>
+
+            {/* Review Failed */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_review_failed}
+                  onChange={() => handleTogglePref('notify_review_failed')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">Review Pipeline Execution Failures</span>
+                  <span className="text-ink-secondary">Alert when review worker jobs fail or encounter unrecoverable errors.</span>
+                </div>
+              </div>
+            </label>
+
+            {/* Repo Sync */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_repo_sync}
+                  onChange={() => handleTogglePref('notify_repo_sync')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">Repository Synchronization</span>
+                  <span className="text-ink-secondary">Notify when background repository scanning and webhook syncing complete.</span>
+                </div>
+              </div>
+            </label>
+
+            {/* Webhook Failures */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_webhook_failures}
+                  onChange={() => handleTogglePref('notify_webhook_failures')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">Webhook Delivery & Signature Failures</span>
+                  <span className="text-ink-secondary">Alert on HMAC signature mismatches or dropped GitHub webhook events.</span>
+                </div>
+              </div>
+            </label>
+
+            {/* AI Failures */}
+            <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={prefs.notify_ai_failures}
+                  onChange={() => handleTogglePref('notify_ai_failures')}
+                  className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-ink block">AI Provider Downtime & Quota Warnings</span>
+                  <span className="text-ink-secondary">Alert on model failovers, quota depletion, or token rate limits.</span>
+                </div>
+              </div>
+            </label>
+
+            {/* Email Preferences Divider */}
+            <div className="pt-3 border-t border-border/80">
+              <h4 className="text-xs font-bold text-ink mb-2">Email Delivery & Digest Channels</h4>
+
+              <div className="space-y-3">
+                <label className="flex items-start justify-between p-3.5 rounded-xl bg-canvas border border-border cursor-pointer hover:bg-violet-soft/30 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={prefs.email_notifications_enabled}
+                      onChange={() => handleTogglePref('email_notifications_enabled')}
+                      className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-ink block">Enable Email Delivery</span>
+                      <span className="text-ink-secondary">Receive important review alerts and digests directly to your verified address.</span>
+                    </div>
+                  </div>
+                </label>
+
+                {prefs.email_notifications_enabled && (
+                  <div className="p-3.5 rounded-xl bg-canvas border border-border space-y-3 animate-in fade-in">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={prefs.email_daily_digest}
+                        onChange={() => handleTogglePref('email_daily_digest')}
+                        className="accent-violet-deep w-4 h-4 mt-0.5 cursor-pointer"
+                      />
+                      <div className="text-xs">
+                        <span className="font-bold text-ink block">Scheduled Review Summary Digest</span>
+                        <span className="text-ink-secondary">Aggregated roll-up of pull request reviews, findings, and gate velocities.</span>
+                      </div>
+                    </label>
+
+                    {prefs.email_daily_digest && (
+                      <div className="pl-7 pt-1 flex items-center gap-3">
+                        <label className="text-xs text-ink-secondary font-medium">Frequency:</label>
+                        <select
+                          value={prefs.digest_frequency}
+                          onChange={(e) =>
+                            setPrefs((prev) => ({
+                              ...prev,
+                              digest_frequency: e.target.value as 'daily' | 'weekly' | 'off',
+                            }))
+                          }
+                          className="text-xs bg-surface border border-border rounded-lg px-2.5 py-1 text-ink focus:border-violet-deep focus:ring-1 focus:ring-violet-deep cursor-pointer"
+                        >
+                          <option value="daily">Daily Digest (Every Morning)</option>
+                          <option value="weekly">Weekly Digest (Mondays)</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </Card>
 
@@ -261,8 +499,8 @@ export const SettingsPage: React.FC = () => {
           >
             Logout of Session
           </Button>
-          <Button type="submit" variant="primary" size="md">
-            {saved ? 'Changes Saved!' : 'Save Preferences'}
+          <Button type="submit" variant="primary" size="md" disabled={savingPrefs}>
+            {savingPrefs ? 'Saving...' : saved ? 'Changes Saved!' : 'Save Preferences'}
           </Button>
         </div>
       </form>

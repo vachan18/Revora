@@ -24,6 +24,13 @@ from app.schemas.integration import (
     GitHubSyncResponse,
     PullRequestDiffResponse,
 )
+from app.schemas.notification import (
+    NotificationPreferenceRead,
+    NotificationPreferenceUpdate,
+    NotificationRead,
+    NotificationStreamPayload,
+    NotificationUnreadCountResponse,
+)
 from app.schemas.organization import (
     OrganizationCreate,
     OrganizationRead,
@@ -95,5 +102,10 @@ __all__ = [
     "GitHubSyncRequest",
     "GitHubSyncResponse",
     "PullRequestDiffResponse",
+    "NotificationPreferenceRead",
+    "NotificationPreferenceUpdate",
+    "NotificationRead",
+    "NotificationStreamPayload",
+    "NotificationUnreadCountResponse",
 ]
 

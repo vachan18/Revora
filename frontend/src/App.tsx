@@ -6,6 +6,8 @@ import { router } from './router'
 import { UserProvider } from './context/user-context'
 import { ThemeProvider } from './context/theme-context'
 import { TelemetryProvider } from './context/telemetry-context'
+import { ToastProvider } from './context/toast-context'
+import { ToastContainer } from './components/ui/toast'
 import { useTheme } from './hooks/useTheme'
 
 const queryClient = new QueryClient({
@@ -43,8 +45,11 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <UserProvider>
           <TelemetryProvider>
-            <RouterProvider router={router} />
-            <ThemedToaster />
+            <ToastProvider>
+              <RouterProvider router={router} />
+              <ToastContainer />
+              <ThemedToaster />
+            </ToastProvider>
           </TelemetryProvider>
         </UserProvider>
       </ThemeProvider>

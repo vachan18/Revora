@@ -10,6 +10,7 @@ from app.api.v1.fix_proposals import router as fix_proposals_router
 from app.api.v1.health import router as health_router
 from app.api.v1.integrations import router as integrations_router
 from app.api.v1.mcp import router as mcp_router
+from app.api.v1.notifications import router as notifications_router
 from app.api.v1.organizations import router as organizations_router
 from app.api.v1.pull_requests import router as pull_requests_router
 from app.api.v1.repositories import router as repositories_router
@@ -37,4 +38,5 @@ api_v1_router.include_router(integrations_router)
 api_v1_router.include_router(fix_proposals_router)
 api_v1_router.include_router(test_suggestions_router)
 api_v1_router.include_router(mcp_router)
+api_v1_router.include_router(notifications_router)
 
