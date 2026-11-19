@@ -74,7 +74,7 @@ frontend/
 
 | Route | View Component | Layout | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/` | `LandingPage` | Standalone | Marketing hero, product value prop, and entry point |
+| `/` | `Navigate` → `/dashboard` | — | Redirect only; the public homepage is the Astro site in `marketing/` (apex domain) |
 | `/auth` | `AuthPage` | Standalone | GitHub OAuth authentication flow & permissions modal |
 | `/dashboard` | `DashboardPage` | AppLayout | Central engineering telemetry and PR overview |
 | `/repositories` | `RepositoriesPage` | AppLayout | Repository connection, webhook status, and triggers |

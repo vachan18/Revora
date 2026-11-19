@@ -43,8 +43,9 @@ test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
       localStorage.setItem('revora_token', 'test-e2e-session-token')
     })
 
-    // Navigate to landing or dashboard
+    // '/' redirects straight into the app
     await page.goto('/')
+    await expect(page).toHaveURL(/\/dashboard$/)
 
     // Verify initial HTML attributes
     const html = page.locator('html')
@@ -91,10 +92,9 @@ test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
     await expect(html).toHaveClass(/dark/)
     await expect(html).toHaveAttribute('data-theme', 'dark')
 
-    // Verify clicking REVORA brand header navigates to the main page ('/')
+    // The REVORA brand header links out to the separate marketing site
     const brandLink = page.locator('aside a[title="Back to Main Page"]')
     await expect(brandLink).toBeVisible()
-    await brandLink.click()
-    await expect(page).toHaveURL('/')
+    await expect(brandLink).toHaveAttribute('href', process.env.VITE_MARKETING_URL || 'http://localhost:4321')
   })
 })

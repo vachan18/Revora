@@ -13,7 +13,7 @@ import {
   Bell,
   X,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, MARKETING_URL } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
@@ -75,7 +75,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
       <div className="relative z-10 w-64 bg-surface h-full border-r border-border p-4 flex flex-col justify-between animate-in slide-in-from-left duration-200 shadow-2xl">
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-border">
-            <NavLink to="/" onClick={onClose} className="flex items-center gap-2.5 group cursor-pointer" title="Back to Main Page">
+            <a href={MARKETING_URL} onClick={onClose} className="flex items-center gap-2.5 group cursor-pointer" title="Back to Main Page">
               <div className="w-8 h-8 rounded-[8px] bg-primary flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
                 <Sparkles className="w-4 h-4 text-[#08090A]" />
               </div>
@@ -83,7 +83,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
                 <span className="font-bold text-ink text-base tracking-tight leading-tight group-hover:text-primary transition-colors">REVORA</span>
                 <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
               </div>
-            </NavLink>
+            </a>
             <button
               onClick={onClose}
               className="p-1 rounded-full text-ink-secondary hover:text-ink hover:bg-white/5 cursor-pointer"

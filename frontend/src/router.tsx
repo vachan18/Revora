@@ -1,13 +1,12 @@
 /* oxlint-disable react/only-export-components */
 import React from 'react'
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout'
 import { ProtectedRoute } from '@/components/protected-route'
 import { ChunkErrorBoundary } from '@/components/shared/chunk-error-boundary'
 import { RouteLoadingFallback } from '@/components/shared/route-loading-fallback'
 
 // Route-level code-splitting: Lazy-load page components into independent chunks
-const LandingPage = React.lazy(() => import('@/pages/landing').then(m => ({ default: m.LandingPage })))
 const AuthPage = React.lazy(() => import('@/pages/auth').then(m => ({ default: m.AuthPage })))
 const DashboardPage = React.lazy(() => import('@/pages/dashboard').then(m => ({ default: m.DashboardPage })))
 const RepositoriesPage = React.lazy(() => import('@/pages/repositories').then(m => ({ default: m.RepositoriesPage })))
@@ -32,7 +31,7 @@ const withLazy = (Component: React.LazyExoticComponent<React.ComponentType<any>>
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: withLazy(LandingPage),
+    element: <Navigate to="/dashboard" replace />,
   },
   {
     path: '/auth',

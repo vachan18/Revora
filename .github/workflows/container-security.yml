@@ -198,3 +198,69 @@ jobs:
           - **Policy**: Fail on `CRITICAL,HIGH`
           - **Artifact**: `trivy-frontend-results.sarif` uploaded
           EOF
+
+  # ----------------------------------------------------------------------------
+  # Job 4: Marketing Site Container Security Scan
+  # ----------------------------------------------------------------------------
+  marketing-container-scan:
+    name: Marketing Container Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build Marketing Docker Image
+        run: docker build -t revora-marketing:scan ./marketing
+
+      - name: Scan Marketing Image for Vulnerabilities & Secrets (Table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'revora-marketing:scan'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: '.trivyignore'
+
+      - name: Generate Marketing SARIF Security Report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: always()
+        with:
+          image-ref: 'revora-marketing:scan'
+          format: 'sarif'
+          output: 'trivy-marketing-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,misconfig'
+          ignore-unfixed: true
+          trivyignores: '.trivyignore'
+
+      - name: Archive Marketing Security Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: trivy-marketing-sarif
+          path: trivy-marketing-results.sarif
+          retention-days: 14
+
+      - name: Upload to GitHub Code Scanning (when supported)
+        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy-marketing-results.sarif
+          category: "trivy-marketing-image"
+
+      - name: Publish Marketing Security Summary
+        if: always()
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          ### 🛡️ Marketing Container Security Scan (Trivy)
+          - **Image Ref**: `revora-marketing:scan`
+          - **Base Image**: `node:22-alpine` (builder) -> `nginx:alpine` (runner)
+          - **Scanners**: Vulnerabilities (`os,library`), Secrets, Misconfigurations
+          - **Policy**: Fail on `CRITICAL,HIGH`
+          - **Artifact**: `trivy-marketing-results.sarif` uploaded
+          EOF

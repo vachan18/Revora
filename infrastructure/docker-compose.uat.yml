@@ -53,9 +53,9 @@ services:
       - CELERY_BROKER_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
       - CELERY_RESULT_BACKEND=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
       - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
-      - FRONTEND_URL=${UAT_FRONTEND_URL:-https://uat.revora.dev}
+      - FRONTEND_URL=${UAT_FRONTEND_URL:-https://app.uat.revora.dev}
       - UAT_DOMAIN=${UAT_DOMAIN:-uat.revora.dev}
-      - CORS_ORIGINS=["${UAT_FRONTEND_URL:-https://uat.revora.dev}"]
+      - CORS_ORIGINS=["${UAT_FRONTEND_URL:-https://app.uat.revora.dev}"]
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
       - OTEL_ENABLED=${OTEL_ENABLED:-false}
@@ -111,6 +111,8 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        VITE_MARKETING_URL: ${UAT_MARKETING_URL:-https://uat.revora.dev}
     container_name: revora-frontend-uat
     restart: unless-stopped
     ports:
@@ -118,6 +120,23 @@ services:
     depends_on:
       backend-uat:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - revora-uat-net
+
+  # Public marketing homepage served on the apex UAT domain; the app lives on app.<domain>.
+  marketing-uat:
+    build:
+      context: ../marketing
+      dockerfile: Dockerfile
+      args:
+        PUBLIC_APP_URL: ${UAT_FRONTEND_URL:-https://app.uat.revora.dev}
+    container_name: revora-marketing-uat
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost/health"]
       interval: 15s

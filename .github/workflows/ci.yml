@@ -78,6 +78,26 @@ jobs:
             echo "Frontend scaffold placeholder."
           fi
 
+  marketing-build:
+    name: Marketing Site Build (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: marketing/package-lock.json
+
+      - name: Build marketing site
+        run: |
+          cd marketing
+          npm ci
+          npm run build
+
   frontend-e2e:
     name: Frontend E2E (Playwright)
     runs-on: ubuntu-latest

@@ -101,12 +101,26 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        VITE_MARKETING_URL: ${PROD_MARKETING_URL:-https://revora.ai}
     container_name: revora-frontend-prod
     restart: always
     environment:
       - VITE_API_BASE_URL=/api/v1
     depends_on:
       - backend-prod
+    networks:
+      - revora-prod-net
+
+  # Public marketing site, routed on the apex domain by nginx-prod.
+  marketing-prod:
+    build:
+      context: ../marketing
+      dockerfile: Dockerfile
+      args:
+        PUBLIC_APP_URL: ${PROD_FRONTEND_URL:-https://app.revora.ai}
+    container_name: revora-marketing-prod
+    restart: always
     networks:
       - revora-prod-net
 
@@ -124,6 +138,7 @@ services:
     depends_on:
       - backend-prod
       - frontend-prod
+      - marketing-prod
     networks:
       - revora-prod-net
 

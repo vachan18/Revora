@@ -38,3 +38,6 @@ export function pluralize(count: number, singular: string, plural?: string): str
   return count === 1 ? singular : (plural ?? singular + 's')
 }
 
+
+/** Public marketing site (separate Astro app). The app itself starts at /dashboard. */
+export const MARKETING_URL: string = import.meta.env.VITE_MARKETING_URL || 'http://localhost:4321'
