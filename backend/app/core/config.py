@@ -126,6 +126,23 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: str = "lax"
     COOKIE_DOMAIN: Optional[str] = None
 
+    # Email Delivery & Provider Abstraction (Issue #96)
+    EMAIL_PROVIDER: str = "mock"  # "mock", "console", "smtp"
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM_EMAIL: str = "notifications@revora.dev"
+    SMTP_FROM_NAME: str = "REVORA Intelligence"
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+    SMTP_TIMEOUT_SECONDS: float = 10.0
+
+    # Notification Retention & Archival Policy (Issue #96)
+    NOTIFICATION_RETENTION_DAYS: int = 90  # Soft-archive read non-security notifications > 90 days
+    NOTIFICATION_ARCHIVE_PRUNE_DAYS: int = 180  # Hard-prune archived non-security notifications > 180 days
+    NOTIFICATION_SECURITY_RETENTION_DAYS: int = 1095  # 3 years minimum compliance retention for security findings
+
     @model_validator(mode="after")
     def validate_environment_security(self) -> "Settings":
         env = self.ENVIRONMENT.lower()
