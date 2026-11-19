@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, generate_uuid
@@ -63,6 +63,8 @@ class Notification(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_notifications_user_unread", "recipient_user_id", "is_read", "created_at"),
         Index("ix_notifications_user_archived", "recipient_user_id", "is_archived", "created_at"),
-        Index("ix_notifications_retention", "is_archived", "category", "severity", "created_at"),
         Index("ix_notifications_dedup", "recipient_user_id", "idempotency_key"),
+        Index("ix_notifications_org_category", "organization_id", "category", "severity"),
+        Index("ix_notifications_retention", "is_archived", "category", "severity", "created_at"),
+        UniqueConstraint("recipient_user_id", "idempotency_key", name="uq_notifications_recipient_idempotency"),
     )

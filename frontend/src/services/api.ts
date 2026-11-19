@@ -416,10 +416,20 @@ export const notificationApi = {
   updatePreferences: (payload: NotificationPreferenceUpdatePayload) =>
     apiClient.put<NotificationPreference>('/settings/notifications', payload),
   getUnreadCount: () => apiClient.get<{ unread_count: number }>('/notifications/unread-count'),
-  list: (params?: { limit?: number; offset?: number; unread_only?: boolean }) =>
-    apiClient.get<NotificationItem[]>('/notifications', params),
+  list: (params?: {
+    limit?: number
+    offset?: number
+    unread_only?: boolean
+    category?: string
+    severity?: string
+    include_archived?: boolean
+  }) => apiClient.get<NotificationItem[]>('/notifications', params),
   markAsRead: (id: string) => apiClient.patch<NotificationItem>(`/notifications/${id}/read`),
-  markAllRead: () => apiClient.post<{ status: string; marked_read: number }>('/notifications/mark-all-read'),
+  archive: (id: string) => apiClient.patch<NotificationItem>(`/notifications/${id}/archive`),
+  markAllRead: (params?: { category?: string }) => {
+    const query = params?.category ? `?category=${encodeURIComponent(params.category)}` : ''
+    return apiClient.post<{ status: string; marked_read: number }>(`/notifications/mark-all-read${query}`)
+  },
   getStreamUrl: () => {
     const base = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
     return `${base}/notifications/stream`
