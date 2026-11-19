@@ -1,20 +1,20 @@
 """Authentication API."""
 
-import secrets
-import time
 from typing import Any, Dict, Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_session, security_scheme
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.oauth_manager import oauth_state_manager
 from app.core.security import revoke_token
 from app.schemas.auth import (
     LoginRequest,
+    OAuthExchangeRequest,
     RefreshTokenRequest,
     RegisterRequest,
     TokenResponse,
@@ -23,34 +23,6 @@ from app.schemas.auth import (
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depends(check_rate_limit)])
-
-# In-memory OAuth state storage for CSRF defense with TTL
-_oauth_states: Dict[str, float] = {}
-OAUTH_STATE_TTL_SECONDS = 600  # 10 minutes
-
-
-def _cleanup_expired_states() -> None:
-    now = time.time()
-    expired = [k for k, exp in _oauth_states.items() if exp < now]
-    for k in expired:
-        _oauth_states.pop(k, None)
-
-
-def _generate_oauth_state() -> str:
-    _cleanup_expired_states()
-    state = secrets.token_urlsafe(32)
-    _oauth_states[state] = time.time() + OAUTH_STATE_TTL_SECONDS
-    return state
-
-
-def _verify_and_consume_oauth_state(state: Optional[str]) -> bool:
-    if not state:
-        return False
-    _cleanup_expired_states()
-    exp = _oauth_states.pop(state, None)
-    if exp is None:
-        return False
-    return exp >= time.time()
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(check_auth_rate_limit)])
@@ -99,8 +71,11 @@ async def get_me(
 
 
 @router.get("/github/url")
-async def get_github_auth_url() -> Dict[str, Any]:
-    """Retrieve GitHub OAuth authorization URL or status."""
+async def get_github_auth_url(
+    request: Request,
+    response: Response,
+) -> Dict[str, Any]:
+    """Retrieve GitHub OAuth authorization URL bound to a secure session nonce (Issue #101)."""
     if not settings.GITHUB_CLIENT_ID:
         return {
             "configured": False,
@@ -109,8 +84,21 @@ async def get_github_auth_url() -> Dict[str, Any]:
             "message": "GITHUB_CLIENT_ID is not configured in backend environment.",
         }
 
-    state = _generate_oauth_state()
+    # Generate or reuse session nonce for browser binding
+    session_nonce = request.cookies.get("revora_oauth_nonce") or oauth_state_manager.generate_session_nonce()
+    state = oauth_state_manager.create_state(session_nonce=session_nonce)
     redirect_uri = settings.GITHUB_REDIRECT_URI
+
+    # Securely bind the initiating browser context via HttpOnly Lax cookie
+    response.set_cookie(
+        key="revora_oauth_nonce",
+        value=session_nonce,
+        httponly=True,
+        samesite="lax",
+        secure=bool(settings.ENVIRONMENT in ("production", "uat")),
+        max_age=600,
+        path="/",
+    )
 
     url = f"https://github.com/login/oauth/authorize?client_id={settings.GITHUB_CLIENT_ID}&scope=read:user,user:email&state={state}"
     if redirect_uri:
@@ -128,19 +116,28 @@ async def get_github_auth_url() -> Dict[str, Any]:
 
 @router.get("/github/callback")
 async def github_callback(
+    request: Request,
     code: str = Query(...),
     state: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    """Exchange authorization code with GitHub and authenticate user."""
+    """Exchange authorization code with GitHub and redirect with single-use handoff code (Issue #101)."""
     if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="GitHub OAuth credentials (CLIENT_ID / CLIENT_SECRET) not configured.",
         )
 
-    # Validate CSRF state if provided
-    if state and not _verify_and_consume_oauth_state(state):
+    # 1. Reject missing, empty, or blank OAuth state (mandatory state enforcement)
+    if not state or not state.strip():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="OAuth state parameter is required and cannot be empty.",
+        )
+
+    # 2. Validate and atomically consume state bound to initiating browser context
+    session_nonce = request.cookies.get("revora_oauth_nonce")
+    if not oauth_state_manager.verify_and_consume_state(state=state, session_nonce=session_nonce):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid or expired OAuth state parameter (CSRF protection).",
@@ -155,7 +152,7 @@ async def github_callback(
         exchange_data["redirect_uri"] = settings.GITHUB_REDIRECT_URI
 
     async with httpx.AsyncClient() as client:
-        # 1. Exchange code for access token
+        # 3. Exchange code for access token with GitHub
         token_resp = await client.post(
             "https://github.com/login/oauth/access_token",
             headers={"Accept": "application/json"},
@@ -175,7 +172,7 @@ async def github_callback(
                 detail=f"GitHub OAuth error: {token_data.get('error_description', 'No access token returned')}",
             )
 
-        # 2. Fetch user profile
+        # 4. Fetch user profile
         user_resp = await client.get(
             "https://api.github.com/user",
             headers={
@@ -216,5 +213,27 @@ async def github_callback(
             full_name=gh_user.get("name") or gh_user.get("login"),
         )
 
+        # 5. Create secure, short-lived (60s) single-use handoff code (prevents JWT in URL)
+        handoff_code = oauth_state_manager.create_handoff(token_info.model_dump())
+
         frontend_url = settings.FRONTEND_URL.rstrip("/")
-        return RedirectResponse(url=f"{frontend_url}/auth?token={token_info.access_token}")
+        redirect_response = RedirectResponse(
+            url=f"{frontend_url}/auth?code={handoff_code}",
+            status_code=status.HTTP_302_FOUND,
+        )
+        redirect_response.delete_cookie(key="revora_oauth_nonce", path="/")
+        return redirect_response
+
+
+@router.post("/github/exchange", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
+async def exchange_github_oauth_code(
+    payload: OAuthExchangeRequest,
+) -> TokenResponse:
+    """Exchange a short-lived single-use handoff code for access and refresh tokens (Issue #101)."""
+    token_data = oauth_state_manager.consume_handoff(payload.code)
+    if not token_data:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid, expired, or previously consumed OAuth handoff code.",
+        )
+    return TokenResponse(**token_data)

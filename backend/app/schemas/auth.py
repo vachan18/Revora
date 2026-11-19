@@ -43,3 +43,9 @@ class UserSession(BaseModel):
     email: str
     role: str
     organization_id: Optional[str] = None
+
+
+class OAuthExchangeRequest(BaseModel):
+    code: str = Field(..., min_length=16, description="Short-lived one-time OAuth handoff code.")
+
+    model_config = ConfigDict(extra="forbid")
