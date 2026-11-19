@@ -1,165 +1,588 @@
-# REVORA Design System Specification
-
-## Mixpanel Modern — Dual Theme Architecture (Light + Dark + System)
-
+---
+codename: Violet Orbit
+description: A premium developer-first SaaS design system combining
+  Mixpanel clarity, Juspay dark surfaces, Linear interaction precision,
+  and Sentry technical hierarchy.
+name: REVORA Unified Design System
+product: REVORA
+tagline: AI that reviews. Intelligence that protects.
+version: 1.0
 ---
 
-## 1. Executive Summary & Design Philosophy
+# REVORA Unified Design System
 
-The **REVORA Design System** translates the visual design language of **Mixpanel Modern** into a high-performance, developer-first AI code review and repository intelligence platform with complete **Dual Theme (Light & Dark)** support.
+## 1. Design philosophy
 
-Rather than adopting a monotone dark-only aesthetic or a generic white-label layout, REVORA provides:
-1. **Airy, confident Light Mode** on a `#FAFAFA` neutral canvas with pure `#FFFFFF` surfaces, deep ink typography (`#1F2023`), and violet accents.
-2. **Refined, non-pure-black Dark Mode** on a `#111116` canvas with `#191920` surfaces, `#22222B` elevated cards, `#F4F2F8` primary ink, `#34313F` borders, and `#8FE5D9` mint accents.
-3. **OS System Preference Synchronization** via `(prefers-color-scheme: dark)` media query listener.
-4. **Zero-Flash Initialization** via inline execution before DOM hydration.
-5. **Developer-native dark code surfaces (`#0D1117`)** for line diffs, syntax structures, and AST patches, embedded seamlessly within both light and dark layouts.
-6. **Accessible WCAG 2.2 AA Contrast & Focus** across all controls and indicators.
+REVORA is an AI-powered GitHub Pull Request review and security
+intelligence platform. Its interface must communicate precision, trust,
+technical depth, clarity, and control.
 
----
+This system combines complementary references without copying any
+product:
 
-## 2. Dual-Theme Color Palette & Semantic Tokens
+-   **Mixpanel:** airy layouts, violet identity, analytics clarity, and
+    generous whitespace.
+-   **Juspay:** disciplined dark surfaces, tonal layering, restrained
+    elevation, and enterprise confidence.
+-   **Linear:** interaction quality, navigation precision, compact
+    workflows, and keyboard accessibility.
+-   **Sentry:** technical information hierarchy, issue investigation,
+    security triage, and event timelines.
+-   **GitHub conventions:** familiar pull-request workflows, code-diff
+    readability, inline review context, and repository states.
 
-### 2.1 Core Palette Matrix
+The result must remain recognizably REVORA. Do not copy another
+product's exact layouts, components, icons, wording, or brand identity.
 
-| Token Name | Light Theme | Dark Theme | Purpose & Component Usage |
+### Core principles
+
+1.  Clarity before decoration.
+2.  Information density with breathing room.
+3.  Trust through accurate data and truthful states.
+4.  Consistent interactions across the product.
+5.  Light and dark are both first-class themes.
+6.  Accessibility by default; colour is never the only status indicator.
+7.  Motion must explain state or guide attention, never distract.
+
+## 2. Brand identity
+
+**Personality:** intelligent, precise, secure, calm, technical,
+dependable, modern, enterprise-ready.
+
+**Brand accent:** REVORA retains its violet identity. Juspay-inspired
+blue is not the primary brand colour. Blue may be used sparingly for
+informational states or charts.
+
+**Visual signature:** - Violet for brand identity, active navigation,
+selected controls, focus states, and AI-related emphasis. - Semantic
+colours reserved for security severity and system states. - Neutral
+surfaces carry most of the interface. - Borders and tonal layers
+establish structure instead of heavy shadows. - Rounded geometry is
+consistent, but technical surfaces should not all be pill-shaped.
+
+## 3. Colour tokens
+
+Define all colours as central design tokens / CSS custom properties.
+Avoid arbitrary one-off colours.
+
+### 3.1 Light theme
+
+| Token | Hex | Usage |
+| :--- | :--- | :--- |
+| `--color-bg` | `#FAFAFA` | Main application canvas |
+| `--color-surface` | `#FFFFFF` | Cards, panels, popovers |
+| `--color-surface-raised` | `#FFFFFF` | Modals and elevated surfaces |
+| `--color-surface-subtle` | `#F5F4F8` | Secondary panels |
+| `--color-surface-selected` | `#F2F0FF` | Selected navigation and rows |
+| `--color-text-primary` | `#1F2023` | Main text |
+| `--color-text-secondary` | `#6E6A7A` | Supporting text |
+| `--color-text-muted` | `#858190` | Tertiary text; verify contrast |
+| `--color-border` | `#E7E5EE` | Default borders |
+| `--color-border-strong` | `#D7D3E1` | Emphasized borders |
+| `--color-brand` | `#8B5CF6` | REVORA violet |
+| `--color-brand-strong` | `#7C3AED` | Strong brand emphasis |
+| `--color-brand-soft` | `#F2F0FF` | Violet-tinted surfaces |
+| `--color-brand-hover` | `#6D35D4` | Hover / active brand controls |
+| `--color-brand-contrast` | `#FFFFFF` | Text on brand-filled controls |
+| `--color-accent-mint` | `#C4F1ED` | Secondary accent, used sparingly |
+| `--color-focus` | `#8B5CF6` | Keyboard focus ring |
+
+### 3.2 Dark theme
+
+Juspay-inspired near-black surfaces and tonal separation, while
+preserving REVORA violet.
+
+| Token | Hex | Usage |
+| :--- | :--- | :--- |
+| `--color-bg` | `#111116` | Main application canvas |
+| `--color-surface` | `#191920` | Cards and primary panels |
+| `--color-surface-raised` | `#22222B` | Modals and popovers |
+| `--color-surface-subtle` | `#1D1D25` | Secondary surfaces |
+| `--color-surface-selected` | `#292238` | Selected navigation and rows |
+| `--color-text-primary` | `#F4F2F8` | Main text |
+| `--color-text-secondary` | `#AAA5B8` | Supporting text |
+| `--color-text-muted` | `#858092` | Tertiary text; verify contrast |
+| `--color-border` | `#34313F` | Default borders |
+| `--color-border-strong` | `#494454` | Emphasized borders |
+| `--color-brand` | `#A78BFA` | REVORA violet in dark mode |
+| `--color-brand-strong` | `#B69CFF` | Strong brand emphasis |
+| `--color-brand-soft` | `#2A223B` | Violet-tinted surfaces |
+| `--color-brand-hover` | `#C4B0FF` | Hover / active controls |
+| `--color-brand-contrast` | `#17131F` | Text on light-violet controls |
+| `--color-accent-mint` | `#8FE5D9` | Secondary accent, used sparingly |
+| `--color-focus` | `#B69CFF` | Keyboard focus ring |
+
+### 3.3 Semantic status colours
+
+Use consistently across dashboard metrics, notifications, PR inspection,
+security findings, toasts, charts, and audit history.
+
+| Token | Light | Dark | Meaning |
 | :--- | :--- | :--- | :--- |
-| `canvas` / `background` | `#FAFAFA` | `#111116` | Main application canvas background |
-| `surface` | `#FFFFFF` | `#191920` | Cards, panels, dropdowns, table bodies |
-| `surface-elevated` | `#FFFFFF` | `#22222B` | Modals, flyouts, floating action containers |
-| `surface-hover` | `#F8F7FC` | `#22222C` | Hover state for interactive list rows |
-| `surface-active` | `#F2F0FF` | `#2B2A38` | Active/selected state for list rows |
-| `ink` (primary text) | `#1F2023` | `#F4F2F8` | Display headlines, titles, active labels |
-| `ink-secondary` | `#6E6A7A` | `#AAA5B8` | Metadata, timestamps, subtitles, muted labels |
-| `border` | `#E7E5EE` | `#34313F` | Component borders, card frames, separators |
-| `border-hover` | `#D1CFDB` | `#484457` | Interactive border hover highlights |
-| `violet` | `#A78BFA` | `#A78BFA` | Primary brand violet, icons, glows |
-| `violet-deep` | `#7C3AED` | `#8B5CF6` | Primary CTAs, active pills, step indicators |
-| `violet-soft` | `#F2F0FF` | `rgba(167,139,250,0.12)` | Subtle lavender wash behind badges and active items |
-| `violet-tint` | `#C956FF` | `#C956FF` | Brand glow gradients, sparkle badges |
-| `accent` / `mint` | `#C4F1ED` | `#8FE5D9` | High-confidence indicators, verified tags |
-| `coral` | `#FF5A5F` | `#FF5A5F` | Critical severity, failure states |
+| `--color-critical` | `#C62845` | `#FF647C` | Critical risk / blocker |
+| `--color-critical-soft` | `#FDECEF` | `#3A2029` | Critical background |
+| `--color-high` | `#B45309` | `#F6AD55` | High severity |
+| `--color-high-soft` | `#FFF4E5` | `#382B1D` | High background |
+| `--color-medium` | `#946200` | `#E8C66A` | Medium severity |
+| `--color-medium-soft` | `#FFF8DB` | `#38321F` | Medium background |
+| `--color-low` | `#2563A6` | `#75B8F5` | Low severity / informational |
+| `--color-low-soft` | `#EAF4FF` | `#1D2D3D` | Low background |
+| `--color-success` | `#16845B` | `#55C99A` | Verified success / resolved |
+| `--color-success-soft` | `#E8F7F0` | `#1D352C` | Success background |
+| `--color-warning` | `#A85B08` | `#F2A64A` | Warning |
+| `--color-warning-soft` | `#FFF3E3` | `#392B1B` | Warning background |
+| `--color-info` | `#315EAD` | `#83AFFF` | Informational state |
+| `--color-info-soft` | `#EDF3FF` | `#202D45` | Informational background |
 
----
+Do not rely on colour alone. Pair severity with text labels and icons.
+Verify foreground/background combinations against WCAG 2.2 AA.
 
-### 2.2 Semantic Severity Indicators (Dual Theme Contrast)
+### 3.4 Data visualization palette
 
-| Severity | Light Theme (Badge / Text) | Dark Theme (Badge / Text) | Indicator Meaning |
+Use a controlled palette, not every colour at once: - Brand violet
+`#8B5CF6` - Indigo `#6366F1` - Blue `#3B82F6` - Mint `#14B8A6` - Amber
+`#D97706` - Rose `#E11D48` - Neutral `#8B8796`
+
+Use accessible lighter variants in dark mode. Charts must remain
+understandable for common colour-vision deficiencies through labels,
+shapes, or patterns.
+
+## 4. Typography
+
+### Font families
+
+-   **Primary UI and body:** Plus Jakarta Sans
+-   **Secondary UI / labels:** General Sans
+-   **Code, diffs, identifiers, logs:** JetBrains Mono
+-   Provide system fallbacks if a font cannot load.
+
+### Type scale
+
+| Token | Font | Size | Weight | Line height | Usage |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `display-xl` | Plus Jakarta Sans | 56px | 600 | 1.12 | Marketing hero |
+| `display-lg` | Plus Jakarta Sans | 48px | 600 | 1.15 | Marketing headline |
+| `heading-xl` | Plus Jakarta Sans | 36px | 600 | 1.2 | Major page heading |
+| `heading-lg` | Plus Jakarta Sans | 28px | 600 | 1.25 | Section heading |
+| `heading-md` | Plus Jakarta Sans | 22px | 600 | 1.3 | Card / panel heading |
+| `heading-sm` | Plus Jakarta Sans | 18px | 600 | 1.35 | Compact heading |
+| `body-lg` | Plus Jakarta Sans | 16px | 400 | 1.6 | Introductory body |
+| `body-md` | Plus Jakarta Sans | 14px | 400 | 1.55 | Default product text |
+| `body-sm` | Plus Jakarta Sans | 13px | 400 | 1.5 | Supporting text |
+| `label-md` | General Sans | 13px | 600 | 1.4 | Form labels and controls |
+| `label-sm` | General Sans | 12px | 600 | 1.35 | Badges and compact labels |
+| `caption` | General Sans | 11px | 500 | 1.4 | Timestamps / tertiary metadata |
+| `code-md` | JetBrains Mono | 13px | 400 | 1.55 | Code and diffs |
+| `code-sm` | JetBrains Mono | 12px | 400 | 1.5 | Inline code / metadata |
+
+Rules: - Do not use 11px text for important information. - Use uppercase
+and letter spacing only for short eyebrow labels. - Use tabular numerals
+for metrics, counts, durations, and timestamps. - Code must never use
+the body font. - Long repository names and user content must wrap
+safely.
+
+## 5. Spacing and layout
+
+Use a 4px base spacing scale.
+
+| Token | Value |
+| :--- | :--- |
+| `space-0` | 0px |
+| `space-1` | 4px |
+| `space-2` | 8px |
+| `space-3` | 12px |
+| `space-4` | 16px |
+| `space-5` | 20px |
+| `space-6` | 24px |
+| `space-8` | 32px |
+| `space-10` | 40px |
+| `space-12` | 48px |
+| `space-16` | 64px |
+| `space-20` | 80px |
+| `space-24` | 96px |
+
+### Product layout
+
+-   Expanded sidebar: 224–248px; collapsed: 64–72px.
+-   Topbar: 56–64px.
+-   Main content max width: 1440px for overview pages; wider for
+    code-review workspaces.
+-   Horizontal content padding: 24–40px by viewport.
+-   Standard card padding: 20–24px.
+-   Dense technical panels: 12–16px.
+-   Product section spacing: 24–32px.
+-   Marketing section spacing: 64–96px.
+-   Never use 150px section spacing inside dashboards or technical
+    workflows.
+
+### Information density
+
+-   **Comfortable:** Dashboard, account settings, onboarding.
+-   **Standard:** Repositories, PR lists, notifications, analytics.
+-   **Compact:** Code diffs, security findings, audit logs, technical
+    event streams.
+
+Density can vary by page, but typography, spacing tokens, and
+interaction patterns must remain consistent.
+
+## 6. Shape, borders, and elevation
+
+### Radius tokens
+
+| Token | Value | Usage |
+| :--- | :--- | :--- |
+| `radius-xs` | 4px | Tiny indicators |
+| `radius-sm` | 6px | Inputs / compact controls |
+| `radius-md` | 10px | Buttons / menus |
+| `radius-lg` | 14px | Standard cards / panels |
+| `radius-xl` | 20px | Large surfaces / modals |
+| `radius-2xl` | 24px | Special marketing surfaces |
+| `radius-full` | 9999px | Pills, avatars, chips |
+
+Use 10–14px for most product surfaces. Reserve pill geometry for chips,
+selectors, and selected button styles.
+
+### Borders and elevation
+
+-   Standard border: 1px solid `--color-border`.
+-   Strong border: 1px solid `--color-border-strong`.
+-   Avoid bright borders on every card.
+-   Use separators to organize content without boxing every element.
+-   Prefer tonal layering over shadows.
+-   Cards generally use no shadow or a subtle shadow.
+-   Popovers and modals use restrained shadows plus clear borders.
+-   Avoid strong glows, glassmorphism, and stacked shadows.
+
+## 7. Component specifications
+
+### Buttons
+
+| Variant | Height | Radius | Usage |
 | :--- | :--- | :--- | :--- |
-| **Critical** | `#FEF2F2` / `#991B1B` | `rgba(255,90,95,0.15)` / `#FCA5A5` | Blocked review gate, CVE flaw, fatal security issue |
-| **High** | `#FFF7ED` / `#C2410C` | `rgba(249,115,22,0.15)` / `#FDBA74` | Prioritized remediation required |
-| **Medium** | `#FFFBEB` / `#B45309` | `rgba(245,158,11,0.15)` / `#FCD34D` | Logic defect, warning, pending action |
-| **Low** | `#EFF6FF` / `#1D4ED8` | `rgba(59,130,246,0.15)` / `#93C5FD` | Optimization suggestion, code style |
-| **Info** | `#F8FAFC` / `#475569` | `rgba(170,165,184,0.15)` / `#AAA5B8` | Informational audit note |
+| Primary | 40px | 10px or full | Main action |
+| Secondary | 40px | 10px or full | Secondary action |
+| Tertiary / Ghost | 36px | 8px | Low-emphasis action |
+| Destructive | 40px | 10px | Destructive action |
+| Compact | 32px | 8px | Dense tables / toolbars |
+| Marketing CTA | 48px | full | Marketing pages |
 
----
+States: default, hover, active, focus-visible, disabled, loading.
 
-## 3. Theme Architecture & Implementation
+-   Primary actions use REVORA violet.
+-   Dark neutral buttons may be used for secondary emphasis.
+-   Do not communicate disabled state through opacity alone.
+-   Loading buttons prevent duplicate submissions.
+-   Icon-only buttons require accessible labels.
 
-### 3.1 Three Theme Options
-1. **Light**: Explicit light mode.
-2. **Dark**: Explicit dark mode.
-3. **System**: Automatically matches operating system appearance preference (`(prefers-color-scheme: dark)`).
+### Inputs and selects
 
-### 3.2 State Management & Persistence
-- Managed via `frontend/src/context/theme-context.tsx` and accessible hook `useTheme()` in `frontend/src/hooks/useTheme.ts`.
-- Persisted in browser `localStorage` under key `revora-theme`.
-- Synchronized across browser tabs via window `storage` event listeners.
-- Real-time OS theme tracking via `window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ...)`.
+-   Standard height: 40px.
+-   Compact height: 34–36px.
+-   Radius: 8–10px.
+-   Background: theme surface.
+-   Border: theme border.
+-   Focus: visible 2px focus ring with offset.
+-   Include labels, helper text, validation messages, and disabled
+    states.
+-   Placeholder text is never the only label.
 
-### 3.3 Zero-Flash Initialization
-Implemented directly in `frontend/index.html` inside `<head>` prior to script execution and stylesheet painting:
-```html
-<script>
-  (function() {
-    try {
-      var t = localStorage.getItem('revora-theme') || 'system';
-      var isDark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      if (isDark) {
-        document.documentElement.classList.add('dark');
-        document.documentElement.style.colorScheme = 'dark';
-        document.documentElement.setAttribute('data-theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.style.colorScheme = 'light';
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
-    } catch (e) {}
-  })();
-</script>
-```
+### Cards and panels
 
----
+-   Standard padding: 20–24px.
+-   Compact padding: 12–16px.
+-   Radius: 14px.
+-   Surface: `--color-surface`.
+-   Border: `--color-border`.
+-   Use cards only for meaningful grouping; avoid unnecessary nested
+    cards.
 
-## 4. Typography & Editorial Hierarchy
+### Navigation
 
-REVORA utilizes **Plus Jakarta Sans** for editorial presence and UI controls, combined with **JetBrains Mono** for syntax diffs, file paths, and commit hashes.
+-   Consistent sidebar across authenticated pages.
+-   Active state uses violet text/icon and soft violet surface.
+-   Only one primary navigation item is active at a time.
+-   Badges reflect real counts and distinguish unread alerts from active
+    security findings.
+-   Collapsed navigation has accessible tooltips.
+-   Topbar actions remain consistent across routes.
 
-```
-Headline Display  : 48px / 57.6px / -0.03em / Bold (700)
-Headline Large    : 36px / 44.0px / -0.025em / Bold (700)
-Headline Medium   : 28px / 34.0px / -0.02em / SemiBold (600)
-Headline Small    : 21px / 26.0px / -0.015em / SemiBold (600)
-Body Large        : 18px / 28.0px / -0.01em / Regular (400)
-Body Medium       : 16px / 25.6px / 0.00em  / Regular (400)
-Body Small        : 14px / 22.0px / +0.01em / Regular (400)
-Label Large       : 14px / 20.0px / Medium (500)
-Label Medium      : 12px / 16.0px / Medium (500)
-Label Small       : 11px / 14.0px / +0.02em / SemiBold (600)
-Code / Monospace  : 13px / 20.0px / JetBrains Mono
-```
+### Badges and chips
 
----
+Use semantic variants: neutral, brand, success, warning, high, critical,
+info. - Compact height: 22–24px. - Keep labels short. - Avoid red for
+ordinary notifications. - Include textual severity labels for security
+findings.
 
-## 5. Component Behavior Across Themes
+### Tables and lists
 
-1. **Header & Navigation (`Header`, `Sidebar`, `MobileNav`)**:
-   - Includes accessible `<ThemeToggle />` button displaying current theme icon (`Sun`, `Moon`, or `Laptop`).
-   - Supports keyboard accessibility (`aria-haspopup="menu"`, Escape key dismissal, outside click detection).
-   - In Dark mode, sidebar rail and header use `#191920` with `#34313F` divider borders.
+-   Clear column hierarchy and consistent row heights.
+-   Support loading, empty, error, and populated states.
+-   Use pagination or virtualization when appropriate.
+-   Keep filters discoverable and keyboard accessible.
+-   Critical security information must not be truncated without a way to
+    inspect it.
 
-2. **Application Settings (`SettingsPage`)**:
-   - Comprehensive theme preference selector with interactive cards for Light, Dark, and System.
-   - Live color palette swatch preview displaying active canvas, surface, ink, violet, and accent values for the currently resolved theme.
+### Modals and drawers
 
-3. **Code Diffs & Syntax Workspace (`DiffViewer`)**:
-   - Syntax lines render on an ergonomic dark surface (`#0D1117`) in both themes for maximum contrast and reduced eye strain.
-   - Enclosing cards, header tabs, and inline AI finding comment boxes seamlessly follow the active theme (`#FFFFFF` in light mode, `#191920` in dark mode).
+-   Clear title and purpose.
+-   Standard width: 480–640px depending on task.
+-   Responsive width on mobile.
+-   Correct focus trapping and focus restoration.
+-   Escape closes dismissible dialogs.
+-   Prevent background scroll when appropriate.
+-   Destructive actions require clear confirmation.
 
-4. **Notifications & Feedback (`Toaster`)**:
-   - Integrated with Sonner, using `theme={resolvedTheme}` and `var(--color-surface)` / `var(--color-border)` / `var(--color-ink)` tokens.
+### Toasts
 
----
+-   Short-lived feedback only, not persistent alerts.
+-   Types: success, error, warning, info.
+-   Avoid duplicate toasts.
+-   Provide dismiss controls.
+-   Critical security findings remain in the persistent notification
+    centre after the toast disappears.
 
-## 6. Accessibility & Compliance (WCAG 2.2 AA)
+## 8. REVORA product-specific patterns
 
-- **Contrast Ratios**: All text tokens (`ink` on `canvas` / `surface`) achieve a minimum contrast ratio of 7:1 in Light Mode and 12:1 in Dark Mode (exceeding WCAG AAA).
-- **Secondary Text**: `ink-secondary` achieves > 4.5:1 against surfaces in both themes.
-- **Focus Rings**: `2px solid var(--theme-violet-deep)` with `2px` offset ensures consistent, visible keyboard focus indicators.
-- **Color Independence**: Status badges and severity indicators combine color, text labels, and geometric icons.
+### Dashboard — Mixpanel + Linear
 
----
+-   Clear summary metrics.
+-   Real review activity.
+-   Accurate security overview.
+-   Meaningful time ranges.
+-   Visible data freshness.
+-   No decorative metrics without backend support.
 
-## 9. Homepage Architecture & Interactive Experience Design
+### Repository management — Linear + Vercel
 
-### 9.1 Design Principles for the Developer Landing Experience
-- **Immediate Credibility**: Communicates genuine technical capability (AST parsing, caller dependency graphs, CWE vulnerability taxonomy) without hyperbole or fabricated accuracy numbers.
-- **Interactive Product Simulation**: Prospective developers can experience realistic pull request reviews (`jwt_handler.py`, `billing.py`, `cache_service.py`) directly from the homepage, toggling severity findings and testing one-click fix proposal staging.
-- **Dual-Theme Harmonization**: The entire landing experience dynamically adapts to Light Mode (`#FAFAFA` canvas / `#FFFFFF` surface) and Dark Mode (`#111116` canvas / `#191920` surface), while maintaining dark code syntax highlighting (`#0D1117`) across both themes for readability.
-- **Four-Stage Workflow Progression**: Visualizes the end-to-end pull request review lifecycle (`01 GitHub Pull Request` → `02 Code Analysis` → `03 REVORA AI` → `04 Review Findings`).
-- **Product Intelligence Matrix**: Showcases root cause analysis, evidence-backed call graphs, verified drop-in patches, and backward compatibility checks.
-- **Accessibility & Motion Restraint**: Motion animations respect `prefers-reduced-motion` at the CSS and component levels, with high-contrast text ratios exceeding WCAG 2.2 AA standards.
+Show repository identity, owner, GitHub App installation state,
+permission state, webhook health, last successful sync, auto-review
+state, and clear connect/reconnect/troubleshoot actions.
 
----
+Never show "Webhook Active" or "Auto-Review ON" unless confirmed by
+backend state.
 
-## 10. The Intelligent Code Universe — Authentication & Identity Architecture
+### Pull Request inspection — GitHub + Linear
 
-### 10.1 Layout Defect Resolution
-The legacy authentication screen suffered from a layout defect where content was restricted to a narrow `max-w-md` (448px) column centered on the screen, creating unutilized empty space across high-resolution displays.
+-   Clear PR metadata and lifecycle.
+-   Readable code diffs.
+-   Added / removed line styling.
+-   Inline findings with line anchors.
+-   Review summary and severity.
+-   File navigation.
+-   Actionable remediation.
+-   Human approval and verification states only where implemented.
 
-**Architectural Resolution:**
-- **Split-Screen Grid Layout (`lg:grid-cols-2`)**: Fills 100% of viewport width and height across modern displays without cramped constraints.
-- **Left Panel (Cosmic Brand Environment)**: Deep electric violet and indigo cosmos (`#0B0726` to `#251068`) with layered radial glows, floating glass PR cards (`PR #128`, `PR #132`, `PR #135`), interactive SQL injection vulnerability remediation preview (`Apply Fix` / `Revert Diff`), and animated glowing circuit branch connections to `Resolved ✓` state.
-- **Right Panel (Focused Authentication)**: Deep midnight canvas (`#090A0E`) with high-contrast inputs (`#14121E`), large white "Sign in with GitHub" CTA with filled Octocat mark, password visibility toggle, forgot password recovery dialog, seamless Sign In / Sign Up mode switcher, and instant Demo Workspace mode.
-- **Mobile Adaptability**: On mobile and tablet screens, the layout collapses gracefully into a clean, single-column authentication experience with a compact brand bar and full touch accessibility.
-- **Zero Execution Sandbox Guarantee**: Communicates untrusted code safety invariants prominently on the auth surface.
+Code diff surfaces may use a dedicated technical surface in either
+theme, provided contrast and consistency are preserved.
+
+### Security Center — Sentry + Juspay
+
+-   Strong severity hierarchy.
+-   Critical, high, medium, and low categories.
+-   Finding title and explanation.
+-   Affected repository, PR, file, and line.
+-   CWE/CVE reference when available.
+-   Evidence and confidence where supported.
+-   Remediation status.
+-   Verified resolution state.
+
+An empty list means no findings are currently returned by configured
+scans; it does not guarantee that a repository is secure.
+
+### Analytics — Mixpanel
+
+-   Date range selector.
+-   Clear metric definitions.
+-   Sample size and calculation context.
+-   Historical comparisons.
+-   Accessible charts.
+-   Empty and insufficient-data states.
+
+Never fabricate accuracy, latency, hallucination, or remediation
+metrics.
+
+### Review history — Sentry
+
+-   Chronological events.
+-   Actor and model information where available.
+-   Review duration.
+-   Result and findings.
+-   Links to PR and repository.
+-   Failure details without secrets.
+-   Filterable and searchable history.
+
+### AI Settings — Linear + Vercel
+
+-   Provider and model identity.
+-   Connection status.
+-   Last successful test.
+-   Configuration state.
+-   Secure credential handling.
+-   Fallback status only when actually configured and working.
+
+### Notification Intelligence
+
+-   One global notification bell.
+-   Persistent notification centre.
+-   Accurate unread count.
+-   Category and severity filters.
+-   Read/unread state.
+-   Actionable navigation to source event.
+-   Real-time updates where supported.
+-   Backend-persisted user preferences.
+-   Distinguish unread notifications from active vulnerabilities and
+    alert counts.
+
+### Account settings
+
+-   Profile and identity.
+-   GitHub connection.
+-   Notification preferences.
+-   Theme preference.
+-   Session and security settings where implemented.
+-   Clear save and error feedback.
+
+## 9. Theme behavior
+
+REVORA supports Light, Dark, and System.
+
+Requirements: 1. Centralized theme tokens. 2. Persist explicit user
+preference. 3. Respect OS preference when System is selected. 4. Prevent
+flash of the wrong theme during initial render. 5. Update all shared
+components and charts. 6. Ensure dialogs, dropdowns, code diffs, toasts,
+and notification surfaces support both themes. 7. Test all major pages
+in both themes. 8. Do not invert the entire interface with CSS filters.
+
+Theme must remain consistent across route transitions and browser
+refreshes.
+
+## 10. Motion and interaction
+
+-   Hover transitions: 120–180ms.
+-   Small state transitions: 150–220ms.
+-   Popovers and dropdowns: 160–220ms.
+-   Modal transitions: 180–240ms.
+-   Page transitions: subtle and optional.
+
+Prefer opacity and transform animations. Avoid animating large layout
+dimensions. Respect `prefers-reduced-motion`; essential information and
+interactions must remain available.
+
+## 11. Accessibility
+
+Target WCAG 2.2 AA.
+
+-   Meet applicable text contrast thresholds.
+-   Interactive targets should generally be at least 24×24 CSS pixels;
+    44×44 preferred for primary touch interactions.
+-   Visible keyboard focus.
+-   Semantic HTML.
+-   Correct accessible names and roles.
+-   Keyboard-operable menus, dialogs, filters, and tables.
+-   Screen-reader announcements for asynchronous status changes.
+-   Never communicate status through colour alone.
+-   Respect reduced motion.
+-   Ensure zoom and text scaling do not break layouts.
+
+## 12. Responsive behavior
+
+Support at minimum: - 1920px desktop - 1440px desktop - 1280px laptop -
+1024px tablet landscape - 768px tablet - 390px mobile - 360px small
+mobile
+
+Rules: - Sidebar collapses or becomes a mobile navigation drawer. -
+Tables become horizontally scrollable or use an appropriate mobile
+layout. - Code review remains usable on narrow screens. - Modals fit
+within the viewport. - Notification popovers do not overflow the
+screen. - No horizontal page overflow. - Reorganize content
+intentionally; do not simply shrink desktop layouts.
+
+## 13. Content and data integrity
+
+-   Never fabricate metrics, findings, repositories, review outcomes,
+    provider health, or user activity.
+-   Use consistent data sources for global and page-level counts.
+-   Distinguish active findings, unread notifications, and historical
+    alerts.
+-   Show timestamps and data freshness where useful.
+-   Define empty, loading, error, stale, and partial-data states.
+-   Never show success when an API call failed.
+-   Do not leave fixture/mock data visible in production-facing states.
+-   Clearly label demo data when demo mode is intentionally used.
+
+## 14. Design token implementation
+
+Implement through centralized, typed tokens.
+
+Recommended groups: - `color` - `typography` - `spacing` - `radius` -
+`border` - `shadow` - `z-index` - `motion` - `density` - `breakpoint`
+
+Requirements: - Use CSS custom properties or the project's existing
+token architecture. - Avoid scattered hardcoded values. - Keep component
+variants consistent. - Do not introduce unnecessary dependencies. -
+Preserve the current frontend framework and architecture. - Document
+exceptions. - Ensure tokens work in both themes. - Provide reusable
+components for common patterns.
+
+## 15. Quality assurance checklist
+
+### Visual
+
+-   [ ] All pages use shared design tokens.
+-   [ ] Light and dark themes are complete.
+-   [ ] Typography hierarchy is consistent.
+-   [ ] Spacing and radii are consistent.
+-   [ ] Status colours are semantically correct.
+-   [ ] No unnecessary cards or decoration.
+-   [ ] No clipped or overlapping content.
+
+### Interaction
+
+-   [ ] Buttons have all required states.
+-   [ ] Forms have validation and feedback.
+-   [ ] Modals support keyboard interaction.
+-   [ ] Navigation active state is correct.
+-   [ ] Toasts and notifications behave consistently.
+-   [ ] Theme persists correctly.
+
+### Accessibility and responsiveness
+
+-   [ ] Keyboard navigation works.
+-   [ ] Focus states are visible.
+-   [ ] Contrast is verified.
+-   [ ] Reduced motion is respected.
+-   [ ] Desktop, tablet, and mobile layouts are tested.
+-   [ ] No horizontal overflow.
+
+### Data integrity
+
+-   [ ] Metrics come from real sources.
+-   [ ] Notification counts are accurate.
+-   [ ] Security counts are consistent.
+-   [ ] Repository connection states are truthful.
+-   [ ] Loading, empty, error, and stale states are implemented.
+
+### Delivery
+
+-   [ ] Design token documentation is updated.
+-   [ ] Component inventory is documented.
+-   [ ] Before-and-after screenshots are captured.
+-   [ ] Automated tests pass.
+-   [ ] Known limitations are documented.
+
+## 16. Final design principle
+
+REVORA should feel like an original premium engineering platform.
+
+It combines Mixpanel's clarity and violet-forward brand expression,
+Juspay's disciplined dark surfaces and enterprise confidence, Linear's
+product precision and interaction quality, Sentry's technical
+investigation and security hierarchy, and GitHub's familiar developer
+workflows.
+
+Do not copy any reference product. Use these references to inform an
+original, coherent REVORA design language.
+
+**The goal is not to make REVORA more decorative. The goal is to make
+complex engineering and security information clear, trustworthy,
+actionable, and effortless to navigate.**

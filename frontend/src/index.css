@@ -1,144 +1,287 @@
 @import "tailwindcss";
 
-/* ─── Base Palette & CSS Custom Properties ───────────────────────────────────── */
+/* ─── REVORA Unified Design System (Violet Orbit 1.0) ────────────────────────── */
 :root {
-  /* Light Theme (Clean High-Contrast Pairing) */
-  --theme-canvas: #FAFAFA;
-  --theme-surface: #FFFFFF;
-  --theme-surface-elevated: #FFFFFF;
-  --theme-surface-hover: #F8F7FC;
-  --theme-surface-active: #F2F0FF;
-  --theme-ink: #1F2023;
-  --theme-ink-secondary: #6E6A7A;
-  --theme-border: #E7E5EE;
-  --theme-border-hover: #D1CFDB;
-  --theme-border-strong: #1F2023;
+  /* 3.1 Light Theme Tokens */
+  --color-bg: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-subtle: #F5F4F8;
+  --color-surface-selected: #F2F0FF;
+  --color-text-primary: #1F2023;
+  --color-text-secondary: #6E6A7A;
+  --color-text-muted: #858190;
+  --color-border: #E7E5EE;
+  --color-border-strong: #D7D3E1;
+  --color-brand: #8B5CF6;
+  --color-brand-strong: #7C3AED;
+  --color-brand-soft: #F2F0FF;
+  --color-brand-hover: #6D35D4;
+  --color-brand-contrast: #FFFFFF;
+  --color-accent-mint: #C4F1ED;
+  --color-focus: #8B5CF6;
 
-  --theme-violet: #A78BFA;
-  --theme-violet-deep: #7C3AED;
-  --theme-violet-soft: #F2F0FF;
+  /* 3.3 Semantic Status Colours (Light) */
+  --color-critical: #C62845;
+  --color-critical-soft: #FDECEF;
+  --color-high: #B45309;
+  --color-high-soft: #FFF4E5;
+  --color-medium: #946200;
+  --color-medium-soft: #FFF8DB;
+  --color-low: #2563A6;
+  --color-low-soft: #EAF4FF;
+  --color-success: #16845B;
+  --color-success-soft: #E8F7F0;
+  --color-warning: #A85B08;
+  --color-warning-soft: #FFF3E3;
+  --color-info: #315EAD;
+  --color-info-soft: #EDF3FF;
+
+  /* 3.4 Data Visualization Palette (Light) */
+  --color-chart-brand: #8B5CF6;
+  --color-chart-indigo: #6366F1;
+  --color-chart-blue: #3B82F6;
+  --color-chart-mint: #14B8A6;
+  --color-chart-amber: #D97706;
+  --color-chart-rose: #E11D48;
+  --color-chart-neutral: #8B8796;
+
+  /* Backward Compatibility Aliases */
+  --theme-canvas: var(--color-bg);
+  --theme-surface: var(--color-surface);
+  --theme-surface-elevated: var(--color-surface-raised);
+  --theme-surface-hover: var(--color-surface-subtle);
+  --theme-surface-active: var(--color-surface-selected);
+  --theme-ink: var(--color-text-primary);
+  --theme-ink-secondary: var(--color-text-secondary);
+  --theme-border: var(--color-border);
+  --theme-border-hover: var(--color-border-strong);
+  --theme-border-strong: var(--color-border-strong);
+
+  --theme-violet: var(--color-brand);
+  --theme-violet-deep: var(--color-brand-strong);
+  --theme-violet-soft: var(--color-brand-soft);
   --theme-violet-tint: #C956FF;
-  --theme-accent: #C4F1ED;
-  --theme-mint: #C4F1ED;
-  --theme-coral: #FF5A5F;
+  --theme-accent: var(--color-accent-mint);
+  --theme-mint: var(--color-accent-mint);
+  --theme-coral: var(--color-critical);
 
-  /* Feedback Semantics */
-  --theme-success: #10B981;
-  --theme-warning: #F59E0B;
-  --theme-error: #FF5A5F;
-  --theme-info: #3B82F6;
+  --theme-success: var(--color-success);
+  --theme-warning: var(--color-warning);
+  --theme-error: var(--color-critical);
+  --theme-info: var(--color-info);
 
-  /* Shadows - Subtle and mostly tonal */
+  /* Shadows - Disciplined, tonal and restrained */
   --theme-shadow-card: 0 1px 3px 0 rgba(31, 32, 35, 0.04), 0 1px 2px -1px rgba(31, 32, 35, 0.04);
   --theme-shadow-elevated: 0 10px 25px -3px rgba(31, 32, 35, 0.08);
-  --theme-shadow-glow: 0 0 16px rgba(113, 112, 255, 0.15);
-  --theme-shadow-glow-tint: 0 0 24px rgba(113, 112, 255, 0.1);
+  --theme-shadow-glow: 0 0 16px rgba(139, 92, 246, 0.15);
+  --theme-shadow-glow-tint: 0 0 24px rgba(139, 92, 246, 0.1);
 
   /* Scrollbar */
   --theme-scrollbar-track: #FAFAFA;
-  --theme-scrollbar-thumb: #D1CFDB;
+  --theme-scrollbar-thumb: #D7D3E1;
 }
 
 .dark,
 [data-theme="dark"] {
-  /* Linear Dark Design System (design.md) */
-  --theme-canvas: #08090A;
-  --theme-surface: #0F1011;
-  --theme-surface-elevated: #151618;
-  --theme-surface-hover: #161719;
-  --theme-surface-active: #1E1F22;
-  --theme-ink: #F7F8F8;
-  --theme-ink-secondary: #8B9098;
-  --theme-tertiary: #9AA0A6;
-  --theme-border: #ffffff14;
-  --theme-border-hover: #ffffff24;
-  --theme-border-strong: #E5E5E6;
+  /* 3.2 Dark Theme Tokens (Juspay-inspired dark surfaces + REVORA violet) */
+  --color-bg: #111116;
+  --color-surface: #191920;
+  --color-surface-raised: #22222B;
+  --color-surface-subtle: #1D1D25;
+  --color-surface-selected: #292238;
+  --color-text-primary: #F4F2F8;
+  --color-text-secondary: #AAA5B8;
+  --color-text-muted: #858092;
+  --color-border: #34313F;
+  --color-border-strong: #494454;
+  --color-brand: #A78BFA;
+  --color-brand-strong: #B69CFF;
+  --color-brand-soft: #2A223B;
+  --color-brand-hover: #C4B0FF;
+  --color-brand-contrast: #17131F;
+  --color-accent-mint: #8FE5D9;
+  --color-focus: #B69CFF;
 
-  --theme-violet: #7170FF;
-  --theme-violet-deep: #7170FF;
-  --theme-violet-soft: rgba(113, 112, 255, 0.12);
-  --theme-violet-tint: #7170FF;
-  --theme-accent: #7170FF;
-  --theme-mint: #8FE5D9;
-  --theme-coral: #FF5A5F;
+  /* 3.3 Semantic Status Colours (Dark) */
+  --color-critical: #FF647C;
+  --color-critical-soft: #3A2029;
+  --color-high: #F6AD55;
+  --color-high-soft: #382B1D;
+  --color-medium: #E8C66A;
+  --color-medium-soft: #38321F;
+  --color-low: #75B8F5;
+  --color-low-soft: #1D2D3D;
+  --color-success: #55C99A;
+  --color-success-soft: #1D352C;
+  --color-warning: #F2A64A;
+  --color-warning-soft: #392B1B;
+  --color-info: #83AFFF;
+  --color-info-soft: #202D45;
 
-  /* Feedback Semantics */
-  --theme-success: #10B981;
-  --theme-warning: #F59E0B;
-  --theme-error: #FF5A5F;
-  --theme-info: #7170FF;
+  /* 3.4 Data Visualization Palette (Dark) */
+  --color-chart-brand: #A78BFA;
+  --color-chart-indigo: #818CF8;
+  --color-chart-blue: #60A5FA;
+  --color-chart-mint: #2DD4BF;
+  --color-chart-amber: #FBBF24;
+  --color-chart-rose: #FB7185;
+  --color-chart-neutral: #AAA5B8;
 
-  /* Linear Subtle Tonal Shadows */
+  /* Backward Compatibility Aliases */
+  --theme-canvas: var(--color-bg);
+  --theme-surface: var(--color-surface);
+  --theme-surface-elevated: var(--color-surface-raised);
+  --theme-surface-hover: var(--color-surface-subtle);
+  --theme-surface-active: var(--color-surface-selected);
+  --theme-ink: var(--color-text-primary);
+  --theme-ink-secondary: var(--color-text-secondary);
+  --theme-tertiary: var(--color-text-muted);
+  --theme-border: var(--color-border);
+  --theme-border-hover: var(--color-border-strong);
+  --theme-border-strong: var(--color-border-strong);
+
+  --theme-violet: var(--color-brand);
+  --theme-violet-deep: var(--color-brand-strong);
+  --theme-violet-soft: var(--color-brand-soft);
+  --theme-violet-tint: var(--color-brand);
+  --theme-accent: var(--color-accent-mint);
+  --theme-mint: var(--color-accent-mint);
+  --theme-coral: var(--color-critical);
+
+  --theme-success: var(--color-success);
+  --theme-warning: var(--color-warning);
+  --theme-error: var(--color-critical);
+  --theme-info: var(--color-info);
+
+  /* Shadows - Tonal & restrained */
   --theme-shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
   --theme-shadow-elevated: 0 10px 25px -4px rgba(0, 0, 0, 0.6);
-  --theme-shadow-glow: 0 0 16px rgba(113, 112, 255, 0.15);
-  --theme-shadow-glow-tint: 0 0 24px rgba(113, 112, 255, 0.1);
+  --theme-shadow-glow: 0 0 16px rgba(167, 139, 250, 0.15);
+  --theme-shadow-glow-tint: 0 0 24px rgba(167, 139, 250, 0.1);
 
   /* Scrollbar */
-  --theme-scrollbar-track: #08090A;
-  --theme-scrollbar-thumb: #2B2C2E;
+  --theme-scrollbar-track: #111116;
+  --theme-scrollbar-thumb: #34313F;
 }
 
 @theme {
-  /* Linear × Mixpanel × Sentry × GitHub Master Design System Core Tokens */
-  --color-primary: var(--theme-violet);
-  --color-secondary: var(--theme-ink);
-  --color-tertiary: var(--theme-ink-secondary);
-  --color-neutral: var(--theme-canvas);
-  --color-surface: var(--theme-surface);
-  --color-surface-elevated: var(--theme-surface-elevated);
-  --color-on-surface: var(--theme-ink);
-  --color-canvas: var(--theme-canvas);
-  --color-ink: var(--theme-ink);
-  --color-ink-secondary: var(--theme-ink-secondary);
-  --color-text-muted: var(--theme-ink-secondary);
-  --color-border: var(--theme-border);
-  --color-border-hover: var(--theme-border-hover);
-  --color-border-subtle: var(--theme-border);
-  --color-border-strong: var(--theme-border-strong);
-  
-  --color-violet: var(--theme-violet);
-  --color-violet-deep: var(--theme-violet-deep);
-  --color-violet-soft: var(--theme-violet-soft);
-  --color-violet-tint: var(--theme-violet-tint);
-  --color-accent: var(--theme-accent);
-  --color-mint: var(--theme-mint);
-  --color-coral: #FF5A5F;
+  /* Direct Spec Color Tokens */
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-raised: var(--color-surface-raised);
+  --color-surface-subtle: var(--color-surface-subtle);
+  --color-surface-selected: var(--color-surface-selected);
 
-  /* Semantic Feedback */
-  --color-success: var(--theme-success);
-  --color-warning: var(--theme-warning);
-  --color-error: var(--theme-error);
-  --color-info: var(--theme-info);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+
+  --color-brand: var(--color-brand);
+  --color-brand-strong: var(--color-brand-strong);
+  --color-brand-soft: var(--color-brand-soft);
+  --color-brand-hover: var(--color-brand-hover);
+  --color-brand-contrast: var(--color-brand-contrast);
+  --color-accent-mint: var(--color-accent-mint);
+  --color-focus: var(--color-focus);
+
+  /* Semantic Feedback Tokens */
+  --color-critical: var(--color-critical);
+  --color-critical-soft: var(--color-critical-soft);
+  --color-high: var(--color-high);
+  --color-high-soft: var(--color-high-soft);
+  --color-medium: var(--color-medium);
+  --color-medium-soft: var(--color-medium-soft);
+  --color-low: var(--color-low);
+  --color-low-soft: var(--color-low-soft);
+  --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
+  --color-warning: var(--color-warning);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-info: var(--color-info);
+  --color-info-soft: var(--color-info-soft);
+
+  /* Data Visualization Palette */
+  --color-chart-brand: var(--color-chart-brand);
+  --color-chart-indigo: var(--color-chart-indigo);
+  --color-chart-blue: var(--color-chart-blue);
+  --color-chart-mint: var(--color-chart-mint);
+  --color-chart-amber: var(--color-chart-amber);
+  --color-chart-rose: var(--color-chart-rose);
+  --color-chart-neutral: var(--color-chart-neutral);
+
+  /* Backwards-Compatible Tailwind Aliases */
+  --color-primary: var(--color-brand);
+  --color-secondary: var(--color-text-primary);
+  --color-tertiary: var(--color-text-secondary);
+  --color-neutral: var(--color-bg);
+  --color-on-surface: var(--color-text-primary);
+  --color-canvas: var(--color-bg);
+  --color-ink: var(--color-text-primary);
+  --color-ink-secondary: var(--color-text-secondary);
+  --color-surface-elevated: var(--color-surface-raised);
+  --color-surface-hover: var(--color-surface-subtle);
+  --color-surface-active: var(--color-surface-selected);
+  --color-border-subtle: var(--color-border);
+  --color-border-hover: var(--color-border-strong);
+
+  --color-violet: var(--color-brand);
+  --color-violet-deep: var(--color-brand-strong);
+  --color-violet-soft: var(--color-brand-soft);
+  --color-violet-tint: var(--color-brand);
+  --color-accent: var(--color-accent-mint);
+  --color-mint: var(--color-accent-mint);
+  --color-coral: var(--color-critical);
+  --color-error: var(--color-critical);
 
   /* Severity Tokens */
-  --color-severity-critical: #FF5A5F;
-  --color-severity-high: #F97316;
-  --color-severity-medium: #F59E0B;
-  --color-severity-low: #7170FF;
-  --color-severity-info: var(--theme-ink-secondary);
+  --color-severity-critical: var(--color-critical);
+  --color-severity-high: var(--color-high);
+  --color-severity-medium: var(--color-medium);
+  --color-severity-low: var(--color-low);
+  --color-severity-info: var(--color-text-secondary);
 
-  /* Backward compatibility aliases */
-  --color-midnight: var(--theme-canvas);
-  --color-deep-navy: var(--theme-surface);
-  --color-electric-violet: #7170FF;
-  --color-purple-highlight: #7170FF;
-  --color-muted: var(--theme-ink-secondary);
-  --color-chip: #1A1B1D;
+  /* Legacy Color Aliases */
+  --color-midnight: var(--color-bg);
+  --color-deep-navy: var(--color-surface);
+  --color-electric-violet: var(--color-brand);
+  --color-purple-highlight: var(--color-brand-strong);
+  --color-muted: var(--color-text-muted);
+  --color-chip: var(--color-surface-subtle);
 
-  /* Typography (Inter Variable & Berkeley Mono / JetBrains Mono) */
-  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Berkeley Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+  /* Section 4 Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-label: 'General Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Berkeley Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
 
-  /* Border Radii - Linear Disciplined Curves */
+  /* Section 5 Spacing Tokens (4px base) */
+  --spacing-space-0: 0px;
+  --spacing-space-1: 4px;
+  --spacing-space-2: 8px;
+  --spacing-space-3: 12px;
+  --spacing-space-4: 16px;
+  --spacing-space-5: 20px;
+  --spacing-space-6: 24px;
+  --spacing-space-8: 32px;
+  --spacing-space-10: 40px;
+  --spacing-space-12: 48px;
+  --spacing-space-16: 64px;
+  --spacing-space-20: 80px;
+  --spacing-space-24: 96px;
+
+  /* Section 6 Radius Tokens */
   --radius-xs: 4px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 9px;
-  --radius-xl: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
   --radius-full: 9999px;
 
-  /* Linear Tonal Depth */
+  /* Tonal Depth */
   --shadow-card: var(--theme-shadow-card);
   --shadow-elevated: var(--theme-shadow-elevated);
   --shadow-glow: var(--theme-shadow-glow);
@@ -147,7 +290,7 @@
 
 /* Base styles */
 * {
-  border-color: var(--theme-border);
+  border-color: var(--color-border);
 }
 
 html {
@@ -155,12 +298,12 @@ html {
 }
 
 body {
-  background-color: var(--theme-canvas);
-  color: var(--theme-ink);
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 /* Scrollbar styling */
@@ -179,19 +322,19 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--theme-violet);
+  background: var(--color-brand);
 }
 
-/* Focus ring */
+/* Section 11: Accessible Focus visible ring */
 :focus-visible {
-  outline: 2px solid var(--theme-violet-deep);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 /* Selection */
 ::selection {
-  background-color: rgba(167, 139, 250, 0.25);
-  color: var(--theme-ink);
+  background-color: rgba(139, 92, 246, 0.25);
+  color: var(--color-text-primary);
 }
 
 /* Subtle Diff Scanner Animation */
