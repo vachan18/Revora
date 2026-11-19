@@ -8,4 +8,6 @@ Do not create a second, conflicting rule set. If instructions in another file di
 
 Only a human person may merge a pull request. Never click Merge, run `gh pr merge`, call a merge API, or merge locally into `main`; wait for the user's explicit authorization to do each specific merge.
 
+Every issue worked on and every PR raised must be assigned to the developer/author (`vachan18` / `@me`). When beginning or solving a ticket and creating a pull request, always ensure both the PR and its parent/main ticket are assigned to that developer.
+
 Before closing a bug, verify and document: merge/completion, root cause, acceptance criteria, surrounding regression coverage, applicable environment testing, evidence, release/changelog impact, and any separate follow-up tickets.

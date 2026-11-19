@@ -20,6 +20,31 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Initializing REVORA backend application...")
     # Validate secret entropy and fail startup in non-dev environments if insecure
     settings.validate_environment_security()
+
+    if (
+        settings.AUTO_MIGRATE
+        and settings.ENVIRONMENT != "test"
+        and "memory" not in settings.DATABASE_URL
+    ):
+        try:
+            import asyncio
+            import pathlib
+
+            from alembic.config import Config
+
+            from alembic import command
+
+            base_dir = pathlib.Path(__file__).resolve().parent.parent
+            alembic_ini_path = base_dir / "alembic.ini"
+            if alembic_ini_path.exists():
+                logger.info("Executing automated database migrations (AUTO_MIGRATE=True)...")
+                alembic_cfg = Config(str(alembic_ini_path))
+                alembic_cfg.set_main_option("script_location", str(base_dir / "alembic"))
+                await asyncio.to_thread(command.upgrade, alembic_cfg, "head")
+                logger.info("Database schema migrations verified and up to date.")
+        except Exception as exc:
+            logger.error(f"AUTO_MIGRATE execution failed: {exc}", exc_info=True)
+
     db_ok = await check_db_connection()
     if db_ok:
         logger.info("Database connectivity verified.")
