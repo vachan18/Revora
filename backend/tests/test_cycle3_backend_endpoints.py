@@ -82,13 +82,33 @@ async def test_review_sse_stream_endpoint(client: AsyncClient, auth_headers: dic
     assert "findings_discovered" in content
     assert "event: review_completed" in content
 
-    # Test with query parameter (?token=...)
-    response_param = await client.get(
+    # Test with HttpOnly session cookie (Primary SSE auth mechanism)
+    cookie_resp = await client.get(
+        f"/api/v1/reviews/{review.id}/stream",
+        cookies={"revora_access_token": token},
+    )
+    assert cookie_resp.status_code == 200
+    assert "text/event-stream" in cookie_resp.headers["content-type"]
+
+    # Test with one-time stream ticket
+    ticket_resp = await client.post(
+        f"/api/v1/reviews/{review.id}/stream-ticket",
+        headers=auth_headers,
+    )
+    assert ticket_resp.status_code == 200
+    ticket = ticket_resp.json()["ticket"]
+
+    ticket_stream_resp = await client.get(
+        f"/api/v1/reviews/{review.id}/stream?ticket={ticket}",
+    )
+    assert ticket_stream_resp.status_code == 200
+    assert "text/event-stream" in ticket_stream_resp.headers["content-type"]
+
+    # Test that raw JWT in URL query string (?token=...) is strictly REJECTED (Issue #107)
+    rejected_param_resp = await client.get(
         f"/api/v1/reviews/{review.id}/stream?token={token}"
     )
-    assert response_param.status_code == 200
-    assert "text/event-stream" in response_param.headers["content-type"]
-    assert "event: review_completed" in response_param.text
+    assert rejected_param_resp.status_code == 401
 
 
 @pytest.mark.asyncio

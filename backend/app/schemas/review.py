@@ -54,6 +54,12 @@ class ReviewRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class StreamTicketResponse(BaseModel):
+    ticket: str
+    expires_in: int
+    review_id: str
+
+
 class AnalyzeDiffRequest(BaseModel):
     diff_text: str
     commit_sha: Optional[str] = "HEAD"

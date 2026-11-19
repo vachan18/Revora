@@ -108,7 +108,7 @@ export function useReviewStream(reviewId: string | null | undefined): UseReviewS
 
     try {
       const streamUrl = reviewApi.getStreamUrl(reviewId)
-      const es = new EventSource(streamUrl)
+      const es = new EventSource(streamUrl, { withCredentials: true })
       eventSourceRef.current = es
 
       const handleProgressEvent = (payload: StreamPayload) => {

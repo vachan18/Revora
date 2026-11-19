@@ -17,6 +17,7 @@ import type {
   User,
   ChangedFile,
   AuthTokenResponse,
+  StreamTicketResponse,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -309,10 +310,11 @@ export const reviewApi = {
   getEngineResult: (id: string) => apiClient.get<Record<string, unknown>>(`/reviews/${id}/engine-result`),
   trigger: (payload: { repository_id: string; pull_request_id: string; commit_sha?: string }) =>
     apiClient.post<ReviewRun>('/reviews', payload),
-  getStreamUrl: (reviewId: string) => {
-    const token = apiClient.getToken()
-    const query = token ? `?token=${encodeURIComponent(token)}` : ''
+  createStreamTicket: (reviewId: string) =>
+    apiClient.post<StreamTicketResponse>(`/reviews/${reviewId}/stream-ticket`),
+  getStreamUrl: (reviewId: string, ticket?: string) => {
     const base = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
+    const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : ''
     return `${base}/reviews/${reviewId}/stream${query}`
   },
 }

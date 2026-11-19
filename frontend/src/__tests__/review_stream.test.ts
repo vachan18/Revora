@@ -5,12 +5,14 @@ import { reviewApi } from '../services/api'
 class MockEventSource {
   static instances: MockEventSource[] = []
   url: string
+  initDict?: any
   listeners: Record<string, ((e: any) => void)[]> = {}
   onmessage: ((e: any) => void) | null = null
   onerror: (() => void) | null = null
 
-  constructor(url: string) {
+  constructor(url: string, initDict?: any) {
     this.url = url
+    this.initDict = initDict
     MockEventSource.instances.push(this)
   }
 
@@ -38,19 +40,26 @@ class MockEventSource {
   }
 }
 
-describe('Review SSE Streaming Integration Tests (Issue #55)', () => {
+describe('Review SSE Streaming Integration Tests (Issue #55 & #107)', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     MockEventSource.instances = []
     globalThis.EventSource = MockEventSource as any
   })
 
-  it('generates correct stream URL with query token authentication', async () => {
+  it('generates clean stream URL without bearer token in query string (Issue #107)', async () => {
     const { apiClient } = await import('../services/api')
     apiClient.setToken('jwt-test-token-123')
     const url = reviewApi.getStreamUrl('review-abc-999')
     expect(url).toContain('/reviews/review-abc-999/stream')
-    expect(url).toContain('token=jwt-test-token-123')
+    expect(url).not.toContain('token=')
+    expect(url).not.toContain('jwt-test-token-123')
+  })
+
+  it('supports one-time stream tickets in query string when provided', () => {
+    const url = reviewApi.getStreamUrl('review-abc-999', 'st_sample_ticket_12345')
+    expect(url).toContain('/reviews/review-abc-999/stream?ticket=st_sample_ticket_12345')
+    expect(url).not.toContain('token=')
   })
 
   it('establishes connection and handles progress, scan, and completion payload transitions', () => {
