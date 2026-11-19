@@ -53,17 +53,11 @@ class WebhookService:
         await self.session.refresh(delivery)
         return delivery
 
-    async def update_delivery_status(
-        self, delivery_id: str, status: str, error_message: Optional[str] = None
-    ) -> None:
+    async def update_delivery_status(self, delivery_id: str, status: str, error_message: Optional[str] = None) -> None:
         values: Dict[str, Any] = {"status": status}
         if error_message is not None:
             values["error_message"] = error_message
-        stmt = (
-            update(WebhookDelivery)
-            .where(WebhookDelivery.delivery_id == delivery_id)
-            .values(**values)
-        )
+        stmt = update(WebhookDelivery).where(WebhookDelivery.delivery_id == delivery_id).values(**values)
         await self.session.execute(stmt)
         await self.session.commit()
 
@@ -92,6 +86,7 @@ class WebhookService:
     async def prune_expired_deliveries(self, days: int = 30) -> int:
         """Automated maintenance deleting webhook deliveries older than retention limit."""
         from app.repositories.webhook_repository import WebhookRepository
+
         repo = WebhookRepository(self.session)
         return await repo.prune_expired_webhook_deliveries(days=days)
 
@@ -121,7 +116,9 @@ class WebhookService:
                 raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'action' field in installation webhook.")
             inst_data = payload.get("installation")
             if not isinstance(inst_data, dict) or not inst_data.get("id"):
-                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'installation' object with ID in webhook payload.")
+                raise ValueError(
+                    "MALFORMED_PAYLOAD: Missing or invalid 'installation' object with ID in webhook payload."
+                )
 
         elif event_type == "ping":
             # Ping payload must be a valid JSON dictionary
@@ -149,13 +146,9 @@ class WebhookService:
         """
         max_age = max_age_seconds if max_age_seconds is not None else settings.WEBHOOK_MAX_AGE_SECONDS
         max_future_skew = (
-            max_future_skew_seconds
-            if max_future_skew_seconds is not None
-            else settings.WEBHOOK_MAX_FUTURE_SKEW_SECONDS
+            max_future_skew_seconds if max_future_skew_seconds is not None else settings.WEBHOOK_MAX_FUTURE_SKEW_SECONDS
         )
-        should_require = (
-            require_timestamp if require_timestamp is not None else settings.WEBHOOK_REQUIRE_TIMESTAMP
-        )
+        should_require = require_timestamp if require_timestamp is not None else settings.WEBHOOK_REQUIRE_TIMESTAMP
 
         raw_val = (
             timestamp_header
@@ -164,15 +157,39 @@ class WebhookService:
             or payload.get("timestamp")
             or payload.get("created_at")
             or payload.get("updated_at")
-            or (payload.get("head_commit", {}).get("timestamp") if isinstance(payload.get("head_commit"), dict) else None)
-            or (payload.get("pull_request", {}).get("updated_at") if isinstance(payload.get("pull_request"), dict) else None)
-            or (payload.get("pull_request", {}).get("created_at") if isinstance(payload.get("pull_request"), dict) else None)
-            or (payload.get("installation", {}).get("updated_at") if isinstance(payload.get("installation"), dict) else None)
-            or (payload.get("installation", {}).get("created_at") if isinstance(payload.get("installation"), dict) else None)
+            or (
+                payload.get("head_commit", {}).get("timestamp")
+                if isinstance(payload.get("head_commit"), dict)
+                else None
+            )
+            or (
+                payload.get("pull_request", {}).get("updated_at")
+                if isinstance(payload.get("pull_request"), dict)
+                else None
+            )
+            or (
+                payload.get("pull_request", {}).get("created_at")
+                if isinstance(payload.get("pull_request"), dict)
+                else None
+            )
+            or (
+                payload.get("installation", {}).get("updated_at")
+                if isinstance(payload.get("installation"), dict)
+                else None
+            )
+            or (
+                payload.get("installation", {}).get("created_at")
+                if isinstance(payload.get("installation"), dict)
+                else None
+            )
             or (payload.get("hook", {}).get("updated_at") if isinstance(payload.get("hook"), dict) else None)
             or (payload.get("hook", {}).get("created_at") if isinstance(payload.get("hook"), dict) else None)
-            or (payload.get("repository", {}).get("updated_at") if isinstance(payload.get("repository"), dict) else None)
-            or (payload.get("repository", {}).get("created_at") if isinstance(payload.get("repository"), dict) else None)
+            or (
+                payload.get("repository", {}).get("updated_at") if isinstance(payload.get("repository"), dict) else None
+            )
+            or (
+                payload.get("repository", {}).get("created_at") if isinstance(payload.get("repository"), dict) else None
+            )
         )
 
         now_epoch = datetime.now(timezone.utc).timestamp()
@@ -201,6 +218,7 @@ class WebhookService:
                         ts_epoch = dt.timestamp()
                     except ValueError:
                         from email.utils import parsedate_to_datetime
+
                         dt = parsedate_to_datetime(cleaned)
                         ts_epoch = dt.timestamp()
         except Exception as e:
@@ -262,36 +280,39 @@ class WebhookService:
                 "delivery_id": delivery_id,
             }
 
-        # 3. Parse JSON payload
+        # 3. Parse JSON payload and route event
+        payload = None
+        action = None
         try:
-            payload = json.loads(payload_bytes.decode("utf-8"))
-        except Exception as e:
-            logger.error("Failed to parse webhook JSON for delivery %s: %s", delivery_id, e)
-            raise ValueError(f"MALFORMED_JSON: Failed to decode JSON payload: {e}")
+            try:
+                payload = json.loads(payload_bytes.decode("utf-8"))
+            except Exception as e:
+                logger.error("Failed to parse webhook JSON for delivery %s: %s", delivery_id, e)
+                raise ValueError(f"MALFORMED_JSON: Failed to decode JSON payload: {e}")
 
-        # 4. Validate payload shape before database writes (Issue #109)
-        self.validate_payload_shape(event_type, payload)
+            # 4. Validate payload shape before database writes (Issue #109)
+            self.validate_payload_shape(event_type, payload)
 
-        # 5. Enforce Replay Defense: extract and validate timestamp before database writes
-        self.extract_and_validate_timestamp(
-            payload=payload,
-            timestamp_header=timestamp_header,
-            delivery_time_header=delivery_time_header,
-            date_header=date_header,
-        )
+            # 5. Enforce Replay Defense: extract and validate timestamp before database writes
+            self.extract_and_validate_timestamp(
+                payload=payload,
+                timestamp_header=timestamp_header,
+                delivery_time_header=delivery_time_header,
+                date_header=date_header,
+            )
 
-        action = payload.get("action")
+            action = payload.get("action")
 
-        # 6. Record delivery as processing
-        await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
+            # 6. Record delivery as processing
+            await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
 
-        try:
             # Enforce per-repository and per-organization rate limits (Issue #108)
             repo_data = payload.get("repository")
             if isinstance(repo_data, dict):
                 repo_identifier = str(repo_data.get("id") or repo_data.get("full_name") or "")
                 if repo_identifier:
                     from app.core.rate_limiter import check_repository_rate_limit
+
                     check_repository_rate_limit(repo_identifier)
 
             org_data = payload.get("organization")
@@ -299,6 +320,7 @@ class WebhookService:
                 org_identifier = str(org_data.get("id") or org_data.get("login") or "")
                 if org_identifier:
                     from app.core.rate_limiter import check_account_rate_limit
+
                     check_account_rate_limit(org_identifier)
 
             result = await self._route_event(event_type, action, payload)
@@ -320,6 +342,35 @@ class WebhookService:
                 exc_info=True,
             )
             await self.update_delivery_status(delivery_id, "failed", error_message=str(e))
+            # Dispatch webhook.delivery_failed notification if organization is discoverable
+            try:
+                org_candidate = None
+                if isinstance(payload, dict):
+                    repo_dict = payload.get("repository", {})
+                    owner_val = repo_dict.get("owner", {}).get("login") if isinstance(repo_dict, dict) else None
+                    inst_val = payload.get("installation", {}).get("account", {}).get("login")
+                    login_target = owner_val or inst_val
+                    if login_target:
+                        stmt_org = select(Organization).where(Organization.slug == str(login_target).lower())
+                        res_org = await self.session.execute(stmt_org)
+                        org_candidate = res_org.scalar_one_or_none()
+
+                if org_candidate:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    await notif_svc.notify_organization_members(
+                        organization_id=org_candidate.id,
+                        event_type="webhook.delivery_failed",
+                        category="webhook",
+                        severity="high",
+                        title="Webhook Processing Failed",
+                        message=f"Webhook event '{event_type}.{action}' (delivery {delivery_id[:8]}) failed: {str(e)[:300]}",
+                        source_module="webhook",
+                        idempotency_key_prefix=f"webhook_failed_{delivery_id}",
+                    )
+            except Exception as notif_err:
+                logger.warning("Failed to dispatch webhook failure notification: %s", notif_err)
             raise
 
     async def _route_event(self, event_type: str, action: Optional[str], payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -400,6 +451,23 @@ class WebhookService:
                 synced_repos += 1
 
             await self.session.commit()
+            try:
+                from app.services.notification_service import NotificationService
+
+                notif_svc = NotificationService(self.session)
+                await notif_svc.notify_organization_members(
+                    organization_id=org.id,
+                    event_type="repo.app_installed",
+                    category="repository",
+                    severity="info",
+                    title="GitHub App Installed",
+                    message=f"GitHub App installed for organization '{account_login}' ({synced_repos} repository/repositories synced).",
+                    source_module="webhook",
+                    idempotency_key_prefix=f"app_installed_{installation_id}",
+                )
+            except Exception as notif_err:
+                logger.warning("Failed to dispatch app installed notification: %s", notif_err)
+
             return {"installation_id": installation_id, "account": account_login, "repositories_synced": synced_repos}
 
         elif action == "deleted":
@@ -410,11 +478,26 @@ class WebhookService:
                 install.is_active = False
                 # Deactivate connected repositories
                 await self.session.execute(
-                    update(Repository)
-                    .where(Repository.installation_id == install.id)
-                    .values(is_active=False)
+                    update(Repository).where(Repository.installation_id == install.id).values(is_active=False)
                 )
                 await self.session.commit()
+                try:
+                    if install.organization_id:
+                        from app.services.notification_service import NotificationService
+
+                        notif_svc = NotificationService(self.session)
+                        await notif_svc.notify_organization_members(
+                            organization_id=install.organization_id,
+                            event_type="repo.app_uninstalled",
+                            category="repository",
+                            severity="warning",
+                            title="GitHub App Uninstalled",
+                            message=f"GitHub App uninstalled for organization '{install.account_login}'.",
+                            source_module="webhook",
+                            idempotency_key_prefix=f"app_uninstalled_{installation_id}",
+                        )
+                except Exception as notif_err:
+                    logger.warning("Failed to dispatch app uninstalled notification: %s", notif_err)
                 return {"installation_id": installation_id, "status": "deactivated"}
             return {"installation_id": installation_id, "status": "not_found"}
 
@@ -559,6 +642,34 @@ class WebhookService:
 
             await self.session.commit()
 
+            # Dispatch PR lifecycle notification
+            try:
+                if repo.organization_id:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    pr_evt = "pr.synchronized" if action == "synchronize" else "pr.opened"
+                    action_display = (
+                        "Updated with New Commits"
+                        if action == "synchronize"
+                        else ("Reopened" if action == "reopened" else "Opened")
+                    )
+                    await notif_svc.notify_organization_members(
+                        organization_id=repo.organization_id,
+                        event_type=pr_evt,
+                        category="pull_request",
+                        severity="low",
+                        title=f"Pull Request #{pr_number} {action_display}",
+                        message=f"PR #{pr_number}: '{title}' in {repo.full_name} ({action}) by {author_login}.",
+                        repository_id=repo.id,
+                        pull_request_id=pr.id,
+                        source_module="webhook",
+                        action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                        idempotency_key_prefix=f"pr_{action}_{pr.id}_{head_sha}",
+                    )
+            except Exception as notif_err:
+                logger.warning("Failed to dispatch PR webhook notification: %s", notif_err)
+
             # 4. Dispatch background review job execution to publish review to GitHub
             if created_job and job:
                 dispatched_celery = False
@@ -566,6 +677,7 @@ class WebhookService:
                 if settings.USE_CELERY and settings.ENVIRONMENT in ("uat", "production", "prod"):
                     try:
                         from app.workers.tasks import process_review_job
+
                         process_review_job.delay(job.id, repo.id, pr.id)
                         dispatched_celery = True
                         logger.info(f"Dispatched review job {job.id} to Celery background worker.")
@@ -581,6 +693,7 @@ class WebhookService:
                         try:
                             async with AsyncSessionLocal() as bg_session:
                                 from app.services.github_review_publisher import GitHubReviewPublisher
+
                                 publisher = GitHubReviewPublisher(bg_session)
                                 await publisher.execute_review_job(j_id)
                         except Exception as exc:

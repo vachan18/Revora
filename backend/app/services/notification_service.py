@@ -12,6 +12,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.notification_stream_manager import notification_stream_manager
+from app.core.sanitizer import sanitize_notification_text
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
 from app.schemas.notification import NotificationPreferenceUpdate
@@ -94,14 +95,16 @@ class NotificationService:
             return preference.notify_high_findings
 
         # 3. Pull Request Review outcomes
-        if evt in ("review_completed", "pull_request_reviewed", "gate_passed") or (cat == "pull_request" and "fail" not in evt):
+        if evt in ("review_completed", "pull_request_reviewed", "gate_passed") or (
+            cat == "pull_request" and "fail" not in evt
+        ):
             return preference.notify_review_completed
 
         if evt in ("review_failed", "gate_blocked") or "fail" in evt:
             return preference.notify_review_failed
 
         # 4. Repository Sync events
-        if cat == "repository" or "repo_sync" in evt:
+        if (cat == "repository" and "sync" in evt) or "repo_sync" in evt or "repo.sync" in evt:
             return preference.notify_repo_sync
 
         # 5. Webhook failures
@@ -109,7 +112,7 @@ class NotificationService:
             return preference.notify_webhook_failures
 
         # 6. AI engine failures
-        if cat == "ai" or "ai_" in evt:
+        if cat == "ai" or "ai_" in evt or "ai." in evt:
             return preference.notify_ai_failures
 
         # Default to True for other system messages
@@ -117,13 +120,10 @@ class NotificationService:
 
     async def get_unread_count(self, user_id: str) -> int:
         """Query total unread, non-archived notifications for a user."""
-        stmt = (
-            select(func.count(Notification.id))
-            .where(
-                Notification.recipient_user_id == user_id,
-                Notification.is_read.is_(False),
-                Notification.is_archived.is_(False),
-            )
+        stmt = select(func.count(Notification.id)).where(
+            Notification.recipient_user_id == user_id,
+            Notification.is_read.is_(False),
+            Notification.is_archived.is_(False),
         )
         result = await self.db.execute(stmt)
         return int(result.scalar_one_or_none() or 0)
@@ -146,7 +146,11 @@ class NotificationService:
         idempotency_key: Optional[str] = None,
     ) -> Optional[Notification]:
         """Create notification, check preferences, persist to database, and broadcast via SSE."""
-        # 1. Check idempotency if key provided
+        # 1. Sanitize untrusted input (prevent stored XSS, credential leakage, and prompt injections)
+        safe_title = sanitize_notification_text(title, max_length=255, single_line=True)
+        safe_message = sanitize_notification_text(message, max_length=2000, single_line=False)
+
+        # 2. Check idempotency if key provided
         if idempotency_key:
             stmt = select(Notification).where(
                 Notification.recipient_user_id == recipient_user_id,
@@ -157,7 +161,7 @@ class NotificationService:
                 logger.debug("Idempotent notification hit for user %s, key %s", recipient_user_id, idempotency_key)
                 return existing
 
-        # 2. Check user preferences
+        # 3. Check user preferences
         pref = await self.get_or_create_preferences(recipient_user_id)
         should_deliver = self.should_deliver_notification(
             preference=pref,
@@ -176,7 +180,7 @@ class NotificationService:
             )
             return None
 
-        # 3. Persist notification
+        # 4. Persist notification
         notification = Notification(
             recipient_user_id=recipient_user_id,
             organization_id=organization_id,
@@ -186,8 +190,8 @@ class NotificationService:
             event_type=event_type,
             category=category,
             severity=severity,
-            title=title,
-            message=message,
+            title=safe_title,
+            message=safe_message,
             source_module=source_module,
             action_url=action_url,
             details=details,
@@ -210,7 +214,9 @@ class NotificationService:
             "title": str(notification.title),
             "message": str(notification.message),
             "action_url": notification.action_url,
-            "created_at": notification.created_at.isoformat() if notification.created_at else datetime.now(timezone.utc).isoformat(),
+            "created_at": notification.created_at.isoformat()
+            if notification.created_at
+            else datetime.now(timezone.utc).isoformat(),
             "unread_count": unread_count,
         }
 
@@ -247,11 +253,7 @@ class NotificationService:
         total_count = int((await self.db.execute(count_stmt)).scalar_one_or_none() or 0)
 
         data_stmt = (
-            select(Notification)
-            .where(*filters)
-            .order_by(Notification.created_at.desc())
-            .limit(limit)
-            .offset(offset)
+            select(Notification).where(*filters).order_by(Notification.created_at.desc()).limit(limit).offset(offset)
         )
         items = list((await self.db.execute(data_stmt)).scalars().all())
         return items, total_count
@@ -288,3 +290,58 @@ class NotificationService:
         result = await self.db.execute(stmt)
         await self.db.commit()
         return result.rowcount
+
+    async def notify_organization_members(
+        self,
+        organization_id: str,
+        event_type: str,
+        category: str,
+        severity: str,
+        title: str,
+        message: str,
+        repository_id: Optional[str] = None,
+        pull_request_id: Optional[str] = None,
+        finding_id: Optional[str] = None,
+        action_url: Optional[str] = None,
+        source_module: str = "system",
+        details: Optional[str] = None,
+        idempotency_key_prefix: Optional[str] = None,
+    ) -> List[Notification]:
+        """Dispatch a notification to all active users in an organization without blocking calling pipelines."""
+        try:
+            from app.models.user import User
+
+            stmt = select(User).where(
+                User.organization_id == organization_id,
+                User.is_active.is_(True),
+            )
+            users = (await self.db.execute(stmt)).scalars().all()
+            if not users:
+                logger.debug("No active users found for organization %s to notify", organization_id)
+                return []
+
+            created_notifications: List[Notification] = []
+            for user in users:
+                dedup_key = f"{idempotency_key_prefix}_{user.id}" if idempotency_key_prefix else None
+                notif = await self.create_and_dispatch(
+                    recipient_user_id=user.id,
+                    event_type=event_type,
+                    category=category,
+                    severity=severity,
+                    title=title,
+                    message=message,
+                    organization_id=organization_id,
+                    repository_id=repository_id,
+                    pull_request_id=pull_request_id,
+                    finding_id=finding_id,
+                    action_url=action_url,
+                    source_module=source_module,
+                    details=details,
+                    idempotency_key=dedup_key,
+                )
+                if notif:
+                    created_notifications.append(notif)
+            return created_notifications
+        except Exception as e:
+            logger.warning("Failed to dispatch organization notification (%s): %s", event_type, e, exc_info=True)
+            return []
