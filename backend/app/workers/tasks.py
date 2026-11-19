@@ -68,3 +68,71 @@ def prune_expired_webhook_deliveries_task(days: int = 30) -> int:
     except Exception as exc:
         logger.error(f"Failed to prune expired webhook deliveries: {exc}", exc_info=True)
         return 0
+
+
+@celery_app.task
+def prune_expired_notifications_task(retention_days: int = 90, prune_days: int = 180) -> Dict[str, Any]:
+    """Periodic maintenance task enforcing notification retention & soft-archival policy (Issue #96)."""
+    logger.info(f"Running automated notification retention pruning (retention: {retention_days}d, prune: {prune_days}d)...")
+
+    async def _execute() -> Dict[str, Any]:
+        from app.core.database import AsyncSessionLocal
+        from app.workers.notification_cleanup import NotificationRetentionManager
+
+        async with AsyncSessionLocal() as session:
+            manager = NotificationRetentionManager(session)
+            return await manager.execute_retention_cycle(retention_days=retention_days, prune_days=prune_days)
+
+    try:
+        results = asyncio.run(_execute())
+        logger.info(f"Notification retention completed: {results}")
+        return results
+    except Exception as exc:
+        logger.error(f"Failed to execute notification retention cycle: {exc}", exc_info=True)
+        return {"error": str(exc)}
+
+
+@celery_app.task
+def dispatch_daily_review_digests_task() -> Dict[str, Any]:
+    """Periodic task dispatching daily review summary digests to subscribed users (Issue #96)."""
+    logger.info("Executing daily review summary digest dispatch...")
+
+    async def _execute() -> Dict[str, Any]:
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.notification_preference import NotificationPreference
+        from app.models.user import User
+        from app.services.digest_service import DigestService
+
+        async with AsyncSessionLocal() as session:
+            service = DigestService(session)
+            # Find users with daily digest enabled
+            stmt = (
+                select(User)
+                .join(NotificationPreference, User.id == NotificationPreference.user_id)
+                .where(
+                    NotificationPreference.email_notifications_enabled.is_(True),
+                    NotificationPreference.email_daily_digest.is_(True),
+                    User.is_active.is_(True),
+                )
+            )
+            users = (await session.execute(stmt)).scalars().all()
+            sent = 0
+            failed = 0
+            for user in users:
+                res = await service.send_user_digest(user, period_label="Daily Summary", days_window=1)
+                if res.get("status") == "delivered":
+                    sent += 1
+                elif res.get("status") == "failed":
+                    failed += 1
+
+            return {"total_users": len(users), "sent": sent, "failed": failed}
+
+    try:
+        summary = asyncio.run(_execute())
+        logger.info(f"Digest dispatch completed: {summary}")
+        return summary
+    except Exception as exc:
+        logger.error(f"Daily digest dispatch failed: {exc}", exc_info=True)
+        return {"error": str(exc)}

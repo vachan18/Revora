@@ -6,6 +6,8 @@ from app.models.base import Base, TimestampMixin, generate_uuid, utc_now
 from app.models.fix_proposal import FixProposal
 from app.models.github_installation import GitHubInstallation
 from app.models.mcp_audit_log import McpAuditLog
+from app.models.notification import Notification
+from app.models.notification_preference import NotificationPreference
 from app.models.organization import Organization
 from app.models.organization_invitation import OrganizationInvitation
 from app.models.pull_request import PullRequest
@@ -41,5 +43,7 @@ __all__ = [
     "FixProposal",
     "TestSuggestion",
     "McpAuditLog",
+    "Notification",
+    "NotificationPreference",
 ]
 
