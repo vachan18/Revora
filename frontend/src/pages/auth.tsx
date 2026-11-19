@@ -47,12 +47,48 @@ export const AuthPage: React.FC = () => {
   // Interactive Fix State for the Universe preview card
   const [fixApplied, setFixApplied] = useState(false)
 
-  // Handle OAuth callback token if redirected from backend
+  // Handle OAuth callback: exchange secure handoff code for tokens (Issue #101)
   useEffect(() => {
-    const token = searchParams.get('token')
-    if (token) {
-      apiClient.setToken(token)
+    const oauthCode = searchParams.get('code') || searchParams.get('oauth_code')
+    const legacyToken = searchParams.get('token')
+
+    if (oauthCode) {
+      setLoading(true)
+      setFormError(null)
+      apiClient
+        .post<{ access_token: string; refresh_token?: string }>('/auth/github/exchange', {
+          code: oauthCode,
+        })
+        .then((res) => {
+          if (res?.access_token) {
+            apiClient.setToken(res.access_token)
+            setAuthSuccess(true)
+            if (window.history.replaceState) {
+              window.history.replaceState({}, document.title, window.location.pathname)
+            }
+            setTimeout(() => {
+              const destination =
+                (location.state as { from?: string } | null)?.from || '/dashboard'
+              navigate(destination, { replace: true })
+            }, 500)
+          }
+        })
+        .catch((err) => {
+          setFormError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to complete GitHub authentication.',
+          )
+        })
+        .finally(() => {
+          setLoading(false)
+        })
+    } else if (legacyToken) {
+      apiClient.setToken(legacyToken)
       setAuthSuccess(true)
+      if (window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname)
+      }
       setTimeout(() => {
         const destination =
           (location.state as { from?: string } | null)?.from || '/dashboard'
