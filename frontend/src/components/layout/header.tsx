@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Bell, Search, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { GithubIcon } from '@/components/ui/icons'
@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
 import { useNotificationStream } from '@/hooks/useNotificationStream'
+import { NotificationPopover } from '@/components/notifications/notification-popover'
 
 interface HeaderProps {
   onOpenMobileNav?: () => void
@@ -17,6 +18,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
   const { user } = useUser()
   const { criticalCount } = useTelemetry()
   const { unreadCount } = useNotificationStream()
+  const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false)
   return (
     <header className="h-16 border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 shadow-[0_1px_2px_0_rgba(31,32,35,0.02)]">
       <div className="flex items-center gap-3 flex-1 max-w-md">
@@ -61,19 +63,30 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
           )}
         </NavLink>
 
-        <NavLink
-          to="/settings#notifications"
-          className="relative p-2 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
-          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
-          title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
-        >
-          <Bell className="w-4 h-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-violet-deep text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-surface shadow-xs animate-in zoom-in-75">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-        </NavLink>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setIsPopoverOpen(prev => !prev)}
+            aria-expanded={isPopoverOpen}
+            aria-haspopup="dialog"
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+            title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
+            className="relative p-2 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1.5 py-0.5 rounded-full bg-violet-deep text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-surface shadow-xs animate-in zoom-in-75">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <NotificationPopover
+            isOpen={isPopoverOpen}
+            onClose={() => setIsPopoverOpen(false)}
+            unreadCount={unreadCount}
+          />
+        </div>
 
         <ThemeToggle />
 
