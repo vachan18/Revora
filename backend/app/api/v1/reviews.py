@@ -12,12 +12,13 @@ from app.api.deps import (
     PaginationParams,
     check_rate_limit,
     get_current_session,
-    get_session_from_header_or_query,
+    get_stream_session,
     require_role,
     verify_repository_access,
 )
 from app.core.database import get_db
 from app.core.security import Role
+from app.core.stream_ticket_manager import stream_ticket_manager
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.schemas import (
@@ -30,7 +31,7 @@ from app.review_engine.schemas import (
 )
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
-from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead
+from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
 from app.services.review_service import ReviewService
 
 router = APIRouter(prefix="/reviews", tags=["Reviews"], dependencies=[Depends(check_rate_limit)])
@@ -302,10 +303,40 @@ async def get_review_engine_result(
     )
 
 
+@router.post(
+    "/{review_id}/stream-ticket",
+    response_model=StreamTicketResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def create_stream_ticket_endpoint(
+    review_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> StreamTicketResponse:
+    """Issue a short-lived (60s), single-use stream ticket for SSE streaming (Issue #107)."""
+    service = ReviewService(db)
+    review = await service.get_by_id(review_id)
+    await verify_repository_access(review.repository_id, current_session, db)
+
+    ticket = stream_ticket_manager.create_stream_ticket(
+        user_id=current_session.user_id,
+        review_id=review_id,
+        organization_id=current_session.organization_id,
+        role=current_session.role,
+        email=current_session.email,
+        ttl_seconds=60,
+    )
+    return StreamTicketResponse(
+        ticket=ticket,
+        expires_in=60,
+        review_id=review_id,
+    )
+
+
 @router.get("/{review_id}/stream", status_code=status.HTTP_200_OK)
 async def stream_review_progress(
     review_id: str,
-    current_session: UserSession = Depends(get_session_from_header_or_query),
+    current_session: UserSession = Depends(get_stream_session),
     db: AsyncSession = Depends(get_db),
 ):
     """Stream real-time review progress via Server-Sent Events (SSE)."""

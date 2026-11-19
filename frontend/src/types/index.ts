@@ -103,6 +103,12 @@ export interface ReviewRun {
   findings: Finding[]
 }
 
+export interface StreamTicketResponse {
+  ticket: string
+  expires_in: number
+  review_id: string
+}
+
 export type FindingStatus = 'open' | 'confirmed' | 'dismissed_false_positive' | 'resolved' | 'provisional'
 export type FindingSource = 'bandit' | 'ruff' | 'eslint' | 'semgrep' | 'secret_scanner' | 'dependency_scanner' | 'ai-review-engine' | string
 

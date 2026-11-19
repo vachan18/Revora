@@ -14,10 +14,14 @@ SENSITIVE_PATTERNS = [
     (re.compile(r"Bearer\s+[A-Za-z0-9\-_\.=]+", re.IGNORECASE), "Bearer [REDACTED]"),
     (
         re.compile(
-            r"(?i)(password|secret|token|api[_-]?key|access[_-]?token|private[_-]?key|encryption[_-]?key)\s*[:=]\s*['\"]?([^\s,'\"&}]+)",
+            r"(?i)(password|secret|token|ticket|stream[_-]?ticket|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key|encryption[_-]?key)\s*[:=]\s*['\"]?([^\s,'\"&}]+)",
             re.IGNORECASE,
         ),
         r"\1=[REDACTED]",
+    ),
+    (
+        re.compile(r"([?&](?:token|ticket|stream_ticket|access_token)=)[^&\s]+", re.IGNORECASE),
+        r"\1[REDACTED]",
     ),
     (re.compile(r"AIza[0-9A-Za-z\-_]{35}"), "[REDACTED_GEMINI_KEY]"),
     (re.compile(r"sk-[a-zA-Z0-9_\-]{20,}"), "[REDACTED_OPENAI_KEY]"),
