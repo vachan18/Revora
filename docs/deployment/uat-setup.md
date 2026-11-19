@@ -50,7 +50,7 @@ The UAT environment mimics production architecture while remaining completely is
 Before initiating UAT deployment, prepare the following on the UAT host server:
 
 1. **Docker Engine**: 24.0+ with Docker Compose v2.
-2. **Domain & DNS**: A dedicated subdomain pointing to the host IP (e.g. `uat.revora.dev` or staging IP).
+2. **Domain & DNS**: Two records pointing to the host IP: the apex `uat.revora.dev` (marketing site + `/api/` webhooks) and `app.uat.revora.dev` (application SPA). One SAN certificate covers both.
 3. **Dedicated GitHub App**:
    - Webhook URL: `https://<UAT_DOMAIN>/api/v1/webhooks/github`
    - Webhook secret: Strong random HMAC secret.
@@ -75,8 +75,9 @@ PROJECT_NAME=REVORA
 LOG_LEVEL=INFO
 LOG_FORMAT=json
 UAT_DOMAIN=uat.revora.dev
-UAT_FRONTEND_URL=https://uat.revora.dev
-UAT_CORS_ORIGINS=["https://uat.revora.dev"]
+UAT_FRONTEND_URL=https://app.uat.revora.dev
+UAT_MARKETING_URL=https://uat.revora.dev
+UAT_CORS_ORIGINS=["https://app.uat.revora.dev"]
 
 # Database & Cache
 UAT_POSTGRES_USER=revora_uat_user
@@ -132,7 +133,7 @@ Execute the following smoke tests against the UAT environment:
 |---|---|---|:---:|
 | 1 | `curl -i https://uat.revora.dev/api/v1/health/live` | HTTP 200 `{"status":"alive"}` | [ ] |
 | 2 | `curl -i https://uat.revora.dev/api/v1/health/ready` | HTTP 200 `{"status":"ready","environment":"uat","checks":{"database":"connected","redis":"connected"}}` | [ ] |
-| 3 | Access `https://uat.revora.dev` in browser | Clean SPA loads without console errors | [ ] |
+| 3 | Access `https://uat.revora.dev` and `https://app.uat.revora.dev` in browser | Marketing site and SPA load without console errors; "Get Started" links to the app subdomain | [ ] |
 | 4 | Open a Pull Request in designated UAT test repository | Webhook delivered, HMAC validated, review job queued | [ ] |
 | 5 | Verify automated review comment on GitHub PR | Inline comments and summary published by REVORA UAT Bot | [ ] |
 | 6 | Check backend logs: `docker compose logs -f backend-uat` | JSON log records with level `INFO`, no uncaught exceptions | [ ] |

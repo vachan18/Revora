@@ -23,7 +23,7 @@ REVORA operates across three distinct, fully isolated environments designed for 
 | :--- | :--- | :--- | :--- |
 | **Compose File** | `infrastructure/docker-compose.yml` | `infrastructure/docker-compose.uat.yml` | `infrastructure/docker-compose.prod.yml` |
 | **Network** | `revora-local-net` (Bridge) | `revora-uat-net` (Bridge) | `revora-prod-net` (Bridge) |
-| **Ingress Point** | `http://localhost:3000` (Direct) | `https://uat.revora.dev` (Nginx Proxy) | `https://revora.dev` (Nginx Proxy) |
+| **Ingress Point** | `http://localhost:3000` app, `http://localhost:4321` marketing (Direct) | `https://app.uat.revora.dev` app, `https://uat.revora.dev` marketing (Nginx Proxy) | `https://app.revora.dev` app, `https://revora.dev` marketing (Nginx Proxy) |
 | **API Routing** | `http://localhost:8000/api/v1` | `location /api/` via Nginx | `location /api/` via Nginx |
 | **PostgreSQL Port** | `5432:5432` (Host mapped for dev tools) | **Internal Only** (No host mapping) | **Internal Only** (No host mapping) |
 | **Redis Port** | `6379:6379` (Host mapped for dev tools) | **Internal Only** (No host mapping) | **Internal Only** (No host mapping) |

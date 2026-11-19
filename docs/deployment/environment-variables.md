@@ -19,6 +19,8 @@ This document provides a comprehensive specification of all environment variable
 | `FRONTEND_URL` | string | `http://localhost:5173` | Yes | Primary URL of the frontend UI; used for CORS and email links. |
 | `UAT_DOMAIN` | string | `None` | Yes (in UAT) | Domain name for the hosted UAT environment (e.g. `uat.revora.dev`). |
 | `CORS_ORIGINS` | JSON list | `["http://localhost:5173", ...]` | Yes | Allowed origins for cross-origin resource sharing. |
+| `VITE_MARKETING_URL` | build arg (frontend) | `http://localhost:4321` | Yes (UAT/prod) | Public marketing site URL inlined into the app's brand links. Set from `UAT_MARKETING_URL` / `PROD_MARKETING_URL` in compose. |
+| `PUBLIC_APP_URL` | build arg (marketing) | `http://localhost:5173` | Yes (UAT/prod) | App URL inlined into the marketing site's "Get Started" links. Set from `UAT_FRONTEND_URL` / `PROD_FRONTEND_URL` in compose. |
 | `LOG_LEVEL` | string | `INFO` | No | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
 | `LOG_FORMAT` | string | `text` | Yes (`json`) | Format of log messages: `text` (human-readable) or `json` (structured JSON). |
 

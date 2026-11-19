@@ -37,7 +37,7 @@ To execute live remote staging deployment without mock data or simulated endpoin
    - Staging VM (Ubuntu 22.04 LTS or Debian 12) with Docker 24+ and Docker Compose v2.
    - Public IP address with ports 80 and 443 open in cloud firewall/security groups.
 2. **DNS Record Provisioning**:
-   - An `A` record pointing `uat.revora.dev` to the public staging VM IP address.
+   - `A` records pointing `uat.revora.dev` (marketing) and `app.uat.revora.dev` (SPA) to the public staging VM IP address.
 3. **Staging Secrets (`.env.uat`)**:
    - `UAT_POSTGRES_PASSWORD`: Strong 32-character random string.
    - `UAT_REDIS_PASSWORD`: Strong 32-character random string.
@@ -46,7 +46,7 @@ To execute live remote staging deployment without mock data or simulated endpoin
    - `UAT_GITHUB_PRIVATE_KEY`: GitHub App staging PEM private key.
    - `UAT_GITHUB_WEBHOOK_SECRET`: Staging webhook secret.
 4. **TLS Certificate Issuance**:
-   - Let's Encrypt / Certbot execution using the ACME challenge block in `infrastructure/nginx/uat-ingress.conf`.
+   - Let's Encrypt / Certbot SAN certificate for both hosts, using the ACME challenge block in `infrastructure/nginx/uat-ingress.conf`.
 
 ---
 

@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 
 test.describe('Flow 1: Authentication & Session Persistence', () => {
   test('Protected routes reject anonymous and expired sessions', async ({ page }) => {
+    // The app root no longer hosts a landing page; it funnels into the protected app.
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/login/)
     await page.goto('/dashboard')
     await expect(page).toHaveURL(/\/login/)
 

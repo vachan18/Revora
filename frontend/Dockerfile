@@ -14,6 +14,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# Public marketing site URL, inlined into the brand links at build time
+ARG VITE_MARKETING_URL
+
 # Copy source code and build production assets
 COPY . .
 RUN npm run build

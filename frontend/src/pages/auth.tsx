@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   ExternalLink,
@@ -19,6 +19,7 @@ import { GithubFilledIcon, RevoraLogoMark } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { apiClient, ApiClientError, authApi } from '@/services/api'
+import { MARKETING_URL } from '@/lib/utils'
 import {
   PR_CARDS,
   SECURITY_FINDING,
@@ -217,8 +218,8 @@ export const AuthPage: React.FC = () => {
 
         {/* Top Header: Brand Wordmark (Clean, without Back to site pill) */}
         <div className="relative z-10 flex items-center justify-between max-w-[580px] w-full mx-auto">
-          <Link
-            to="/"
+          <a
+            href={MARKETING_URL}
             className="group inline-flex items-center gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-xl"
             aria-label="REVORA Home"
           >
@@ -228,7 +229,7 @@ export const AuthPage: React.FC = () => {
             <span className="font-extrabold tracking-wider text-xl text-white">
               REVORA
             </span>
-          </Link>
+          </a>
         </div>
 
         {/* Center: Cohesive Hero Universe Graphic Cluster */}

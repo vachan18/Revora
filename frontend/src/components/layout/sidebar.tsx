@@ -14,7 +14,7 @@ import {
   Sparkles,
   Bell,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, MARKETING_URL } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
@@ -73,7 +73,7 @@ export const Sidebar: React.FC = () => {
     >
       {/* Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-border">
-        <NavLink to="/" className="flex items-center gap-2.5 overflow-hidden group cursor-pointer" title="Back to Main Page">
+        <a href={MARKETING_URL} className="flex items-center gap-2.5 overflow-hidden group cursor-pointer" title="Back to Main Page">
           <div className="w-8 h-8 rounded-[8px] bg-primary flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(113,112,255,0.35)] transition-transform group-hover:scale-105">
             <Sparkles className="w-4 h-4 text-[#08090A]" />
           </div>
@@ -83,7 +83,7 @@ export const Sidebar: React.FC = () => {
               <span className="text-[10px] text-ink-secondary tracking-wider uppercase font-semibold">AI Code Review</span>
             </div>
           )}
-        </NavLink>
+        </a>
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="p-1.5 rounded-full text-ink-secondary hover:text-ink hover:bg-white/5 border border-transparent hover:border-border transition-colors cursor-pointer"

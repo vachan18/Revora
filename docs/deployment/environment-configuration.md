@@ -23,8 +23,8 @@ This document provides the definitive configuration dictionary for REVORA across
 | `API_V1_STR` | Backend | String | No | `/api/v1` | `/api/v1` | URL prefix for version 1 API endpoints. |
 | `LOG_LEVEL` | Backend | String | No | `INFO` | `INFO` (UAT) / `WARNING` (PROD) | Python logging threshold (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 | `LOG_FORMAT` | Backend | String | No | `text` | `json` | Log formatting (`text` for human readability, `json` for Datadog/ELK). |
-| `FRONTEND_URL` | Backend | URL | No | `http://localhost:5173` | `https://uat.revora.dev` / `https://revora.dev` | Public URL of the frontend SPA application. |
-| `CORS_ORIGINS` | Backend | JSON List | No | `["http://localhost:5173", ...]` | `["https://uat.revora.dev"]` | Permitted origins for Cross-Origin Resource Sharing. |
+| `FRONTEND_URL` | Backend | URL | No | `http://localhost:5173` | `https://app.uat.revora.dev` / `https://app.revora.dev` | Public URL of the frontend SPA application (the apex domain serves the marketing site). |
+| `CORS_ORIGINS` | Backend | JSON List | No | `["http://localhost:5173", ...]` | `["https://app.uat.revora.dev"]` | Permitted origins for Cross-Origin Resource Sharing. |
 | `OTEL_ENABLED` | Backend | Boolean | No | `false` | `false` (UAT) / `true` (PROD) | Enable OpenTelemetry tracing and metrics export. |
 | `OTEL_SERVICE_NAME`| Backend | String | No | `revora-backend` | `revora-backend-uat` / `revora-backend-prod` | Service identifier reported to OpenTelemetry collector. |
 
