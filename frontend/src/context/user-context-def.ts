@@ -15,6 +15,7 @@ export const defaultUser: User = {
   email: 'developer@revora.ai',
   avatar_url: 'https://github.com/github.png',
   display_name: 'Revora Engineer',
+  role: 'member',
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
 }

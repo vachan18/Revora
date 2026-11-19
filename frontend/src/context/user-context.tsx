@@ -25,6 +25,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: data.email || 'developer@revora.ai',
           avatar_url: data.avatar_url || `https://github.com/${data.username || 'ghost'}.png`,
           display_name: (data as any).full_name || data.display_name || 'Revora Engineer',
+          role: data.role || 'member',
           created_at: data.created_at || new Date().toISOString(),
           updated_at: data.updated_at || new Date().toISOString(),
         })
