@@ -111,8 +111,11 @@ class Settings(BaseSettings):
     MAX_SCAN_FILE_SIZE: int = 1024 * 1024  # 1 MB
     MAX_DIFF_LINES: int = 50_000
 
-    # Webhook Security & Retention (Issue #53)
+    # Webhook Security & Retention (Issue #53, #109)
     WEBHOOK_MAX_AGE_SECONDS: int = 600  # 10 minutes replay defense
+    WEBHOOK_MAX_FUTURE_SKEW_SECONDS: int = 60  # 60s max forward clock skew
+    WEBHOOK_MAX_PAYLOAD_BYTES: int = 5 * 1024 * 1024  # 5 MB maximum webhook payload size
+    WEBHOOK_REQUIRE_TIMESTAMP: bool = True  # Strict timestamp requirement for replay defense
     WEBHOOK_RETENTION_DAYS: int = 30
 
     # JWT Refresh & Expiry

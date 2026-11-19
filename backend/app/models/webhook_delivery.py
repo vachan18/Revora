@@ -17,6 +17,7 @@ class WebhookDelivery(Base, TimestampMixin):
     action: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(50), default="processed", nullable=False)
     payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_webhook_event_action", "event_type", "action"),

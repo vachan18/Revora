@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+from datetime import datetime, timezone
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -109,6 +110,7 @@ async def test_full_system_lifecycle_e2e(client: AsyncClient, db_session: AsyncS
     # 3a. installation.created event
     inst_payload = {
         "action": "created",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "installation": {
             "id": 445566,
             "account": {"login": "revora-core", "type": "Organization"},
@@ -170,6 +172,7 @@ async def test_full_system_lifecycle_e2e(client: AsyncClient, db_session: AsyncS
     # 3d. pull_request.opened event
     pr_opened_payload = {
         "action": "opened",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "repository": {
             "id": 1002003,
             "name": "revora-engine",
@@ -259,6 +262,7 @@ async def test_full_system_lifecycle_e2e(client: AsyncClient, db_session: AsyncS
     # ─────────────────────────────────────────────────────────────
     pr_closed_payload = {
         "action": "closed",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "repository": pr_opened_payload["repository"],
         "pull_request": {
             **pr_opened_payload["pull_request"],
