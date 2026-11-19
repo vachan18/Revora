@@ -18,6 +18,9 @@ import type {
   ChangedFile,
   AuthTokenResponse,
   StreamTicketResponse,
+  EffectivePolicyResponse,
+  ReviewPolicyUpdatePayload,
+  PolicyAuditHistoryItem,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -309,6 +312,14 @@ export const repositoryApi = {
   list: (params?: { page?: number; page_size?: number }) =>
     apiClient.get<PaginatedResponse<Repository>>('/repositories', params),
   get: (id: string) => apiClient.get<Repository>(`/repositories/${id}`),
+  getEffectivePolicy: (id: string) =>
+    apiClient.get<EffectivePolicyResponse>(`/repositories/${id}/effective-policy`),
+  updatePolicy: (id: string, payload: ReviewPolicyUpdatePayload) =>
+    apiClient.put<EffectivePolicyResponse>(`/repositories/${id}/policy`, payload),
+  resetPolicy: (id: string) =>
+    apiClient.post<EffectivePolicyResponse>(`/repositories/${id}/policy/reset`),
+  getPolicyHistory: (id: string, limit?: number) =>
+    apiClient.get<PolicyAuditHistoryItem[]>(`/repositories/${id}/policy/history`, limit ? { limit } : undefined),
 }
 
 export const pullRequestApi = {

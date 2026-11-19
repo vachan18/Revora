@@ -122,6 +122,21 @@ class RepoConfigParser:
                 if p not in merged.ignore:
                     merged.ignore.append(p)
 
+        # Merge min severity if DB configured and repo is at default
+        db_severity = getattr(db_config, "min_severity_to_comment", None)
+        if db_severity and merged.min_severity == "low":
+            merged.min_severity = db_severity.lower()
+
+        # Merge provider if DB configured
+        db_provider = getattr(db_config, "ai_providers", None)
+        if db_provider and getattr(merged.providers, "primary", None) == "gemini":
+            merged.providers.primary = db_provider
+
+        # Merge max files limit
+        db_max_files = getattr(db_config, "max_files_limit", None)
+        if db_max_files:
+            merged.max_files_limit = db_max_files
+
         return merged
 
 
