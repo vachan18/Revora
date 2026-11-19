@@ -28,3 +28,5 @@ All issues are synchronized with the remote GitHub repository: [`https://github.
 | **#20** | Testing | [P8] End-to-End Webhook-to-Review Automated Pipeline Tests | Phase 8 | Milestone 9 | Critical | **Queued** | `feature/issue-20-e2e-pipeline` |
 | **#21** | Security | [P9] Security Threat Audit, Rate Limiting & Input Sanitization | Phase 9 | Milestone 10 | Critical | **Queued** | `feature/issue-21-security-hardening` |
 | **#22** | Infrastructure | [P9] Production Containerization, Health Monitoring & Deployment | Phase 9 | Milestone 10 | High | **Queued** | `feature/issue-22-production-deploy` |
+| **#101** | Security | [P0] Harden GitHub OAuth state validation and callback flow | Phase 9 | Milestone 10 | Critical | **Closed** | `main` |
+| **#102** | Security | [P0] Implement refresh-token rotation, logout revocation, and secure browser storage | Phase 9 | Milestone 10 | Critical | **In Progress** | `feature/issue-102-token-rotation` |

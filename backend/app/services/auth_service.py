@@ -1,6 +1,7 @@
 """Authentication Service (Cycle 5, Section 2 Hardened)."""
 
 from typing import Optional
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,10 +9,11 @@ from app.core.exceptions import AuthenticationError, ConflictError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
-    decode_access_token,
+    decode_refresh_token,
     get_password_hash,
     verify_password,
 )
+from app.core.token_manager import token_manager
 from app.models.organization import Organization
 from app.models.user import User
 from app.repositories.org_repository import OrganizationRepository
@@ -51,17 +53,20 @@ class AuthService:
         )
         created_user = await self.user_repo.create(user)
 
+        family_id = str(uuid4())
         token = create_access_token(
             subject=created_user.id,
             role=created_user.role,
             organization_id=created_user.organization_id,
             email=created_user.email,
+            family_id=family_id,
         )
         refresh = create_refresh_token(
             subject=created_user.id,
             role=created_user.role,
             organization_id=created_user.organization_id,
             email=created_user.email,
+            family_id=family_id,
         )
 
         audit = AuditService(self.session)
@@ -92,17 +97,20 @@ class AuthService:
         if not user.is_active:
             raise AuthenticationError("User account is inactive.")
 
+        family_id = str(uuid4())
         token = create_access_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
         )
         refresh = create_refresh_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
         )
 
         audit = AuditService(self.session)
@@ -137,17 +145,20 @@ class AuthService:
             )
             user = await self.user_repo.create(user)
 
+        family_id = str(uuid4())
         token = create_access_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
         )
         refresh = create_refresh_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
         )
 
         audit = AuditService(self.session)
@@ -172,9 +183,7 @@ class AuthService:
 
     async def refresh_access_token(self, refresh_token_str: str) -> TokenResponse:
         """Validate refresh token and issue a newly generated access token and refresh token."""
-        payload = decode_access_token(refresh_token_str)
-        if payload.get("token_type") != "refresh":
-            raise AuthenticationError("Invalid token type. Expected refresh token.")
+        payload = decode_refresh_token(refresh_token_str)
 
         user_id = payload.get("sub")
         if not user_id:
@@ -184,17 +193,23 @@ class AuthService:
         if not user or not user.is_active:
             raise AuthenticationError("User is inactive or not found.")
 
+        # Single-use rotation and replay detection via token_manager
+        family_id, new_refresh_jti = token_manager.rotate_refresh_token(payload)
+
         new_access = create_access_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
         )
         new_refresh = create_refresh_token(
             subject=user.id,
             role=user.role,
             organization_id=user.organization_id,
             email=user.email,
+            family_id=family_id,
+            jti=new_refresh_jti,
         )
 
         audit = AuditService(self.session)

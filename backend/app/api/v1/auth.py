@@ -11,7 +11,7 @@ from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_se
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.oauth_manager import oauth_state_manager
-from app.core.security import revoke_token
+from app.core.security import clear_auth_cookies, revoke_token, set_auth_cookies
 from app.schemas.auth import (
     LoginRequest,
     OAuthExchangeRequest,
@@ -28,38 +28,61 @@ router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depend
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(check_auth_rate_limit)])
 async def register(
     payload: RegisterRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     service = AuthService(db)
-    return await service.register(payload)
+    token_resp = await service.register(payload)
+    set_auth_cookies(response, token_resp.access_token, token_resp.refresh_token)
+    return token_resp
 
 
 @router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
 async def login(
     payload: LoginRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     service = AuthService(db)
-    return await service.login(payload)
+    token_resp = await service.login(payload)
+    set_auth_cookies(response, token_resp.access_token, token_resp.refresh_token)
+    return token_resp
 
 
 @router.post("/refresh", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
 async def refresh_token_endpoint(
-    payload: RefreshTokenRequest,
+    request: Request,
+    response: Response,
+    payload: Optional[RefreshTokenRequest] = None,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     """Exchange a valid refresh token for a fresh access token."""
+    raw_token = (payload.refresh_token if payload and payload.refresh_token else None) or request.cookies.get("revora_refresh_token")
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token is missing from request body and cookies.",
+        )
     service = AuthService(db)
-    return await service.refresh_access_token(payload.refresh_token)
+    token_resp = await service.refresh_access_token(raw_token)
+    set_auth_cookies(response, token_resp.access_token, token_resp.refresh_token)
+    return token_resp
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
 async def logout(
+    request: Request,
+    response: Response,
     credentials=Depends(security_scheme),
 ) -> Dict[str, str]:
-    """Revoke the current access token and invalidate user session."""
-    if credentials and credentials.credentials:
-        revoke_token(credentials.credentials)
+    """Revoke the current access token and refresh token family and invalidate user session."""
+    token = credentials.credentials if credentials and credentials.credentials else request.cookies.get("revora_access_token")
+    refresh_token = request.cookies.get("revora_refresh_token")
+    if token:
+        revoke_token(token)
+    if refresh_token:
+        revoke_token(refresh_token)
+    clear_auth_cookies(response)
     return {"message": "Successfully logged out and session revoked."}
 
 
@@ -228,6 +251,7 @@ async def github_callback(
 @router.post("/github/exchange", response_model=TokenResponse, status_code=status.HTTP_200_OK, dependencies=[Depends(check_auth_rate_limit)])
 async def exchange_github_oauth_code(
     payload: OAuthExchangeRequest,
+    response: Response,
 ) -> TokenResponse:
     """Exchange a short-lived single-use handoff code for access and refresh tokens (Issue #101)."""
     token_data = oauth_state_manager.consume_handoff(payload.code)
@@ -236,4 +260,6 @@ async def exchange_github_oauth_code(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid, expired, or previously consumed OAuth handoff code.",
         )
-    return TokenResponse(**token_data)
+    token_response = TokenResponse(**token_data)
+    set_auth_cookies(response, token_response.access_token, token_response.refresh_token)
+    return token_response

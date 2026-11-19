@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,12 +25,14 @@ security_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_current_session(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
 ) -> UserSession:
-    if not credentials:
+    raw_token = credentials.credentials if credentials and credentials.credentials else request.cookies.get("revora_access_token")
+    if not raw_token:
         raise AuthenticationError("Authorization header is missing or invalid.")
 
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(raw_token)
     user_id = payload.get("sub")
     role = payload.get("role", "member")
     org_id = payload.get("org_id")
@@ -47,11 +49,12 @@ async def get_current_session(
 
 
 async def get_session_from_header_or_query(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
     token: Optional[str] = Query(None),
 ) -> UserSession:
-    """Extract and validate session from Authorization Bearer header or ?token= query parameter (for SSE/EventSource)."""
-    raw_token = credentials.credentials if credentials else token
+    """Extract and validate session from Authorization Bearer header, ?token= query parameter, or session cookie."""
+    raw_token = credentials.credentials if credentials and credentials.credentials else (token or request.cookies.get("revora_access_token"))
     if not raw_token:
         raise AuthenticationError("Authorization header or token query parameter is required.")
 
