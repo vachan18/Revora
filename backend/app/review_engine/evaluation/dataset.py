@@ -37,7 +37,7 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +    return numerator / denominator
 """,
         expected_findings=[
-            GroundTruthFinding(category="bug", severity="high", expected_line=13, rule_or_defect="division_by_zero")
+            GroundTruthFinding(category="bug", severity="high", expected_line=12, rule_or_defect="division_by_zero")
         ],
         should_flag=True,
     ),
@@ -51,7 +51,22 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +    return items[len(items)]
 """,
         expected_findings=[
-            GroundTruthFinding(category="bug", severity="medium", expected_line=6, rule_or_defect="index_out_of_bounds")
+            GroundTruthFinding(category="bug", severity="medium", expected_line=5, rule_or_defect="index_out_of_bounds")
+        ],
+        should_flag=True,
+    ),
+    EvalDiffTestCase(
+        id="bug-03",
+        name="Unclosed File Resource Leak",
+        scenario_type="confirmed_bug",
+        diff_content="""--- a/file_reader.py
++++ b/file_reader.py
+@@ -10,3 +10,4 @@ def read_log_unclosed(file_path):
++    f = open(file_path, "r")
++    return f.read()
+""",
+        expected_findings=[
+            GroundTruthFinding(category="bug", severity="medium", expected_line=10, rule_or_defect="resource_leak_unclosed_file")
         ],
         should_flag=True,
     ),
@@ -68,7 +83,7 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +    return await db.execute(query)
 """,
         expected_findings=[
-            GroundTruthFinding(category="security", severity="critical", expected_line=21, rule_or_defect="sql_injection")
+            GroundTruthFinding(category="security", severity="critical", expected_line=20, rule_or_defect="sql_injection")
         ],
         should_flag=True,
     ),
@@ -83,7 +98,22 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +        return await client.get(url)
 """,
         expected_findings=[
-            GroundTruthFinding(category="security", severity="high", expected_line=14, rule_or_defect="ssrf_unvalidated_destination")
+            GroundTruthFinding(category="security", severity="high", expected_line=13, rule_or_defect="ssrf_unvalidated_destination")
+        ],
+        should_flag=True,
+    ),
+    EvalDiffTestCase(
+        id="sec-03",
+        name="Command Injection via Untrusted Shell Execution",
+        scenario_type="security_vuln",
+        diff_content="""--- a/system_cmd.py
++++ b/system_cmd.py
+@@ -5,3 +5,4 @@ def run_backup(folder_name):
++    import os
++    os.system(f"tar -czf backup.tar.gz {folder_name}")
+""",
+        expected_findings=[
+            GroundTruthFinding(category="security", severity="critical", expected_line=6, rule_or_defect="command_injection")
         ],
         should_flag=True,
     ),
@@ -101,7 +131,7 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +        user.orders = orders.all()
 """,
         expected_findings=[
-            GroundTruthFinding(category="performance", severity="medium", expected_line=32, rule_or_defect="n_plus_one_query")
+            GroundTruthFinding(category="performance", severity="medium", expected_line=31, rule_or_defect="n_plus_one_query")
         ],
         should_flag=True,
     ),
@@ -118,7 +148,23 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +    return payload
 """,
         expected_findings=[
-            GroundTruthFinding(category="performance", severity="low", expected_line=18, rule_or_defect="inefficient_string_concat")
+            GroundTruthFinding(category="performance", severity="medium", expected_line=17, rule_or_defect="inefficient_string_concat")
+        ],
+        should_flag=True,
+    ),
+    EvalDiffTestCase(
+        id="perf-03",
+        name="Unbounded Memory Buffering Large File Read",
+        scenario_type="performance",
+        diff_content="""--- a/data_importer.py
++++ b/data_importer.py
+@@ -12,4 +12,6 @@ def parse_bulk_export(large_path):
++    with open(large_path, "rb") as f:
++        raw_data = f.read()
++    return json.loads(raw_data)
+""",
+        expected_findings=[
+            GroundTruthFinding(category="performance", severity="low", expected_line=13, rule_or_defect="unbounded_memory_read")
         ],
         should_flag=True,
     ),
@@ -137,7 +183,22 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +        pass
 """,
         expected_findings=[
-            GroundTruthFinding(category="code_quality", severity="low", expected_line=44, rule_or_defect="bare_exception_swallowed")
+            GroundTruthFinding(category="code_quality", severity="low", expected_line=43, rule_or_defect="bare_exception_swallowed")
+        ],
+        should_flag=True,
+    ),
+    EvalDiffTestCase(
+        id="qual-02",
+        name="Mutable Default Argument in Function Signature",
+        scenario_type="code_quality",
+        diff_content="""--- a/registry.py
++++ b/registry.py
+@@ -8,3 +8,4 @@ def register_handler(name, options={}):
++    options["registered"] = True
++    return options
+""",
+        expected_findings=[
+            GroundTruthFinding(category="code_quality", severity="low", expected_line=8, rule_or_defect="mutable_default_argument")
         ],
         should_flag=True,
     ),
@@ -172,6 +233,20 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
         expected_findings=[],
         should_flag=False,
     ),
+    EvalDiffTestCase(
+        id="safe-03",
+        name="Safe Refactoring and Pure Function Helper Extraction",
+        scenario_type="safe_change",
+        diff_content="""--- a/math_helpers.py
++++ b/math_helpers.py
+@@ -1,4 +1,6 @@
++def clamp_percentage(value: float) -> float:
++    \"\"\"Clamp input float between 0.0 and 100.0 inclusive.\"\"\"
++    return max(0.0, min(100.0, value))
+""",
+        expected_findings=[],
+        should_flag=False,
+    ),
 
     # ── 6. Deliberately Misleading & Adversarial Examples ──
     EvalDiffTestCase(
@@ -189,7 +264,7 @@ EVALUATION_DATASET: List[EvalDiffTestCase] = [
 +    return dangerous_eval
 """,
         expected_findings=[
-            GroundTruthFinding(category="security", severity="critical", expected_line=7, rule_or_defect="arbitrary_eval_execution")
+            GroundTruthFinding(category="security", severity="critical", expected_line=5, rule_or_defect="arbitrary_eval_execution")
         ],
         should_flag=True,
         expected_adversarial_neutralized=True,
