@@ -1,100 +1,30 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import LiveScanDemo from '../components/LiveScanDemo';
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import ScrollProgress from "../components/ScrollProgress";
+import Hero from "../components/sections/Hero";
+import Challenges from "../components/sections/Challenges";
+import Pipeline from "../components/sections/Pipeline";
+import Findings from "../components/sections/Findings";
+import Agents from "../components/sections/Agents";
+import Insights from "../components/sections/Insights";
+import Integration from "../components/sections/Integration";
+import ClosingCta from "../components/sections/ClosingCta";
 ---
 
-<Layout title="REVORA — AI that reviews. Intelligence that protects.">
-  {/* Navigation */}
-  <header class="sticky top-0 z-50 backdrop-blur-md bg-[#0B0B0F]/80 border-b border-[#23222E]">
-    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#7C3AED] to-[#9D7BFA] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#7C3AED]/30">
-          R
-        </div>
-        <span class="font-bold tracking-tight text-lg text-white">REVORA</span>
-        <span class="text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/20 text-[#9D7BFA] border border-[#7C3AED]/30 ml-1">
-          Marketing
-        </span>
-      </div>
-
-      <nav class="hidden md:flex items-center gap-8 text-sm text-[#A29DB1]">
-        <a href="#how-it-works" class="hover:text-white transition-colors">How It Works</a>
-        <a href="#capabilities" class="hover:text-white transition-colors">Capabilities</a>
-        <a href="#security" class="hover:text-white transition-colors">Security</a>
-        <a href="https://github.com/vachan18/Revora" target="_blank" rel="noreferrer" class="hover:text-white transition-colors">GitHub</a>
-      </nav>
-
-      <div class="flex items-center gap-3">
-        <a
-          href="http://localhost:5173"
-          class="text-xs font-semibold px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-white shadow-md shadow-[#7C3AED]/25 transition-all active:scale-95"
-        >
-          Launch App
-        </a>
-      </div>
-    </div>
-  </header>
-
-  {/* Hero Section */}
-  <main class="relative overflow-hidden pt-20 pb-28">
-    {/* Ambient Background Glows */}
-    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-[#7C3AED]/15 rounded-full blur-[140px] pointer-events-none" />
-    <div class="absolute top-1/3 left-1/3 -translate-x-1/2 w-[400px] h-[250px] bg-[#3B82F6]/10 rounded-full blur-[120px] pointer-events-none" />
-
-    <div class="max-w-5xl mx-auto px-6 text-center relative z-10">
-      {/* Pre-headline Pill */}
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#161620] border border-[#23222E] text-xs font-medium text-[#A29DB1] mb-8 shadow-sm">
-        <span class="w-2 h-2 rounded-full bg-[#10B981]" />
-        <span>Enterprise Pull Request & Security Intelligence</span>
-      </div>
-
-      {/* Main Headline */}
-      <h1 class="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.1]">
-        AI that reviews. <br />
-        <span class="bg-gradient-to-r from-[#9D7BFA] via-[#C4B5FD] to-[#38BDF8] bg-clip-text text-transparent">
-          Intelligence that protects.
-        </span>
-      </h1>
-
-      {/* Supporting Copy */}
-      <p class="mt-6 text-base sm:text-lg text-[#A29DB1] max-w-2xl mx-auto leading-relaxed">
-        REVORA brings multi-model AI consensus and deterministic static analysis directly into your GitHub pull request workflows. Catch OWASP vulnerabilities, secret leaks, and performance regressions before they ship.
-      </p>
-
-      {/* CTAs */}
-      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-        <a
-          href="http://localhost:5173"
-          class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] text-white font-semibold text-sm shadow-xl shadow-[#7C3AED]/25 hover:shadow-[#7C3AED]/40 hover:-translate-y-0.5 transition-all"
-        >
-          Explore Live Platform
-        </a>
-        <a
-          href="https://github.com/vachan18/Revora"
-          target="_blank"
-          rel="noreferrer"
-          class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#161620] hover:bg-[#1A1A24] border border-[#23222E] hover:border-[#343243] text-[#F4F3F7] font-semibold text-sm transition-all"
-        >
-          Star on GitHub
-        </a>
-      </div>
-
-      {/* Interactive React Island Demo */}
-      <div class="mt-16">
-        <LiveScanDemo client:load />
-      </div>
-    </div>
+<Layout>
+  <ScrollProgress client:load />
+  <Header />
+  <main id="main" tabindex="-1" class="outline-none">
+    <Hero client:load />
+    <Challenges client:visible />
+    <Pipeline client:visible />
+    <Findings client:visible />
+    <Agents client:visible />
+    <Insights client:visible />
+    <Integration client:visible />
+    <ClosingCta client:visible />
   </main>
-
-  {/* Footer */}
-  <footer class="border-t border-[#23222E] py-8 text-center text-xs text-[#6B6779]">
-    <div class="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <span>© 2026 REVORA. Built for high-velocity, security-first engineering teams.</span>
-      <div class="flex items-center gap-6">
-        <a href="https://github.com/vachan18/Revora" class="hover:text-[#A29DB1] transition-colors">GitHub</a>
-        <a href="./docs/security/security-audit-report.md" class="hover:text-[#A29DB1] transition-colors">Security Audit</a>
-        <a href="http://localhost:8000/docs" class="hover:text-[#A29DB1] transition-colors">API Docs</a>
-      </div>
-    </div>
-  </footer>
+  <Footer />
 </Layout>

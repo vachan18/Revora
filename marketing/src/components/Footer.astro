@@ -1,0 +1,26 @@
+---
+import { GET_STARTED_URL, GITHUB_URL, NAV_LINKS } from "../lib/site";
+---
+
+<footer class="border-t border-line px-4 py-12 sm:px-6">
+  <div class="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-start md:justify-between">
+    <div class="max-w-xs">
+      <a href="#top" class="flex items-center gap-2.5 text-text-primary" aria-label="REVORA home">
+        <img src="/favicon.svg" alt="" width="24" height="24" class="size-6" />
+        <span class="font-label text-sm font-semibold tracking-wide">REVORA</span>
+      </a>
+      <p class="mt-3 text-sm leading-relaxed text-text-muted">Code review and security analysis for GitHub pull requests.</p>
+    </div>
+
+    <nav aria-label="Footer">
+      <ul class="grid grid-cols-2 gap-x-10 gap-y-2 text-sm text-text-secondary sm:grid-cols-3">
+        {NAV_LINKS.map(({ href, label }) => (
+          <li><a href={href} class="inline-block py-1 hover:text-text-primary">{label}</a></li>
+        ))}
+        <li><a href={GITHUB_URL} class="inline-block py-1 hover:text-text-primary">GitHub</a></li>
+        <li><a href={GET_STARTED_URL} class="inline-block py-1 hover:text-text-primary">Get Started</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="mx-auto mt-10 max-w-6xl text-xs text-text-muted">© {new Date().getFullYear()} REVORA</p>
+</footer>

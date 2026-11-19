@@ -1,46 +1,46 @@
-# Astro Starter Kit: Basics
+# REVORA marketing site
 
-```sh
-npm create astro@latest -- --template basics
-```
+The public homepage for REVORA, built with Astro, React islands, Tailwind CSS 4 and `motion`. It lives apart from the product app in `../frontend`.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Commands
 
-## 🚀 Project Structure
+Run from `marketing/`:
 
-Inside of your Astro project, you'll see the following folders and files:
+| Command           | Action                                      |
+| :---------------- | :------------------------------------------ |
+| `npm install`     | Install dependencies                        |
+| `npm run dev`     | Start the dev server at `localhost:4321`    |
+| `npm run build`   | Build the static site to `./dist/`          |
+| `npm run preview` | Serve the production build locally          |
+
+## Configuration
+
+| Variable         | Default                 | Used for                                         |
+| :--------------- | :---------------------- | :----------------------------------------------- |
+| `PUBLIC_APP_URL` | `http://localhost:5173` | The product app; "Get Started" links to `/auth`. |
+
+Set it at build time, for example `PUBLIC_APP_URL=https://app.example.com npm run build`.
+
+## Structure
 
 ```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
+src/
+├── components/
+│   ├── Header.astro, Footer.astro   # static, no JavaScript needed
+│   ├── ScrollProgress.tsx
+│   ├── hero/                        # hero product preview
+│   ├── sections/                    # one file per homepage section (01–08)
+│   └── ui/                          # SectionShell, SeverityBadge
+├── lib/
+│   ├── motion.ts                    # shared durations, easing and variants
+│   └── site.ts                      # URLs and navigation links
+├── layouts/Layout.astro
+├── pages/index.astro
+└── styles/global.css                # design tokens (matches the product app)
 ```
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+## Content rules
 
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- Describe only what REVORA does today. No invented metrics, customers, testimonials or security guarantees.
+- Example data (the Insights section) must stay labelled as illustrative.
+- Motion uses the variants in `src/lib/motion.ts`, animates transform and opacity, and respects `prefers-reduced-motion`. Animated elements carry `data-reveal` so the page stays readable without JavaScript.

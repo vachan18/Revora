@@ -1,5 +1,5 @@
 ---
-import '../styles/global.css';
+import "../styles/global.css";
 
 interface Props {
   title?: string;
@@ -8,12 +8,12 @@ interface Props {
 
 const {
   title = "REVORA — AI that reviews. Intelligence that protects.",
-  description = "Enterprise-grade AI-powered GitHub Pull Request Review, Security Intelligence & Notification Platform."
+  description = "REVORA brings AI code review and security analysis into your GitHub pull requests, helping teams identify risks, understand changes and ship with confidence.",
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -24,9 +24,24 @@ const {
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#7C3AED" />
+    <meta name="theme-color" content="#111116" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet" />
+    {/* Without JavaScript, islands render their hidden initial state; show everything instead. */}
+    <noscript><style>[data-reveal]{opacity:1!important;transform:none!important}</style></noscript>
   </head>
-  <body class="min-h-screen bg-[#0B0B0F] text-[#F4F3F7] antialiased selection:bg-[#7C3AED]/30 selection:text-[#9D7BFA]">
+  <body id="top" class="min-h-screen">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-full focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-contrast"
+    >
+      Skip to content
+    </a>
     <slot />
   </body>
 </html>
