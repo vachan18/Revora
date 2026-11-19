@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, NotFoundError, PermissionDeniedError
 from app.core.rate_limiter import (
+    check_account_rate_limit,
     check_auth_rate_limit,
     check_rate_limit,
+    check_repository_rate_limit,
     check_webhook_rate_limit,
     get_client_ip,
 )
@@ -132,6 +134,8 @@ __all__ = [
     "check_rate_limit",
     "check_auth_rate_limit",
     "check_webhook_rate_limit",
+    "check_account_rate_limit",
+    "check_repository_rate_limit",
     "get_client_ip",
     "verify_repository_access",
 ]

@@ -67,6 +67,13 @@ class Settings(BaseSettings):
 
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 120
+    RATE_LIMIT_AUTH_PER_MINUTE: int = 20
+    RATE_LIMIT_WEBHOOK_PER_MINUTE: int = 180
+    RATE_LIMIT_TOKEN_PER_MINUTE: int = 300
+    RATE_LIMIT_ORG_PER_MINUTE: int = 1000
+    RATE_LIMIT_REPO_PER_MINUTE: int = 200
+    RATE_LIMIT_FAIL_CLOSED: bool = False
+    TRUSTED_PROXIES: str = "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,testclient"
 
     # GitHub App
     GITHUB_APP_ID: Optional[str] = None

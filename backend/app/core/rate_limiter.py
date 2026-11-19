@@ -9,6 +9,7 @@ Supports:
 """
 
 import hashlib
+import ipaddress
 import time
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
@@ -114,10 +115,12 @@ class RedisSlidingWindowRateLimiter:
         requests_per_minute: int = 120,
         redis_url: Optional[str] = None,
         key_prefix: str = "revora:ratelimit",
+        fail_closed: Optional[bool] = None,
     ):
         self.requests_per_minute = requests_per_minute
         self.redis_url = redis_url or settings.REDIS_URL
         self.key_prefix = key_prefix
+        self.fail_closed = fail_closed
         self.fallback = InMemoryRateLimiter(requests_per_minute=requests_per_minute)
 
         self._client: Optional[Any] = None
@@ -201,6 +204,25 @@ class RedisSlidingWindowRateLimiter:
                     f"Redis error during rate check for '{key}' ({exc}). Falling back to in-memory limiter."
                 )
 
+        # Outage handling: Environment and instance-specific fallback policy (Issue #108)
+        env = settings.ENVIRONMENT.lower()
+        should_fail_closed = (
+            self.fail_closed
+            if self.fail_closed is not None
+            else (settings.RATE_LIMIT_FAIL_CLOSED and env in ("uat", "staging", "prod", "production"))
+        )
+        if should_fail_closed:
+            logger.error(
+                "Redis rate limiter unavailable with fail-closed policy active. Rejecting request for '%s'.",
+                key,
+            )
+            raise RateLimitExceededError(
+                "Rate limit service temporarily unavailable. Please retry later.",
+                retry_after=30,
+                limit=max_requests,
+                remaining=0,
+            )
+
         # Fallback in-memory check
         self.fallback.check(key, limit=max_requests)
 
@@ -240,23 +262,112 @@ class RedisSlidingWindowRateLimiter:
                 pass
 
 
-# Global distributed rate limiter instances tailored by endpoint sensitivity
+# Global distributed rate limiter instances tailored by endpoint sensitivity & domain (Issue #108)
 rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
 ip_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
-token_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=300)
-auth_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=20)
-webhook_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=180)
+token_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_TOKEN_PER_MINUTE)
+auth_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_AUTH_PER_MINUTE)
+webhook_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_WEBHOOK_PER_MINUTE)
+org_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_ORG_PER_MINUTE)
+repo_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_REPO_PER_MINUTE)
+
+
+def _clean_ip_string(raw: str) -> str:
+    """Normalize raw IP string by stripping whitespace, IPv6 brackets, and trailing port numbers."""
+    cleaned = raw.strip().strip("[]")
+    if ":" in cleaned and "." in cleaned:
+        # IPv4 with port e.g. 192.168.1.1:8080
+        parts = cleaned.split(":")
+        if len(parts) == 2 and parts[1].isdigit():
+            cleaned = parts[0]
+    return cleaned
+
+
+def parse_trusted_proxies(trusted_str: str) -> List[Any]:
+    """Parse comma-separated CIDR blocks, IPs, or hostnames into network objects or string literals."""
+    entries: List[Any] = []
+    for raw in trusted_str.split(","):
+        item = _clean_ip_string(raw)
+        if not item:
+            continue
+        try:
+            net = ipaddress.ip_network(item, strict=False)
+            entries.append(net)
+        except ValueError:
+            entries.append(item.lower())
+    return entries
+
+
+def is_trusted_proxy(ip_or_host: Optional[str]) -> bool:
+    """Check if an IP address or hostname belongs to the trusted reverse proxy list."""
+    if not ip_or_host:
+        return False
+    clean = _clean_ip_string(ip_or_host)
+    trusted_entries = parse_trusted_proxies(settings.TRUSTED_PROXIES)
+
+    # Literal hostname match (e.g., 'testclient', 'localhost')
+    if clean.lower() in [e for e in trusted_entries if isinstance(e, str)]:
+        return True
+
+    try:
+        addr = ipaddress.ip_address(clean)
+        for entry in trusted_entries:
+            if isinstance(entry, (ipaddress.IPv4Network, ipaddress.IPv6Network)):
+                if addr in entry:
+                    return True
+    except ValueError:
+        pass
+    return False
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract client IP address, safely parsing forward headers if available."""
-    x_forwarded_for = request.headers.get("X-Forwarded-For")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    """Extract client IP address by strictly validating proxy hops (Issue #108).
+
+    1. If the direct socket peer (request.client.host) is not a trusted proxy,
+       all forwarding headers (X-Forwarded-For, X-Real-IP) are untrusted and IGNORED
+       to prevent spoofing.
+    2. If the peer is a trusted proxy, X-Forwarded-For is parsed from right to left,
+       peeling back trusted proxies. The first untrusted IP is the legitimate client IP.
+    3. Malformed IP strings are rejected and fall back safely to peer IP.
+    """
+    raw_peer = request.client.host if request.client and request.client.host else "127.0.0.1"
+    peer_ip = _clean_ip_string(raw_peer)
+
+    # Direct connection from untrusted client: reject forwarding headers
+    if not is_trusted_proxy(peer_ip):
+        return peer_ip
+
+    # Peer is a trusted proxy: parse X-Forwarded-For
+    xff = request.headers.get("X-Forwarded-For")
+    if xff:
+        hops = [_clean_ip_string(h) for h in xff.split(",") if _clean_ip_string(h)]
+        # Traverse from right to left (closest proxy to furthest client)
+        for hop in reversed(hops):
+            try:
+                ipaddress.ip_address(hop)
+            except ValueError:
+                continue
+            if not is_trusted_proxy(hop):
+                return hop
+        # If all hops in chain were trusted proxies, return the leftmost valid hop
+        if hops:
+            try:
+                ipaddress.ip_address(hops[0])
+                return hops[0]
+            except ValueError:
+                pass
+
+    # Fallback to X-Real-IP if peer is trusted
     x_real_ip = request.headers.get("X-Real-IP")
     if x_real_ip:
-        return x_real_ip.strip()
-    return request.client.host if request.client else "127.0.0.1"
+        clean_real = _clean_ip_string(x_real_ip)
+        try:
+            ipaddress.ip_address(clean_real)
+            return clean_real
+        except ValueError:
+            pass
+
+    return peer_ip
 
 
 async def check_rate_limit(request: Request) -> None:
@@ -267,8 +378,13 @@ async def check_rate_limit(request: Request) -> None:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
         token_rate_limiter.check(f"token:{token_hash}")
     else:
-        client_ip = get_client_ip(request)
-        ip_rate_limiter.check(f"ip:{client_ip}")
+        cookie_token = request.cookies.get("revora_access_token")
+        if cookie_token:
+            token_hash = hashlib.sha256(cookie_token.encode("utf-8")).hexdigest()[:16]
+            token_rate_limiter.check(f"token:{token_hash}")
+        else:
+            client_ip = get_client_ip(request)
+            ip_rate_limiter.check(f"ip:{client_ip}")
 
 
 async def check_auth_rate_limit(request: Request) -> None:
@@ -281,3 +397,15 @@ async def check_webhook_rate_limit(request: Request) -> None:
     """Dedicated rate limiter for webhook ingestion endpoints."""
     client_ip = get_client_ip(request)
     webhook_rate_limiter.check(f"webhook:ip:{client_ip}")
+
+
+def check_account_rate_limit(org_id: str) -> None:
+    """Per-account/organization rate limiter to prevent tenant starvation."""
+    if org_id:
+        org_rate_limiter.check(f"org:{org_id}")
+
+
+def check_repository_rate_limit(repo_id: str) -> None:
+    """Per-repository rate limiter to control webhook and review job throughput."""
+    if repo_id:
+        repo_rate_limiter.check(f"repo:{repo_id}")

@@ -9,6 +9,34 @@ test.describe('Flow 4: Finding Triage & AI Fix Proposal', () => {
         body: JSON.stringify({ user_id: 'user-1', email: 'developer@revora.ai', role: 'member' }),
       })
     })
+    await page.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'user-1',
+          github_id: 1,
+          username: 'developer',
+          email: 'developer@revora.ai',
+          avatar_url: 'https://github.com/developer.png',
+          display_name: 'Revora Engineer',
+        }),
+      })
+    })
+    await page.route('**/api/v1/findings**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+    await page.route('**/api/v1/analytics/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({}),
+      })
+    })
     await page.goto('/login')
     await page.evaluate(() => {
       localStorage.setItem('revora_token', 'test-e2e-session-token')
