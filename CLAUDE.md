@@ -28,7 +28,8 @@ Act as a senior software engineer. Understand the existing architecture and impl
 4. Inspect affected code and identify existing patterns or helpers.
 5. Select relevant installed skills, tools, tests, and documentation.
 6. Move the ticket from Backlog to In Progress before implementation. Leave it unchanged if it is already In Progress.
-7. Do not begin if requirements are unclear; ask for clarification.
+7. Assign the ticket to the developer (`vachan18` / `@me`). Every ticket worked on and solved must be assigned to that developer.
+8. Do not begin if requirements are unclear; ask for clarification.
 
 ## 3. GitHub Project and Issue Workflow
 
@@ -204,7 +205,8 @@ Every verification statement must include the actual command or workflow and act
 After creating a PR:
 
 1. Confirm the PR URL and linked ticket.
-2. Inspect mergeability and conflicts.
+2. Confirm the PR and its resolved/main ticket are both assigned to the developer (`vachan18` / `@me`).
+3. Inspect mergeability and conflicts.
 3. Confirm the correct base and head branches.
 4. Monitor all required Actions, linters, tests, security, container, and dependency checks.
 5. Investigate every failure.

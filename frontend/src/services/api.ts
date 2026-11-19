@@ -38,6 +38,9 @@ export function resolveApiBaseUrl(): string {
   ) {
     return '/api/v1'
   }
+  if (typeof window !== 'undefined' && window.location.hostname) {
+    return `http://${window.location.hostname}:8000/api/v1`
+  }
   return 'http://localhost:8000/api/v1'
 }
 
