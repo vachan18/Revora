@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
+import { useNotificationStream } from '@/hooks/useNotificationStream'
 
 interface HeaderProps {
   onOpenMobileNav?: () => void
@@ -15,6 +16,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
   const { user } = useUser()
   const { criticalCount } = useTelemetry()
+  const { unreadCount } = useNotificationStream()
   return (
     <header className="h-16 border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 shadow-[0_1px_2px_0_rgba(31,32,35,0.02)]">
       <div className="flex items-center gap-3 flex-1 max-w-md">
@@ -59,13 +61,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
           )}
         </NavLink>
 
-        <button
+        <NavLink
+          to="/settings#notifications"
           className="relative p-2 rounded-full text-ink-secondary hover:text-ink hover:bg-violet-soft border border-transparent hover:border-border transition-colors cursor-pointer"
-          aria-label="Notifications"
+          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+          title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
         >
           <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-deep ring-2 ring-surface" />
-        </button>
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-violet-deep text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-surface shadow-xs animate-in zoom-in-75">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </NavLink>
 
         <ThemeToggle />
 

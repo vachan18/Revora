@@ -21,6 +21,9 @@ import type {
   EffectivePolicyResponse,
   ReviewPolicyUpdatePayload,
   PolicyAuditHistoryItem,
+  NotificationPreference,
+  NotificationPreferenceUpdatePayload,
+  NotificationItem,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -407,3 +410,19 @@ export const fixProposalApi = {
     `/fix-proposals/${proposalId}/apply`
   ),
 }
+
+export const notificationApi = {
+  getPreferences: () => apiClient.get<NotificationPreference>('/settings/notifications'),
+  updatePreferences: (payload: NotificationPreferenceUpdatePayload) =>
+    apiClient.put<NotificationPreference>('/settings/notifications', payload),
+  getUnreadCount: () => apiClient.get<{ unread_count: number }>('/notifications/unread-count'),
+  list: (params?: { limit?: number; offset?: number; unread_only?: boolean }) =>
+    apiClient.get<NotificationItem[]>('/notifications', params),
+  markAsRead: (id: string) => apiClient.patch<NotificationItem>(`/notifications/${id}/read`),
+  markAllRead: () => apiClient.post<{ status: string; marked_read: number }>('/notifications/mark-all-read'),
+  getStreamUrl: () => {
+    const base = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
+    return `${base}/notifications/stream`
+  },
+}
+
