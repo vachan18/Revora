@@ -37,9 +37,7 @@ class SettingsService:
             await self.session.refresh(config)
         return config
 
-    async def update_repo_config(
-        self, repo_id: str, data: ReviewConfigurationUpdate
-    ) -> ReviewConfiguration:
+    async def update_repo_config(self, repo_id: str, data: ReviewConfigurationUpdate) -> ReviewConfiguration:
         config = await self.get_repo_config(repo_id)
         if data.auto_review_enabled is not None:
             config.auto_review_enabled = data.auto_review_enabled
@@ -91,11 +89,10 @@ class SettingsService:
             for p in providers
         ]
 
-    async def create_ai_provider(
-        self, data: AIProviderCreate, org_id: Optional[str] = None
-    ) -> AIProviderRead:
+    async def create_ai_provider(self, data: AIProviderCreate, org_id: Optional[str] = None) -> AIProviderRead:
         if data.api_base_url:
             from app.core.security import validate_url_ssrf_safe
+
             validate_url_ssrf_safe(data.api_base_url)
 
         provider = AIProvider(
@@ -132,6 +129,7 @@ class SettingsService:
         provider = res.scalar_one_or_none()
         if not provider:
             from app.core.exceptions import NotFoundError
+
             raise NotFoundError("AIProvider", provider_id)
         await self.session.delete(provider)
         await self.session.commit()
@@ -145,6 +143,7 @@ class SettingsService:
         provider = res.scalar_one_or_none()
         if not provider:
             from app.core.exceptions import NotFoundError
+
             raise NotFoundError("AIProvider", provider_id)
         provider.is_active = not provider.is_active
         self.session.add(provider)
@@ -163,9 +162,7 @@ class SettingsService:
             updated_at=provider.updated_at,
         )
 
-    async def test_ai_provider(
-        self, provider_id: str, org_id: Optional[str] = None
-    ) -> Dict[str, Any]:
+    async def test_ai_provider(self, provider_id: str, org_id: Optional[str] = None) -> Dict[str, Any]:
         stmt = select(AIProvider).where(AIProvider.id == provider_id)
         if org_id:
             stmt = stmt.where(AIProvider.organization_id == org_id)
@@ -173,9 +170,11 @@ class SettingsService:
         provider = res.scalar_one_or_none()
         if not provider:
             from app.core.exceptions import NotFoundError
+
             raise NotFoundError("AIProvider", provider_id)
 
         from app.review_engine.providers.factory import get_ai_provider
+
         try:
             p = get_ai_provider(
                 provider_name=provider.provider_name,
@@ -183,7 +182,40 @@ class SettingsService:
                 api_key=provider.encrypted_api_key,
             )
             is_healthy = await p.check_health()
-            msg = f"{provider.provider_name.capitalize()} connection verified successfully." if is_healthy else f"Health check failed for {provider.provider_name}. Verify API key and network access."
+            msg = (
+                f"{provider.provider_name.capitalize()} connection verified successfully."
+                if is_healthy
+                else f"Health check failed for {provider.provider_name}. Verify API key and network access."
+            )
+
+            # Dispatch notification if AI health check failed
+            if not is_healthy and provider.organization_id:
+                try:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    event_type = "ai.provider_failed"
+                    lower_msg = msg.lower()
+                    if "quota" in lower_msg:
+                        event_type = "ai.quota_exceeded"
+                    elif "rate" in lower_msg:
+                        event_type = "ai.rate_limited"
+
+                    await notif_svc.notify_organization_members(
+                        organization_id=provider.organization_id,
+                        event_type=event_type,
+                        category="ai",
+                        severity="high",
+                        title=f"AI Provider Issue: {provider.provider_name}",
+                        message=f"{provider.provider_name.capitalize()} ({provider.model_name}): {msg}",
+                        source_module="ai_engine",
+                        idempotency_key_prefix=f"ai_health_{provider.id}",
+                    )
+                except Exception as notif_err:
+                    from app.core.logging import logger
+
+                    logger.warning("Failed to dispatch AI health check failure notification: %s", notif_err)
+
             return {
                 "id": provider.id,
                 "provider_name": provider.provider_name,
@@ -192,11 +224,38 @@ class SettingsService:
                 "message": msg,
             }
         except Exception as e:
+            err_msg = str(e)
+            if provider.organization_id:
+                try:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    event_type = "ai.provider_failed"
+                    lower_err = err_msg.lower()
+                    if "quota" in lower_err:
+                        event_type = "ai.quota_exceeded"
+                    elif "rate" in lower_err:
+                        event_type = "ai.rate_limited"
+
+                    await notif_svc.notify_organization_members(
+                        organization_id=provider.organization_id,
+                        event_type=event_type,
+                        category="ai",
+                        severity="high",
+                        title=f"AI Provider Failure: {provider.provider_name}",
+                        message=f"{provider.provider_name.capitalize()} error: {err_msg}",
+                        source_module="ai_engine",
+                        idempotency_key_prefix=f"ai_err_{provider.id}",
+                    )
+                except Exception as notif_err:
+                    from app.core.logging import logger
+
+                    logger.warning("Failed to dispatch AI exception notification: %s", notif_err)
+
             return {
                 "id": provider.id,
                 "provider_name": provider.provider_name,
                 "model_name": provider.model_name,
                 "healthy": False,
-                "message": f"Connection check failed: {str(e)}",
+                "message": f"Connection check failed: {err_msg}",
             }
-

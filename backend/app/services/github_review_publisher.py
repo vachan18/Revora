@@ -68,6 +68,28 @@ class GitHubReviewPublisher:
         review.status = "in_progress"
         await self.session.commit()
 
+        # Dispatch review started notification
+        try:
+            if repo.organization_id:
+                from app.services.notification_service import NotificationService
+
+                notif_svc = NotificationService(self.session)
+                await notif_svc.notify_organization_members(
+                    organization_id=repo.organization_id,
+                    event_type="pr.review_started",
+                    category="pull_request",
+                    severity="low",
+                    title=f"Review Started: PR #{pr.pr_number}",
+                    message=f"Automated security and code intelligence review started for PR #{pr.pr_number} in {repo.full_name}.",
+                    repository_id=repo.id,
+                    pull_request_id=pr.id,
+                    source_module="review_engine",
+                    action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                    idempotency_key_prefix=f"review_started_{review.id}",
+                )
+        except Exception as notif_err:
+            logger.warning("Failed to dispatch review started notification: %s", notif_err)
+
         try:
             # 2. Resolve GitHub App Installation ID
             install_id: Optional[int] = None
@@ -177,7 +199,11 @@ class GitHubReviewPublisher:
             # A. Path Exclusions
             ignore_patterns = [p.strip() for p in (config.ignore_paths or "").split(",") if p.strip()] if config else []
             # B. Category Filter
-            enabled_cats = [c.strip().lower() for c in (config.enabled_categories or "").split(",") if c.strip()] if config and config.enabled_categories else None
+            enabled_cats = (
+                [c.strip().lower() for c in (config.enabled_categories or "").split(",") if c.strip()]
+                if config and config.enabled_categories
+                else None
+            )
             # C. Minimum Severity Filter
             min_sev = config.min_severity_to_comment if config else "low"
             min_rank = self.SEVERITY_ORDER.get(Severity(min_sev.lower()), 1)
@@ -284,10 +310,7 @@ class GitHubReviewPublisher:
             # 11. Finalize Check Run and Commit Status
             if install_id:
                 try:
-                    has_blocking = any(
-                        f.severity in (Severity.CRITICAL, Severity.HIGH)
-                        for f in engine_result.findings
-                    )
+                    has_blocking = any(f.severity in (Severity.CRITICAL, Severity.HIGH) for f in engine_result.findings)
                     conclusion = "failure" if has_blocking else "success"
                     state = "failure" if has_blocking else "success"
                     desc = (
@@ -328,6 +351,132 @@ class GitHubReviewPublisher:
                 review.github_review_id = github_review_id
             await self.session.commit()
 
+            # 13. Dispatch Review Lifecycle & Security Finding Notifications
+            try:
+                if repo.organization_id:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    has_blocking = any(f.severity in (Severity.CRITICAL, Severity.HIGH) for f in engine_result.findings)
+
+                    # A. Review Gate Outcome Notification
+                    if has_blocking:
+                        await notif_svc.notify_organization_members(
+                            organization_id=repo.organization_id,
+                            event_type="security.gate_blocked",
+                            category="security",
+                            severity="critical",
+                            title=f"Security Gate Blocked: PR #{pr.pr_number}",
+                            message=f"Automated review blocked PR #{pr.pr_number} in {repo.full_name} due to {len(engine_result.findings)} finding(s) with Critical/High severity.",
+                            repository_id=repo.id,
+                            pull_request_id=pr.id,
+                            source_module="review_engine",
+                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                            idempotency_key_prefix=f"review_gate_blocked_{review.id}",
+                        )
+                    else:
+                        await notif_svc.notify_organization_members(
+                            organization_id=repo.organization_id,
+                            event_type="pr.review_completed",
+                            category="pull_request",
+                            severity="low",
+                            title=f"Review Completed: PR #{pr.pr_number}",
+                            message=f"Automated review passed for PR #{pr.pr_number} in {repo.full_name} with {len(engine_result.findings)} finding(s). All quality gates passed.",
+                            repository_id=repo.id,
+                            pull_request_id=pr.id,
+                            source_module="review_engine",
+                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                            idempotency_key_prefix=f"review_completed_{review.id}",
+                        )
+
+                    # B. Security Findings Notifications (Secrets, Critical, High)
+                    emitted_findings = 0
+                    for f in engine_result.findings:
+                        if emitted_findings >= 10:
+                            break
+                        f_title = f.title or "Security Issue"
+                        f_path = f.file_path or "unknown"
+                        f_line = f.line_start or 1
+                        is_secret = (
+                            getattr(f, "security_category", None) == "sensitive_data"
+                            or "secret" in f_title.lower()
+                            or "secret" in (getattr(f, "rule_id", None) or "").lower()
+                            or "credential" in f_title.lower()
+                            or "token" in f_title.lower()
+                            or "api_key" in f_title.lower()
+                        )
+
+                        if is_secret:
+                            await notif_svc.notify_organization_members(
+                                organization_id=repo.organization_id,
+                                event_type="security.secret_exposed",
+                                category="security",
+                                severity="critical",
+                                title=f"Secret Exposed: {f_path}:{f_line}",
+                                message=f"Secret or credential detected in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
+                                repository_id=repo.id,
+                                pull_request_id=pr.id,
+                                finding_id=getattr(f, "finding_id", None),
+                                source_module="security_scanner",
+                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                                idempotency_key_prefix=f"finding_secret_{review.id}_{f_path}_{f_line}",
+                            )
+                            emitted_findings += 1
+                        elif f.severity == Severity.CRITICAL:
+                            await notif_svc.notify_organization_members(
+                                organization_id=repo.organization_id,
+                                event_type="security.critical_finding",
+                                category="security",
+                                severity="critical",
+                                title=f"Critical Security Finding: {f_path}:{f_line}",
+                                message=f"Critical security finding in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
+                                repository_id=repo.id,
+                                pull_request_id=pr.id,
+                                finding_id=getattr(f, "finding_id", None),
+                                source_module="security_scanner",
+                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                                idempotency_key_prefix=f"finding_critical_{review.id}_{f_path}_{f_line}",
+                            )
+                            emitted_findings += 1
+                        elif f.severity == Severity.HIGH:
+                            await notif_svc.notify_organization_members(
+                                organization_id=repo.organization_id,
+                                event_type="security.high_finding",
+                                category="security",
+                                severity="high",
+                                title=f"High Security Finding: {f_path}:{f_line}",
+                                message=f"High severity issue in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
+                                repository_id=repo.id,
+                                pull_request_id=pr.id,
+                                finding_id=getattr(f, "finding_id", None),
+                                source_module="security_scanner",
+                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                                idempotency_key_prefix=f"finding_high_{review.id}_{f_path}_{f_line}",
+                            )
+                            emitted_findings += 1
+
+                    # C. Resolved Findings Notifications
+                    for rf in resolved_findings[:5]:
+                        rf_path = getattr(rf, "file_path", "unknown")
+                        rf_line = getattr(rf, "line_number", 1)
+                        rf_id = getattr(rf, "id", None)
+                        await notif_svc.notify_organization_members(
+                            organization_id=repo.organization_id,
+                            event_type="security.finding_resolved",
+                            category="security",
+                            severity="low",
+                            title=f"Finding Resolved: {rf_path}:{rf_line}",
+                            message=f"Previous security finding in {rf_path}:{rf_line} was resolved on re-review of PR #{pr.pr_number}.",
+                            repository_id=repo.id,
+                            pull_request_id=pr.id,
+                            finding_id=rf_id,
+                            source_module="security_scanner",
+                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                            idempotency_key_prefix=f"finding_resolved_{review.id}_{rf_id}",
+                        )
+            except Exception as notif_err:
+                logger.warning("Failed to dispatch review completion/findings notifications: %s", notif_err)
+
             return {
                 "status": "completed",
                 "job_id": job.id,
@@ -346,4 +495,24 @@ class GitHubReviewPublisher:
             job.error_message = str(exc)
             review.status = "failed"
             await self.session.commit()
+            try:
+                if repo.organization_id:
+                    from app.services.notification_service import NotificationService
+
+                    notif_svc = NotificationService(self.session)
+                    await notif_svc.notify_organization_members(
+                        organization_id=repo.organization_id,
+                        event_type="pr.review_failed",
+                        category="pull_request",
+                        severity="high",
+                        title=f"Review Failed: PR #{pr.pr_number}",
+                        message=f"Automated review failed for PR #{pr.pr_number} in {repo.full_name}: {str(exc)[:300]}",
+                        repository_id=repo.id,
+                        pull_request_id=pr.id,
+                        source_module="review_engine",
+                        action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
+                        idempotency_key_prefix=f"review_failed_{review.id}_{job.attempt_count}",
+                    )
+            except Exception as notif_err:
+                logger.warning("Failed to dispatch review failed notification: %s", notif_err)
             raise
