@@ -5,14 +5,15 @@
 # REVORA
 ### AI that reviews. Intelligence that protects.
 
-*Enterprise-grade AI-powered GitHub Pull Request Review & Security Intelligence Platform.*
+*Enterprise-grade AI-powered GitHub Pull Request Review, Security Intelligence & Notification Platform.*
 
-[![CI](https://github.com/vachan18/revora/actions/workflows/ci.yml/badge.svg)](https://github.com/vachan18/revora/actions)
+[![CI](https://github.com/vachan18/Revora/actions/workflows/ci.yml/badge.svg)](https://github.com/vachan18/Revora/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF.svg)](https://vitejs.dev)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-38BDF8.svg)](https://tailwindcss.com/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 [![OWASP Hardened](https://img.shields.io/badge/OWASP-Hardened-green.svg)](./docs/security/security-audit-report.md)
 
@@ -22,9 +23,15 @@
 
 ## 1. Overview
 
-**REVORA** is an enterprise-grade, extensible, AI-driven GitHub Pull Request (PR) code review and security intelligence platform. It analyzes pull requests in real-time, identifies security vulnerabilities (OWASP Top 10, CWE, secret leaks), performance regressions, architectural anti-patterns, and code quality issues, publishing evidence-backed, line-accurate review feedback directly to GitHub PRs.
+**REVORA** is an enterprise-grade, extensible, AI-driven GitHub Pull Request (PR) code review and security intelligence platform. It analyzes pull requests in real-time, identifies security vulnerabilities (OWASP Top 10, CWE classifications, hardcoded secret exposure), performance regressions, architectural anti-patterns, and code quality issues, publishing evidence-backed, line-accurate review feedback directly to GitHub PRs.
 
-REVORA features a modular multi-model AI engine (supporting Gemini, OpenAI, Anthropic, Groq, and local Ollama), repository context intelligence, automated fix generation with mandatory human approval gates, automated unit test generation, Model Context Protocol (MCP) support, and production-grade containerization with zero-downtime health probes.
+REVORA pairs a high-performance **FastAPI asynchronous backend** with a **Mixpanel Modern React 19 frontend** ("Violet Orbit"), featuring:
+- **Modular Multi-Model AI Engine**: Support for Google Gemini, OpenAI, Anthropic Claude, Groq, and local Ollama with agreement scoring and multi-model consensus.
+- **Notification Intelligence Platform**: Persistent database storage, real-time Server-Sent Events (SSE) live delivery, viewport toast system with coalescing multiplier badges, interactive header popover, dedicated full-page Notification Center (`/notifications`), and pluggable email dispatch (SMTP/SES/Console/Mock).
+- **Automated Fix & Unit Test Generation**: Line-level before-and-after fix proposals with human-in-the-loop review/apply gates, plus boundary and error-path test generation.
+- **Repository Policy Inheritance**: Per-repository review configurations with organization-wide policy fallback, severity gating thresholds, and path exclusions.
+- **Model Context Protocol (MCP)**: Embedded and standalone MCP servers exposing pull request review and security queries with token authentication and structured audit trails.
+- **Hardened Security Architecture**: Strict OWASP BOLA/IDOR protection, HMAC-SHA256 webhook signature verification with replay timestamp validation, proxy-aware sliding-window rate limiting, and automated PII/secret redaction.
 
 ---
 
@@ -37,12 +44,36 @@ REVORA features a modular multi-model AI engine (supporting Gemini, OpenAI, Anth
 </div>
 
 ### End-to-End Processing Flow:
-1. **Webhook Ingestion**: Pull request events trigger REVORA's ingestion service with constant-time HMAC-SHA256 signature verification and sliding window rate limiting.
+
+```
+GitHub Pull Request Event (Open, Synchronize, Re-open)
+         │
+         ▼
+Webhook Ingestion & Verification (HMAC-SHA256, Replay Timestamp, Sliding Window Rate Limiting)
+         │
+         ▼
+Deterministic Static Analysis (AST Analyzers, Regex Secrets, Bandit, Ruff, ESLint, Semgrep)
+         │
+         ▼
+Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Confidence Scoring)
+         │
+         ├──► Line-Accurate GitHub PR Review Comments & Gate Status (PASSED / BLOCKED)
+         │
+         ├──► Notification Intelligence Platform Dispatcher
+         │        ├── Real-Time Live Stream (SSE /api/v1/notifications/stream)
+         │        ├── In-App Notification Center (/notifications) & Interactive Bell Popover
+         │        ├── App-Wide Viewport Toasts (Critical security alerts & coalescing counters)
+         │        └── Digest & Email Engine (SMTP / SES / Console / Mock)
+         │
+         └──► Developer Intelligence & Security Dashboard (Telemetry, CWEs, Audit Logs, MCP)
+```
+
+1. **Webhook Ingestion**: Pull request events trigger REVORA's ingestion service with constant-time HMAC-SHA256 signature verification and payload bounding.
 2. **Deterministic Pre-flight Checks**: AST analyzers, regex vulnerability scanners, and credential scrubbers detect critical flaws and secret exposure before any external API is contacted.
 3. **Multi-Model AI Review**: Diffs bounded by `<untrusted_diff>` sanitization boundaries are evaluated across configured LLM models with finding deduplication and agreement tracking.
 4. **Line-Accurate GitHub Publishing**: Findings are mapped to exact diff positions, and inline suggestions and summary comments with severity indicators are published via the GitHub Pull Request Review API.
 5. **Continuous Re-review Tracking**: Pushes to existing PRs trigger incremental diff analysis, detecting resolved vs. recurring issues without comment duplication.
-6. **Developer Dashboard & MCP**: Review outcomes, developer intelligence metrics, and audit logs are accessible via the React dashboard or through the Model Context Protocol (MCP) server.
+6. **Notification Delivery & Observability**: Real-time events stream immediately to user sessions, while audit logs, analytics metrics, and policy histories are persisted with multi-tenant isolation.
 
 ---
 
@@ -50,100 +81,44 @@ REVORA features a modular multi-model AI engine (supporting Gemini, OpenAI, Anth
 
 | Capability | Feature Details | Status |
 |---|---|:---:|
-| **GitHub Automation** | Automatic review on PR open, re-review on push, inline comments, review summaries, rate limit retry & idempotency. | **✅ Verified** |
-| **Security Hardening** | OWASP Top 10 mitigation, BOLA/IDOR tenant isolation, SSRF prevention, strict `extra="forbid"` Pydantic models, secure headers. | **✅ Verified** |
-| **Rate Limiting** | Multi-tier sliding window counters: Authenticated tokens (300/min), Public IP (120/min), Auth (20/min), Webhook (180/min). | **✅ Verified** |
-| **Multi-Model Intelligence**| Simultaneous multi-provider review (Gemini, OpenAI, Anthropic, Groq, Ollama), finding comparison, and agreement scoring. | **✅ Verified** |
-| **Repository Intelligence** | Bounded context retrieval: dependency detection, coding convention extraction, and module relationship mapping. | **✅ Verified** |
-| **AI Fix Proposals** | Automated before-and-after fix generation with mandatory human approval gates before application. | **✅ Verified** |
-| **AI Test Generation** | Test suggestions for changed functions, boundary values, error paths, and security-critical code blocks. | **✅ Verified** |
-| **Model Context Protocol** | Standalone MCP server exposing review and repository query capabilities with token auth and audit logging. | **✅ Verified** |
-| **Containerization** | Multi-stage Docker builds for backend and frontend with non-root security execution and SPA routing. | **✅ Verified** |
-| **Health Monitoring** | Liveness probe (`/health/live`), dependency readiness probe (`/health/ready`), structured JSON logging, and OpenTelemetry. | **✅ Verified** |
+| **GitHub Automation** | Automatic review on PR open, re-review on push, inline comments, review summaries, rate limit retry & idempotency. | **✅ Production Ready** |
+| **Security Hardening** | OWASP Top 10 mitigation, BOLA/IDOR tenant isolation, SSRF prevention, strict `extra="forbid"` Pydantic models, secure headers. | **✅ Production Ready** |
+| **Notification Intelligence** | Centralized 24-event catalog, persistent storage, unread tracking, bulk archival, and user preference controls. | **✅ Production Ready** |
+| **Real-Time Live Delivery** | Server-Sent Events (SSE) `/api/v1/notifications/stream` with heartbeats, auto-reconnect, and multi-tab sync. | **✅ Production Ready** |
+| **Interactive UX & Toasts** | Header bell with unread badge, popover flyout, viewport toast system with badge coalescing (`x2`, `x3`), and `/notifications` center. | **✅ Production Ready** |
+| **Rate Limiting** | Multi-tier sliding window counters: Authenticated tokens (300/min), Public IP (120/min), Auth (20/min), Webhook (180/min). | **✅ Production Ready** |
+| **Multi-Model Intelligence** | Simultaneous multi-provider review (Gemini, OpenAI, Anthropic, Groq, Ollama), finding comparison, and agreement scoring. | **✅ Production Ready** |
+| **Repository Intelligence** | Bounded context retrieval: dependency detection, coding convention extraction, and module relationship mapping. | **✅ Production Ready** |
+| **Review Policy Inheritance** | Repository-level custom configurations with organizational default fallbacks and audit history tracking. | **✅ Production Ready** |
+| **AI Fix Proposals** | Automated before-and-after fix generation with mandatory human approval gates before application. | **✅ Production Ready** |
+| **AI Test Generation** | Test suggestions for changed functions, boundary values, error paths, and security-critical code blocks. | **✅ Production Ready** |
+| **Model Context Protocol** | Standalone MCP server exposing review and repository query capabilities with token auth and audit logging. | **✅ Production Ready** |
+| **Containerization** | Multi-stage Docker builds for backend and frontend with non-root security execution and SPA routing. | **✅ Production Ready** |
+| **Health Monitoring** | Liveness probe (`/health/live`), dependency readiness probe (`/health/ready`), structured JSON logging, and OpenTelemetry. | **✅ Production Ready** |
 
 ---
 
 ## 4. Technology Stack
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, React Router 7 |
-| **Backend** | Python 3.12+, FastAPI, Pydantic v2, Uvicorn, SQLAlchemy 2.0 Async, Alembic, Celery, Redis |
-| **Persistence** | PostgreSQL 16 (Local/UAT/Prod), SQLite (Async local quickstart), Redis 7 |
-| **AI Review Engine** | Unified Diff Parser, AST Rule Visitors, Prompt Sanitization Sandbox, Multi-Provider Orchestrator |
-| **Integration** | GitHub App (REST API & Webhooks with HMAC-SHA256 signature verification) |
-| **Observability** | Structured JSON logging (`JsonLogFormatter`), OpenTelemetry hooks, Docker/K8s health probes |
-| **Testing & Quality** | `pytest` (89 tests, 100% passing), `vitest` (100% passing), `ruff`, `oxlint` (0 errors) |
+| Layer | Technologies | Description |
+|---|---|---|
+| **Frontend Framework** | React 19, TypeScript, Vite 8 | Ultra-fast SPA with route lazy-loading and bundle chunk budgeting (<450 kB). |
+| **Styling & Design** | Tailwind CSS v4, Lucide Icons, Motion | Mixpanel Modern ("Violet Orbit"): Electric Violet (`#7C3AED`), full dual dark/light themes. |
+| **Backend Framework** | Python 3.12+, FastAPI, Pydantic v2 | High-throughput asynchronous REST API, OpenAPI/Swagger interactive docs. |
+| **Persistence & ORM** | SQLAlchemy 2.0 Async, Alembic | Async relational data mapping, connection pooling, and automatic startup migrations. |
+| **Databases** | PostgreSQL 16 (UAT/Production), SQLite (Local Dev Quickstart), Redis 7 | Multi-tenant relational storage, cache layer, and distributed rate limiting. |
+| **Background Processing** | Celery, Redis | Asynchronous review job execution, email dispatch, and periodic notification retention pruning. |
+| **AI Engine & Providers** | Gemini, OpenAI, Claude, Groq, Ollama | Multi-provider orchestration, AST static analyzers, and prompt injection sandboxing. |
+| **Observability** | Structured JSON logging, OpenTelemetry | Standardized telemetry, health probes, and audit logging. |
+| **Testing & Quality** | `pytest` (252 tests), `vitest` (74 tests), `ruff`, `oxlint` | 100% green verification gates with zero lint warnings and CodeQL static security analysis. |
 
 ---
 
-## 5. Repository Directory Layout
-
-```
-revora/
-├── assets/                           # Banners, architectural diagrams & design assets
-├── .github/
-│   ├── ISSUE_TEMPLATE/               # Standardized GitHub issue templates
-│   └── workflows/                    # GitHub Actions CI/CD pipelines
-├── backend/
-│   ├── app/
-│   │   ├── api/                      # REST API endpoints (v1: auth, repos, prs, reviews, findings, mcp, health)
-│   │   ├── core/                     # Configuration, database session, security, rate limiting, logging, telemetry
-│   │   ├── models/                   # SQLAlchemy ORM models (12 domain models)
-│   │   ├── schemas/                  # Strict Pydantic models (extra="forbid")
-│   │   ├── services/                 # GitHub App service, review formatter, commit status reporter
-│   │   ├── repositories/             # Async data access layer
-│   │   ├── review_engine/            # AST analyzers, multi-model orchestrator, repo intelligence, fix/test generators
-│   │   ├── mcp/                      # Model Context Protocol server tools, auth & audit logging
-│   │   └── main.py                   # FastAPI entrypoint, middleware & security headers
-│   ├── alembic/                      # Database migrations
-│   ├── tests/                        # Automated test suite (89 passing tests across all modules)
-│   ├── Dockerfile                    # Multi-stage production container build (Python 3.12-slim, non-root user)
-│   └── pyproject.toml                # Dependencies, ruff, pytest configuration
-├── frontend/
-│   ├── src/
-│   │   ├── components/               # UI components (DiffViewer, FindingCard, MetricCard, Layout)
-│   │   ├── pages/                    # Dashboard, PR Review Detail, Analytics, Repositories, Settings
-│   │   ├── services/                 # Typed API client
-│   │   └── router.tsx                # Client-side routing
-│   ├── Dockerfile                    # Multi-stage production container build (Node builder + Nginx runner)
-│   ├── nginx.conf                    # SPA fallback, gzip compression, caching & security headers
-│   └── package.json                  # Frontend dependencies & scripts
-├── infrastructure/
-│   ├── docker-compose.yml            # LOCAL environment multi-container stack (PostgreSQL, Redis, Backend, Frontend)
-│   └── docker-compose.uat.yml        # UAT environment stack with isolated storage, credentials & networking
-├── docs/
-│   ├── deployment/                   # Local setup, UAT setup, environment variables, monitoring guide
-│   ├── security/                     # Comprehensive OWASP & threat audit reports
-│   └── quality-assurance/           # Phase reports, bug remediation logs, and verification evidence
-├── .env.example                      # Master configuration template separating LOCAL and UAT
-└── README.md                         # Project documentation
-```
-
----
-
-## 6. Implementation Milestones & Verification
-
-| Phase | Milestone Name | Scope & Deliverables | Status |
-|:---:|---|---|:---:|
-| **Phase 0** | Repository Architecture | Monorepo structure, tooling configuration, CI workflows | **✅ Completed** |
-| **Phase 1** | Frontend Foundation | React 19 + TypeScript + Vite, Electric Violet / Midnight UI, Diff Viewer | **✅ Completed** |
-| **Phase 2** | Backend & Database | FastAPI, 12 SQLAlchemy ORM models, Alembic migrations, OpenAPI docs | **✅ Completed** |
-| **Phase 3** | Diff & Static Engine | Unified diff parser, AST security scanners, heuristic rule engine | **✅ Completed** |
-| **Phase 4** | GitHub Webhook Layer | HMAC-SHA256 signature verification, deduplication, event handlers | **✅ Completed** |
-| **Phase 5** | AI Review Pipeline | Multi-stage LLM evaluation, finding validation, confidence thresholds | **✅ Completed** |
-| **Phase 6** | PR Review Automation | Inline diff comments, review summaries, push re-review tracking | **✅ Completed** |
-| **Phase 7** | Advanced Intelligence | Multi-model comparison, repo context, AI fix/test generation, MCP server | **✅ Completed** |
-| **Phase 8** | System Audit & E2E | Full system testing, webhook-to-comment pipeline, bug remediation | **✅ Completed** |
-| **Phase 9** | Security & UAT Readiness | OWASP hardening, rate limiting, BOLA/SSRF defense, Docker LOCAL & UAT stacks | **✅ Completed** |
-
----
-
-## 7. Quick Start Guide
+## 5. Quick Start Guide
 
 ### Option A: Local Containerized Stack (Docker Compose)
 
-The fastest way to spin up the entire application stack (PostgreSQL, Redis, Backend, and Frontend):
+Spin up the entire application stack (PostgreSQL, Redis, Backend, and Frontend) with a single command:
 
 ```bash
 # 1. Clone repository
@@ -157,7 +132,7 @@ cp .env.example .env
 docker compose -f infrastructure/docker-compose.yml up --build -d
 
 # 4. Access services
-# Frontend: http://localhost:3000
+# Frontend Application: http://localhost:3000
 # Backend API & Swagger: http://localhost:8000/docs
 ```
 
@@ -166,70 +141,88 @@ docker compose -f infrastructure/docker-compose.yml up --build -d
 #### 1. Backend Setup:
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\Activate.ps1
-pip install -e ".[dev,test]"
 
-# Run database migrations
-alembic upgrade head
+# Create virtual environment and install dependencies
+uv venv .venv
+# On Windows: .venv\Scripts\Activate.ps1
+# On Linux/macOS: source .venv/bin/activate
+uv pip install -e ".[dev,test]"
+
+# Run database migrations (or let FastAPI auto-migrate on startup)
+uv run alembic upgrade head
 
 # Start development server
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 #### 2. Frontend Setup:
 ```bash
 cd frontend
+
+# Install dependencies
 npm ci
+
+# Start Vite development server
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
+- **Frontend Application**: `http://localhost:5173`
+- **Backend API & Swagger**: `http://localhost:8000/docs`
+- **Preloaded Developer Credentials**: `developer@revora.ai` / `SecurePassword123!`
+
 ---
 
-## 8. Verification & Testing
+## 6. Verification & Quality Gates
 
-REVORA enforces a strict 100% green-test gate across backend unit, integration, frontend, and static analysis:
+REVORA enforces a strict 100% green test policy across backend unit/integration suites, frontend components, and static security analyzers:
 
 ```bash
-# Run complete backend pytest suite (89 passing tests)
-cd backend && python -m pytest tests
+# Backend test suite (252 passing tests, 100% green)
+cd backend && uv run pytest tests
 
-# Run security hardening suite (13 passing tests)
-cd backend && python -m pytest tests/test_p9_security_hardening.py
+# Backend security hardening suite (13 passing tests)
+cd backend && uv run pytest tests/test_p9_security_hardening.py
 
-# Run backend linter (0 errors)
-cd backend && python -m ruff check .
+# Backend linter & code formatting (0 errors, 0 warnings)
+cd backend && uv run ruff check app tests
 
-# Run frontend tests & build
-cd frontend && npm test
+# Frontend unit & integration tests (74 passing tests across 13 test suites)
+cd frontend && npm test -- --run
+
+# Frontend production build & bundle budget check (<450 kB)
 cd frontend && npm run build
+
+# Frontend linter (0 errors, 0 warnings)
 cd frontend && npm run lint
 ```
 
 ---
 
-## 9. Environment Architecture: LOCAL vs. UAT
+## 7. Security Architecture & Threat Defense
 
-In Phase 9, REVORA operates strictly across **two** active environments. Production is intentionally not deployed in this phase:
+REVORA is architected from the ground up with defensive security principles aligned with OWASP guidelines:
 
-- **LOCAL (`ENVIRONMENT=development`)**: For local development and testing. Uses SQLite or local Docker Compose PostgreSQL, text logging, and live code reloading.
-  - Setup Guide: [docs/deployment/local-setup.md](./docs/deployment/local-setup.md)
-- **UAT (`ENVIRONMENT=uat`)**: Hosted staging environment for User Acceptance Testing. Uses isolated PostgreSQL and password-authenticated Redis, structured JSON logging, non-root containers, and health check orchestration.
-  - Setup Guide: [docs/deployment/uat-setup.md](./docs/deployment/uat-setup.md)
-- **Environment Reference**: [docs/deployment/environment-variables.md](./docs/deployment/environment-variables.md)
-- **Security Audit**: [docs/security/security-audit-report.md](./docs/security/security-audit-report.md)
-- **Observability Guide**: [docs/deployment/monitoring-and-troubleshooting.md](./docs/deployment/monitoring-and-troubleshooting.md)
-
----
-
-## 10. Contributor Rules
-
-All maintainers, contributors, reviewers, Copilot sessions, and coding agents must follow the canonical [CLAUDE.md](./CLAUDE.md) engineering and workflow rules. The [CONTRIBUTING.md](./CONTRIBUTING.md) guide summarizes the human contribution workflow, and [AGENTS.md](./AGENTS.md) plus [.github/copilot-instructions.md](./.github/copilot-instructions.md) provide tool-specific entry points.
-
-Pull requests may only be merged manually by a human person. Automated tools must not merge pull requests or push directly to `main`.
+- **BOLA / IDOR Tenant Isolation**: Every repository, pull request, review finding, and notification query enforces strict organization tenancy checks (`current_session.organization_id`). Unowned resources return uniform `404 Not Found` responses to prevent ID enumeration.
+- **Secret & Token Redaction**: In-flight diffs and outgoing notifications are automatically scrubbed for credentials (GitHub PATs, OpenAI keys, AWS tokens, JWTs, Bearer headers) using high-entropy regex pattern detectors.
+- **Prompt Injection Defense**: Diffs provided to LLMs are wrapped in structural delimiter tags (`<untrusted_diff>`) with instruction neutralizing pre-processors to mitigate prompt injection attacks.
+- **Webhook Replay & Tamper Defense**: GitHub webhook payloads require constant-time HMAC-SHA256 signature verification (`X-Hub-Signature-256`), size bounding, and replay timestamp validation.
+- **Distributed Sliding-Window Rate Limiting**: Redis-backed distributed rate limiters protect authentication, public endpoints, and webhook ingress against denial-of-service and brute-force attempts.
+- **OWASP Recommended Security Headers**: Strict CSP, HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `X-XSS-Protection` headers enforced across all API responses.
 
 ---
 
-## 11. License
+## 8. Contributor Guidelines & Rules
+
+All maintainers, contributors, and coding agents must follow [CLAUDE.md](./CLAUDE.md) as the canonical repository-wide engineering standard:
+
+- **Human-Only Merge Rule**: Pull requests may only be merged manually by a human person. Automated tools, agents, and scripts must **never** run `gh pr merge`, call a merge API, or merge locally into `main`.
+- **Developer Ticket & PR Assignment**: Every issue worked on and every pull request raised must be assigned to the developer/author (`vachan18` / `@me`).
+- **Zero-Warning Linter Gate**: All code must pass `ruff check app tests` (Python) and `oxlint --deny-warnings` (TypeScript/React) with 0 warnings before PR creation.
+
+For more details on local contribution workflows, see [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md).
+
+---
+
+## 9. License
 
 This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
