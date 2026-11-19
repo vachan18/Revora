@@ -68,24 +68,22 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await page.click('button[type="submit"]')
 
     // Verify successful redirection to dashboard
-    await expect(page).toHaveURL(/\/(dashboard)?/)
+    await expect(page).toHaveURL(/\/dashboard/)
 
     // Check localStorage token persistence
-    const token = await page.evaluate(() => localStorage.getItem('revora_token'))
-    expect(token).toBeTruthy()
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('revora_token'))).toBe('backend-issued-access-token')
 
     // Test session persistence upon reload
     await page.reload()
-    await expect(page).toHaveURL(/\/(dashboard)?/)
+    await expect(page).toHaveURL(/\/dashboard/)
 
     // Perform Logout
-    const logoutBtn = page.locator('button:has-text("Sign Out"), button:has-text("Logout"), [aria-label="Logout"]')
-    if (await logoutBtn.isVisible()) {
-      await logoutBtn.click()
-      await expect(page).toHaveURL(/\/login/)
-      const clearedToken = await page.evaluate(() => localStorage.getItem('revora_token'))
-      expect(clearedToken).toBeNull()
-    }
+    await page.goto('/settings')
+    const logoutBtn = page.locator('button:has-text("Sign Out"), button:has-text("Logout"), [aria-label="Logout"]').first()
+    await expect(logoutBtn).toBeVisible()
+    await logoutBtn.click()
+    await expect(page).toHaveURL(/\/login/)
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('revora_token'))).toBeNull()
   })
 
   test('Auth Universe split-screen displays brand cosmos and interactive remediation preview', async ({ page }) => {
