@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
+uv.lock
 # Python virtualenv / build
 /build/
 /develop-eggs/
