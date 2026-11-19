@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { lightTheme, darkTheme, themeTokens, severity, reviewStatus, dataVizPalette, typography, rounded, spacing } from '../lib/tokens'
+import { lightTheme, darkTheme, themeTokens, severity, reviewStatus, prStatus, dataVizPalette, typography, rounded, spacing } from '../lib/tokens'
 
 describe('REVORA Unified Design System (Violet Orbit 1.0)', () => {
   beforeEach(() => {
@@ -92,6 +92,26 @@ describe('REVORA Unified Design System (Violet Orbit 1.0)', () => {
         expect(item.darkBg).toBeDefined()
         expect(item.darkText).toBeDefined()
       }
+    })
+
+    it('strictly follows GitHub PR lifecycle colors (Green=Open, Red=Closed, Purple=Merged)', () => {
+      // Open PR -> Green
+      expect(prStatus.open.color).toBe('#16845B')
+      expect(prStatus.open.label).toBe('Open')
+      expect(prStatus.open.bg).toBe('#E8F7F0')
+      expect(prStatus.open.darkText).toBe('#55C99A')
+
+      // Closed PR -> Red
+      expect(prStatus.closed.color).toBe('#C62845')
+      expect(prStatus.closed.label).toBe('Closed')
+      expect(prStatus.closed.bg).toBe('#FDECEF')
+      expect(prStatus.closed.darkText).toBe('#FF647C')
+
+      // Merged PR -> Purple
+      expect(prStatus.merged.color).toBe('#8B5CF6')
+      expect(prStatus.merged.label).toBe('Merged')
+      expect(prStatus.merged.bg).toBe('#F2F0FF')
+      expect(prStatus.merged.darkText).toBe('#A78BFA')
     })
   })
 

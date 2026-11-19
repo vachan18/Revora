@@ -351,7 +351,7 @@ export const DashboardPage: React.FC = () => {
                           >
                             {pr.title}
                           </Link>
-                          <StatusBadge status={latestRun ? latestRun.status : pr.state} />
+                          <StatusBadge status={pr.state} />
                         </div>
                         <div className="flex items-center gap-3 text-xs text-ink-secondary flex-wrap">
                           <span className="font-medium">{pr.repository.full_name}</span>
