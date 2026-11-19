@@ -160,6 +160,21 @@ class WebhookService:
         await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
 
         try:
+            # Enforce per-repository and per-organization rate limits (Issue #108)
+            repo_data = payload.get("repository")
+            if isinstance(repo_data, dict):
+                repo_identifier = str(repo_data.get("id") or repo_data.get("full_name") or "")
+                if repo_identifier:
+                    from app.core.rate_limiter import check_repository_rate_limit
+                    check_repository_rate_limit(repo_identifier)
+
+            org_data = payload.get("organization")
+            if isinstance(org_data, dict):
+                org_identifier = str(org_data.get("id") or org_data.get("login") or "")
+                if org_identifier:
+                    from app.core.rate_limiter import check_account_rate_limit
+                    check_account_rate_limit(org_identifier)
+
             result = await self._route_event(event_type, action, payload)
             await self.update_delivery_status(delivery_id, "processed")
             return {

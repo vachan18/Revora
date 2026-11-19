@@ -49,6 +49,48 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
         }),
       })
     })
+    await page.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'user-1',
+          github_id: 1,
+          username: 'developer',
+          email: 'developer@revora.ai',
+          avatar_url: 'https://github.com/developer.png',
+          display_name: 'Revora Engineer',
+        }),
+      })
+    })
+    await page.route('**/api/v1/analytics/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({}),
+      })
+    })
+    await page.route('**/api/v1/pull-requests**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+    await page.route('**/api/v1/repositories**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+    await page.route('**/api/v1/reviews**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
     await page.route('**/api/v1/auth/logout', async (route) => {
       await route.fulfill({
         status: 200,
