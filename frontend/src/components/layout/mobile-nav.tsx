@@ -17,6 +17,16 @@ import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
+import { hasRequiredRole, type UserRole } from '@/types'
+
+interface NavItem {
+  label: string
+  to: string
+  icon: React.ReactNode
+  badge?: string
+  end?: boolean
+  roles?: UserRole[]
+}
 
 interface MobileNavProps {
   open: boolean
@@ -29,7 +39,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
   const totalThreats = criticalCount + highCount
   if (!open) return null
 
-  const navItems = [
+  const navItems: NavItem[] = [
     { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
     { label: 'Repositories', to: '/repositories', icon: <GitBranch className="w-4 h-4" /> },
     { label: 'Pull Requests', to: '/pull-requests', icon: <GitPullRequest className="w-4 h-4" /> },
@@ -41,9 +51,14 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
     },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },
-    { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" /> },
-    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true },
+    { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" />, roles: ['admin'] },
+    { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true, roles: ['admin', 'member'] },
   ]
+
+  const filteredNavItems = navItems.filter((item) => {
+    if (!item.roles) return true
+    return hasRequiredRole(user.role, item.roles)
+  })
 
   return (
     <div className="fixed inset-0 z-50 md:hidden flex">
@@ -70,7 +85,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
           </div>
 
           <nav className="mt-4 space-y-1">
-            {navItems.map((item) => (
+            {filteredNavItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

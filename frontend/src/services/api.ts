@@ -100,33 +100,37 @@ class ApiClient {
     return url
   }
 
-  private isRefreshing = false
+  private refreshPromise: Promise<boolean> | null = null
 
   private async refreshSession(): Promise<boolean> {
-    if (this.isRefreshing) return false
-    this.isRefreshing = true
-    try {
-      const url = this.buildUrl('/auth/refresh')
-      const response = await fetch(url.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({}),
-      })
-      if (!response.ok) {
-        return false
-      }
-      const data: AuthTokenResponse = await response.json()
-      if (data.access_token) {
-        this.setToken(data.access_token)
-        return true
-      }
-      return false
-    } catch {
-      return false
-    } finally {
-      this.isRefreshing = false
+    if (this.refreshPromise) {
+      return this.refreshPromise
     }
+    this.refreshPromise = (async () => {
+      try {
+        const url = this.buildUrl('/auth/refresh')
+        const response = await fetch(url.toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({}),
+        })
+        if (!response.ok) {
+          return false
+        }
+        const data: AuthTokenResponse = await response.json()
+        if (data.access_token) {
+          this.setToken(data.access_token)
+          return true
+        }
+        return false
+      } catch {
+        return false
+      } finally {
+        this.refreshPromise = null
+      }
+    })()
+    return this.refreshPromise
   }
 
   private async handleResponse<T>(
@@ -134,7 +138,7 @@ class ApiClient {
     retryFn?: () => Promise<Response>,
   ): Promise<T> {
     if (!response.ok) {
-      if (response.status === 401 && retryFn && !this.isRefreshing) {
+      if (response.status === 401 && retryFn) {
         const refreshed = await this.refreshSession()
         if (refreshed) {
           const retriedResponse = await retryFn()
@@ -144,12 +148,23 @@ class ApiClient {
           }
         }
       }
+
       if (response.status === 401) {
         this.clearToken()
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('revora:unauthorized'))
         }
+      } else if (response.status === 403) {
+        // Acceptance criterion: 403 responses do not incorrectly clear a valid session.
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('revora:forbidden', {
+              detail: { status_code: 403, statusText: response.statusText },
+            }),
+          )
+        }
       }
+
       const error: ApiError = await response.json().catch(() => ({
         detail: response.statusText,
         status_code: response.status,

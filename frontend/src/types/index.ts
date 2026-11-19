@@ -3,7 +3,23 @@
  * Core entity types matching backend schema from docs/ARCHITECTURE.md
  */
 
-// ─── User ───────────────────────────────────────────────────────────────────
+// ─── User & Roles ────────────────────────────────────────────────────────────
+
+export type UserRole = 'admin' | 'member' | 'viewer'
+
+export interface UserSession {
+  user_id: string
+  email: string
+  role: UserRole
+  organization_id?: string | null
+}
+
+export function hasRequiredRole(userRole: string | undefined, allowedRoles?: (UserRole | string)[]): boolean {
+  if (!allowedRoles || allowedRoles.length === 0) return true
+  if (!userRole) return false
+  if (userRole === 'admin') return true
+  return allowedRoles.includes(userRole)
+}
 
 export interface User {
   id: string
@@ -12,6 +28,7 @@ export interface User {
   email: string
   avatar_url: string
   display_name: string
+  role?: UserRole
   created_at: string
   updated_at: string
 }

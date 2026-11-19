@@ -63,13 +63,25 @@ export const router = createBrowserRouter([
             path: '/reviews',
             element: <ReviewsPage />,
           },
+          // Role-restricted: Member & Admin can access general settings; Viewers are restricted
           {
-            path: '/settings/ai',
-            element: <AISettingsPage />,
+            element: <ProtectedRoute allowedRoles={['admin', 'member']} />,
+            children: [
+              {
+                path: '/settings',
+                element: <SettingsPage />,
+              },
+            ],
           },
+          // Role-restricted: Only Admins can access AI Provider settings & API keys
           {
-            path: '/settings',
-            element: <SettingsPage />,
+            element: <ProtectedRoute allowedRoles={['admin']} />,
+            children: [
+              {
+                path: '/settings/ai',
+                element: <AISettingsPage />,
+              },
+            ],
           },
         ],
       },

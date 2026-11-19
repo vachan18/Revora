@@ -135,4 +135,80 @@ describe('ApiClient Unit Tests', () => {
       }),
     )
   })
+
+  it('handles HTTP 403 Forbidden without clearing the stored token or dispatching unauthorized event', async () => {
+    apiClient.setToken('valid-member-token')
+    const unauthorizedListener = vi.fn()
+    const forbiddenListener = vi.fn()
+    window.addEventListener('revora:unauthorized', unauthorizedListener)
+    window.addEventListener('revora:forbidden', forbiddenListener)
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+      json: async () => ({ detail: 'Requires one of roles: [admin]', status_code: 403, error_code: 'FORBIDDEN' }),
+    })
+    globalThis.fetch = mockFetch
+
+    await expect(apiClient.get('/settings/ai')).rejects.toThrow(ApiClientError)
+
+    // Token must NOT be cleared on 403
+    expect(apiClient.getToken()).toBe('valid-member-token')
+    // revora:unauthorized must NOT be called on 403
+    expect(unauthorizedListener).not.toHaveBeenCalled()
+    // revora:forbidden must be dispatched
+    expect(forbiddenListener).toHaveBeenCalledTimes(1)
+
+    window.removeEventListener('revora:unauthorized', unauthorizedListener)
+    window.removeEventListener('revora:forbidden', forbiddenListener)
+  })
+
+  it('coalesces concurrent 401 token refresh requests into a single refresh execution', async () => {
+    apiClient.setToken('expired-access-token')
+
+    let refreshCallCount = 0
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/auth/refresh')) {
+        refreshCallCount++
+        await new Promise((r) => setTimeout(r, 20))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            access_token: 'brand-new-refreshed-token',
+            expires_in_seconds: 3600,
+          }),
+        }
+      }
+      // If using old token, return 401; if new token, return 200
+      const authHeader = mockFetch.mock.calls[mockFetch.mock.calls.length - 1]?.[1]?.headers?.['Authorization']
+      if (authHeader === 'Bearer brand-new-refreshed-token') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: 'success' }),
+        }
+      }
+      return {
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        json: async () => ({ detail: 'Token expired', status_code: 401 }),
+      }
+    })
+    globalThis.fetch = mockFetch
+
+    // Fire 2 concurrent requests that initially hit 401
+    const [res1, res2] = await Promise.all([
+      apiClient.get<{ data: string }>('/repositories'),
+      apiClient.get<{ data: string }>('/pull-requests'),
+    ])
+
+    expect(res1.data).toBe('success')
+    expect(res2.data).toBe('success')
+    // refresh must have only been called once despite multiple concurrent 401s
+    expect(refreshCallCount).toBe(1)
+    expect(apiClient.getToken()).toBe('brand-new-refreshed-token')
+  })
 })

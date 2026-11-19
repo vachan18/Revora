@@ -25,6 +25,14 @@ import {
   FEATURE_PILLARS,
 } from './auth-data'
 
+function getSafeDestination(stateFrom?: string | null, queryFrom?: string | null): string {
+  const candidate = stateFrom || queryFrom
+  if (candidate && candidate.startsWith('/') && !candidate.startsWith('//')) {
+    return candidate
+  }
+  return '/dashboard'
+}
+
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
@@ -67,8 +75,10 @@ export const AuthPage: React.FC = () => {
               window.history.replaceState({}, document.title, window.location.pathname)
             }
             setTimeout(() => {
-              const destination =
-                (location.state as { from?: string } | null)?.from || '/dashboard'
+              const destination = getSafeDestination(
+                (location.state as { from?: string } | null)?.from,
+                searchParams.get('from'),
+              )
               navigate(destination, { replace: true })
             }, 500)
           }
@@ -90,8 +100,10 @@ export const AuthPage: React.FC = () => {
         window.history.replaceState({}, document.title, window.location.pathname)
       }
       setTimeout(() => {
-        const destination =
-          (location.state as { from?: string } | null)?.from || '/dashboard'
+        const destination = getSafeDestination(
+          (location.state as { from?: string } | null)?.from,
+          searchParams.get('from'),
+        )
         navigate(destination, { replace: true })
       }, 700)
     }
@@ -132,8 +144,10 @@ export const AuthPage: React.FC = () => {
 
       apiClient.setToken(result.access_token)
       setAuthSuccess(true)
-      const destination =
-        (location.state as { from?: string } | null)?.from || '/dashboard'
+      const destination = getSafeDestination(
+        (location.state as { from?: string } | null)?.from,
+        searchParams.get('from'),
+      )
       setTimeout(() => {
         navigate(destination, { replace: true })
       }, 400)

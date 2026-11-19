@@ -217,4 +217,146 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page.getByText('Welcome back')).toBeVisible()
   })
+
+  test('Preserves intended deep-link route after anonymous login', async ({ page }) => {
+    await page.route('**/api/v1/auth/login', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          access_token: 'redirect-test-token',
+          token_type: 'bearer',
+          expires_in_seconds: 3600,
+          user_id: 'user-1',
+          email: 'developer@revora.ai',
+          role: 'member',
+        }),
+      })
+    })
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user_id: 'user-1',
+          email: 'developer@revora.ai',
+          role: 'member',
+        }),
+      })
+    })
+    await page.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'user-1',
+          github_id: 1,
+          username: 'developer',
+          email: 'developer@revora.ai',
+          avatar_url: 'https://github.com/developer.png',
+          display_name: 'Revora Engineer',
+          role: 'member',
+        }),
+      })
+    })
+    await page.route('**/api/v1/repositories**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+
+    // 1. Anonymous user attempts to visit /repositories
+    await page.goto('/repositories')
+    await expect(page).toHaveURL(/\/login\?from=%2Frepositories/)
+
+    // 2. Authenticate
+    await page.fill('input[type="email"]', 'developer@revora.ai')
+    await page.fill('input[type="password"]', 'SecurePassword123!')
+    await page.click('button[type="submit"]')
+
+    // 3. User should be redirected to the intended route (/repositories), not /dashboard
+    await expect(page).toHaveURL(/\/repositories/)
+  })
+
+  test('Role-restricted pages fail closed with 403 ForbiddenState without clearing session', async ({ page }) => {
+    // Inject active viewer session
+    await page.addInitScript(() => {
+      localStorage.setItem('revora_token', 'active-viewer-token')
+    })
+
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user_id: 'viewer-1',
+          email: 'viewer@revora.ai',
+          role: 'viewer',
+        }),
+      })
+    })
+    await page.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'viewer-1',
+          github_id: 2,
+          username: 'viewer',
+          email: 'viewer@revora.ai',
+          avatar_url: 'https://github.com/viewer.png',
+          display_name: 'Revora Viewer',
+          role: 'viewer',
+        }),
+      })
+    })
+    await page.route('**/api/v1/analytics/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({}),
+      })
+    })
+    await page.route('**/api/v1/pull-requests**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+    await page.route('**/api/v1/repositories**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+    await page.route('**/api/v1/reviews**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0 }),
+      })
+    })
+
+    // Navigate to admin-only route (/settings/ai)
+    await page.goto('/settings/ai')
+
+    // Verify 403 ForbiddenState renders
+    const forbidden = page.locator('[data-testid="forbidden-state"]')
+    await expect(forbidden).toBeVisible()
+    await expect(page.getByText('HTTP 403 Forbidden')).toBeVisible()
+    await expect(page.getByText('Access Restricted (403)')).toBeVisible()
+
+    // Assert that token is NOT cleared on 403
+    const token = await page.evaluate(() => localStorage.getItem('revora_token'))
+    expect(token).toBe('active-viewer-token')
+
+    // Click "Dashboard" in ForbiddenState to navigate back safely
+    await forbidden.getByRole('button', { name: 'Dashboard' }).click()
+    await expect(page).toHaveURL(/\/dashboard/)
+    await expect(page.locator('[data-testid="forbidden-state"]')).not.toBeVisible()
+  })
 })
