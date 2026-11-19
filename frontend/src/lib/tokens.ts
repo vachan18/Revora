@@ -417,6 +417,47 @@ export const reviewStatus = {
 
 export type ReviewStatus = keyof typeof reviewStatus
 
+/**
+ * GitHub Pull Request Lifecycle Colors (GitHub Standard):
+ * - Open PR: Green
+ * - Closed PR: Red
+ * - Merged PR: Purple
+ */
+export const prStatus = {
+  open: {
+    color: '#16845B',
+    label: 'Open',
+    bg: '#E8F7F0',
+    text: '#16845B',
+    border: '#A7F3D0',
+    darkBg: 'rgba(85, 201, 154, 0.15)',
+    darkText: '#55C99A',
+    darkBorder: 'rgba(85, 201, 154, 0.3)',
+  },
+  closed: {
+    color: '#C62845',
+    label: 'Closed',
+    bg: '#FDECEF',
+    text: '#C62845',
+    border: '#FECDD3',
+    darkBg: 'rgba(255, 100, 124, 0.15)',
+    darkText: '#FF647C',
+    darkBorder: 'rgba(255, 100, 124, 0.3)',
+  },
+  merged: {
+    color: '#8B5CF6',
+    label: 'Merged',
+    bg: '#F2F0FF',
+    text: '#7C3AED',
+    border: '#DDD6FE',
+    darkBg: 'rgba(167, 139, 250, 0.15)',
+    darkText: '#A78BFA',
+    darkBorder: 'rgba(167, 139, 250, 0.3)',
+  },
+} as const
+
+export type PRStatus = keyof typeof prStatus
+
 export const dataVizPalette = {
   brandViolet: '#8B5CF6',
   indigo: '#6366F1',

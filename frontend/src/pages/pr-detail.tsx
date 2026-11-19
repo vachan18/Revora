@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   GitBranch,
+  GitPullRequest,
+  GitMerge,
+  GitPullRequestClosed,
   ArrowLeft,
   Sparkles,
   ExternalLink,
@@ -259,13 +262,16 @@ export const PRDetailPage: React.FC = () => {
                 #{pr.number}
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{pr.title}</h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize border ${
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize border ${
                 pr.state === 'open'
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                   : pr.state === 'merged'
-                  ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                  : 'bg-slate-500/10 text-slate-400 border-slate-500/20'
+                  ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
               }`}>
+                {pr.state === 'open' && <GitPullRequest className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />}
+                {pr.state === 'merged' && <GitMerge className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400" />}
+                {pr.state === 'closed' && <GitPullRequestClosed className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />}
                 {pr.state}
               </span>
               {isStreaming ? (
