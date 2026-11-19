@@ -111,10 +111,16 @@ class Settings(BaseSettings):
     # JWT Refresh & Expiry
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
+    # Auth & Cookie Security (Issue #102)
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"
+    COOKIE_DOMAIN: Optional[str] = None
+
     @model_validator(mode="after")
     def validate_environment_security(self) -> "Settings":
         env = self.ENVIRONMENT.lower()
         if env in ("uat", "staging", "prod", "production"):
+            self.COOKIE_SECURE = True
             if self.SECRET_KEY in INSECURE_DEFAULT_SECRET_KEYS or len(self.SECRET_KEY) < 32:
                 raise ValueError(
                     f"CRITICAL SECURITY FAILURE: Insecure or weak SECRET_KEY configured in '{env}' environment. "

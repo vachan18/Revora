@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import ipaddress
-import time
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Dict, Optional
@@ -12,10 +11,12 @@ from uuid import uuid4
 import bcrypt
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
+from fastapi import Response
 from jwt.exceptions import PyJWTError as JWTError
 
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
+from app.core.token_manager import token_manager
 
 
 class Role(str, Enum):
@@ -89,6 +90,7 @@ def create_access_token(
     organization_id: Optional[str] = None,
     expires_delta: Optional[timedelta] = None,
     email: Optional[str] = None,
+    family_id: Optional[str] = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     if expires_delta:
@@ -108,6 +110,8 @@ def create_access_token(
         to_encode["email"] = email
     if organization_id:
         to_encode["org_id"] = str(organization_id)
+    if family_id:
+        to_encode["family_id"] = str(family_id)
 
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
@@ -117,15 +121,21 @@ def create_refresh_token(
     role: str = Role.MEMBER,
     organization_id: Optional[str] = None,
     email: Optional[str] = None,
+    family_id: Optional[str] = None,
+    jti: Optional[str] = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+    token_family = str(family_id or uuid4())
+    token_jti = str(jti or uuid4())
+
     to_encode: Dict[str, Any] = {
         "sub": str(subject),
         "role": role,
         "exp": expire,
         "iat": now,
-        "jti": str(uuid4()),
+        "jti": token_jti,
+        "family_id": token_family,
         "token_type": "refresh",
     }
     if email:
@@ -133,38 +143,73 @@ def create_refresh_token(
     if organization_id:
         to_encode["org_id"] = str(organization_id)
 
+    # Register active refresh token in distributed token manager
+    token_manager.register_family(token_family, token_jti)
+
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def revoke_token(token: str) -> None:
-    """Revoke a token by its JTI."""
-    try:
-        payload = jwt.decode(
-            token,
-            settings.SECRET_KEY,
-            algorithms=[settings.ALGORITHM],
-            options={"verify_exp": False},
-        )
-        jti = payload.get("jti")
-        exp = payload.get("exp", time.time() + 86400)
-        if jti:
-            _REVOKED_TOKENS[jti] = float(exp)
-    except Exception:
-        pass
+    """Revoke a token by its JTI and family lineage."""
+    token_manager.revoke_token_string(token)
 
 
 def is_token_revoked(payload: Dict[str, Any]) -> bool:
-    """Check if token's JTI is in revocation registry."""
-    jti = payload.get("jti")
-    if not jti:
-        return False
-    now = time.time()
-    if jti in _REVOKED_TOKENS:
-        if _REVOKED_TOKENS[jti] < now:
-            del _REVOKED_TOKENS[jti]
-            return False
-        return True
-    return False
+    """Check if token's JTI or family is in the revocation registry."""
+    return token_manager.is_token_revoked(payload)
+
+
+def set_auth_cookies(
+    response: Response,
+    access_token: str,
+    refresh_token: Optional[str] = None,
+) -> None:
+    """Attach secure HttpOnly SameSite cookies for browser credential management."""
+    access_max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    response.set_cookie(
+        key="revora_access_token",
+        value=access_token,
+        max_age=access_max_age,
+        expires=access_max_age,
+        path="/",
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
+        secure=settings.COOKIE_SECURE,
+        domain=settings.COOKIE_DOMAIN,
+    )
+    if refresh_token:
+        refresh_max_age = settings.REFRESH_TOKEN_EXPIRE_MINUTES * 60
+        response.set_cookie(
+            key="revora_refresh_token",
+            value=refresh_token,
+            max_age=refresh_max_age,
+            expires=refresh_max_age,
+            path="/",
+            httponly=True,
+            samesite=settings.COOKIE_SAMESITE,
+            secure=settings.COOKIE_SECURE,
+            domain=settings.COOKIE_DOMAIN,
+        )
+
+
+def clear_auth_cookies(response: Response) -> None:
+    """Remove browser session cookies on logout."""
+    response.delete_cookie(
+        key="revora_access_token",
+        path="/",
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
+        secure=settings.COOKIE_SECURE,
+        domain=settings.COOKIE_DOMAIN,
+    )
+    response.delete_cookie(
+        key="revora_refresh_token",
+        path="/",
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
+        secure=settings.COOKIE_SECURE,
+        domain=settings.COOKIE_DOMAIN,
+    )
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
@@ -179,6 +224,25 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         return payload
     except AuthenticationError:
         raise
+    except JWTError as e:
+        raise AuthenticationError("Could not validate credentials") from e
+
+
+def decode_refresh_token(token: str) -> Dict[str, Any]:
+    """Decode and validate a refresh token's signature and expiration."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+        )
+        if payload.get("token_type") != "refresh":
+            raise AuthenticationError("Invalid token type. Expected refresh token.")
+        return payload
+    except AuthenticationError:
+        raise
+    except jwt.ExpiredSignatureError as e:
+        raise AuthenticationError("Refresh token has expired.") from e
     except JWTError as e:
         raise AuthenticationError("Could not validate credentials") from e
 

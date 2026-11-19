@@ -93,4 +93,46 @@ describe('ApiClient Unit Tests', () => {
 
     window.removeEventListener('revora:unauthorized', unauthorizedListener)
   })
+
+  it('includes credentials: same-origin on requests to send secure cookies', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: 'ok' }),
+    })
+    globalThis.fetch = mockFetch
+
+    await apiClient.get('/health')
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/health'),
+      expect.objectContaining({
+        credentials: 'same-origin',
+      }),
+    )
+  })
+
+  it('calls authApi.refresh with credentials: same-origin', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        access_token: 'new-rotated-token',
+        refresh_token: 'new-refresh-token',
+        expires_in_seconds: 86400,
+        user_id: 'user-1',
+        email: 'developer@revora.ai',
+        role: 'member',
+      }),
+    })
+    globalThis.fetch = mockFetch
+
+    const res = await authApi.refresh('custom-refresh-token')
+    expect(res.access_token).toBe('new-rotated-token')
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/refresh'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        body: JSON.stringify({ refresh_token: 'custom-refresh-token' }),
+      }),
+    )
+  })
 })

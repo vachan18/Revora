@@ -99,8 +99,50 @@ class ApiClient {
     return url
   }
 
-  private async handleResponse<T>(response: Response): Promise<T> {
+  private isRefreshing = false
+
+  private async refreshSession(): Promise<boolean> {
+    if (this.isRefreshing) return false
+    this.isRefreshing = true
+    try {
+      const url = this.buildUrl('/auth/refresh')
+      const response = await fetch(url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({}),
+      })
+      if (!response.ok) {
+        return false
+      }
+      const data: AuthTokenResponse = await response.json()
+      if (data.access_token) {
+        this.setToken(data.access_token)
+        return true
+      }
+      return false
+    } catch {
+      return false
+    } finally {
+      this.isRefreshing = false
+    }
+  }
+
+  private async handleResponse<T>(
+    response: Response,
+    retryFn?: () => Promise<Response>,
+  ): Promise<T> {
     if (!response.ok) {
+      if (response.status === 401 && retryFn && !this.isRefreshing) {
+        const refreshed = await this.refreshSession()
+        if (refreshed) {
+          const retriedResponse = await retryFn()
+          if (retriedResponse.ok) {
+            if (retriedResponse.status === 204) return {} as T
+            return retriedResponse.json()
+          }
+        }
+      }
       if (response.status === 401) {
         this.clearToken()
         if (typeof window !== 'undefined') {
@@ -119,52 +161,77 @@ class ApiClient {
     return response.json()
   }
 
+  private isAuthPath(path: string): boolean {
+    return (
+      path.includes('/auth/login') ||
+      path.includes('/auth/refresh') ||
+      path.includes('/auth/register') ||
+      path.includes('/auth/logout') ||
+      path.includes('/auth/github')
+    )
+  }
+
   async get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
     const url = this.buildUrl(path, params)
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: this.getHeaders(),
-    })
-    return this.handleResponse<T>(response)
+    const makeRequest = () =>
+      fetch(url.toString(), {
+        method: 'GET',
+        headers: this.getHeaders(),
+        credentials: 'same-origin',
+      })
+    const response = await makeRequest()
+    return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {
     const url = this.buildUrl(path)
-    const response = await fetch(url.toString(), {
-      method: 'POST',
-      headers: this.getHeaders(),
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    return this.handleResponse<T>(response)
+    const makeRequest = () =>
+      fetch(url.toString(), {
+        method: 'POST',
+        headers: this.getHeaders(),
+        credentials: 'same-origin',
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    const response = await makeRequest()
+    return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
   }
 
   async put<T>(path: string, body?: unknown): Promise<T> {
     const url = this.buildUrl(path)
-    const response = await fetch(url.toString(), {
-      method: 'PUT',
-      headers: this.getHeaders(),
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    return this.handleResponse<T>(response)
+    const makeRequest = () =>
+      fetch(url.toString(), {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        credentials: 'same-origin',
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    const response = await makeRequest()
+    return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
   }
 
   async patch<T>(path: string, body?: unknown): Promise<T> {
     const url = this.buildUrl(path)
-    const response = await fetch(url.toString(), {
-      method: 'PATCH',
-      headers: this.getHeaders(),
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    return this.handleResponse<T>(response)
+    const makeRequest = () =>
+      fetch(url.toString(), {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        credentials: 'same-origin',
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    const response = await makeRequest()
+    return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
   }
 
   async delete<T>(path: string): Promise<T> {
     const url = this.buildUrl(path)
-    const response = await fetch(url.toString(), {
-      method: 'DELETE',
-      headers: this.getHeaders(),
-    })
-    return this.handleResponse<T>(response)
+    const makeRequest = () =>
+      fetch(url.toString(), {
+        method: 'DELETE',
+        headers: this.getHeaders(),
+        credentials: 'same-origin',
+      })
+    const response = await makeRequest()
+    return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
   }
 }
 
@@ -193,6 +260,8 @@ export const authApi = {
       password,
       full_name: fullName || undefined,
     }),
+  refresh: (refreshToken?: string) =>
+    apiClient.post<AuthTokenResponse>('/auth/refresh', refreshToken ? { refresh_token: refreshToken } : {}),
   logout: () => apiClient.post<{ message: string }>('/auth/logout'),
   getSession: () =>
     apiClient.get<{ user_id: string; email: string; role: string; organization_id?: string | null }>('/auth/me'),
