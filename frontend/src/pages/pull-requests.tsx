@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   GitPullRequest,
+  GitMerge,
+  GitPullRequestClosed,
   Search,
   ArrowRight,
   Filter,
@@ -147,9 +149,24 @@ export const PullRequestsPage: React.FC = () => {
 
   const tabs = [
     { id: 'all', label: 'All Pull Requests', count: pullRequests.length },
-    { id: 'open', label: 'Open', count: pullRequests.filter((p) => p.state === 'open').length },
-    { id: 'merged', label: 'Merged', count: pullRequests.filter((p) => p.state === 'merged').length },
-    { id: 'closed', label: 'Closed', count: pullRequests.filter((p) => p.state === 'closed').length },
+    {
+      id: 'open',
+      label: 'Open',
+      count: pullRequests.filter((p) => p.state === 'open').length,
+      icon: <GitPullRequest className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />,
+    },
+    {
+      id: 'merged',
+      label: 'Merged',
+      count: pullRequests.filter((p) => p.state === 'merged').length,
+      icon: <GitMerge className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />,
+    },
+    {
+      id: 'closed',
+      label: 'Closed',
+      count: pullRequests.filter((p) => p.state === 'closed').length,
+      icon: <GitPullRequestClosed className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />,
+    },
   ]
 
   const filteredPRs = pullRequests.filter((pr) => {
@@ -275,7 +292,7 @@ export const PullRequestsPage: React.FC = () => {
                       >
                         {pr.title}
                       </Link>
-                      <StatusBadge status={latestRun ? latestRun.status : pr.state} />
+                      <StatusBadge status={pr.state} />
                       {latestRun ? (
                         latestRun.status === 'completed' ? (
                           latestRun.critical_count > 0 ? (
