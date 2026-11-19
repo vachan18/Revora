@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.notification_stream_manager import notification_stream_manager
@@ -118,15 +119,89 @@ class NotificationService:
         # Default to True for other system messages
         return True
 
-    async def get_unread_count(self, user_id: str) -> int:
-        """Query total unread, non-archived notifications for a user."""
-        stmt = select(func.count(Notification.id)).where(
+    async def get_unread_count(self, user_id: str, org_id: Optional[str] = None) -> int:
+        """Query total unread, non-archived notifications for a user, optionally scoped to an organization."""
+        filters = [
             Notification.recipient_user_id == user_id,
             Notification.is_read.is_(False),
             Notification.is_archived.is_(False),
-        )
+        ]
+        if org_id:
+            filters.append(Notification.organization_id == org_id)
+
+        stmt = select(func.count(Notification.id)).where(*filters)
         result = await self.db.execute(stmt)
         return int(result.scalar_one_or_none() or 0)
+
+    async def create_notification(
+        self,
+        recipient_user_id: str,
+        event_type: str,
+        category: str,
+        severity: str,
+        title: str,
+        message: str,
+        organization_id: Optional[str] = None,
+        repository_id: Optional[str] = None,
+        pull_request_id: Optional[str] = None,
+        finding_id: Optional[str] = None,
+        action_url: Optional[str] = None,
+        source_module: str = "system",
+        details: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        delivery_status: str = "delivered",
+    ) -> Notification:
+        """Transaction-safe insertion with idempotency check and concurrency protection."""
+        safe_title = sanitize_notification_text(title, max_length=255, single_line=True)
+        safe_message = sanitize_notification_text(message, max_length=2000, single_line=False)
+
+        # 1. Idempotency deduplication check
+        if idempotency_key:
+            stmt = select(Notification).where(
+                Notification.recipient_user_id == recipient_user_id,
+                Notification.idempotency_key == idempotency_key,
+            )
+            existing = (await self.db.execute(stmt)).scalars().first()
+            if existing:
+                logger.debug("Idempotent notification hit for user %s, key %s", recipient_user_id, idempotency_key)
+                return existing
+
+        # 2. Persist notification entity
+        notification = Notification(
+            recipient_user_id=recipient_user_id,
+            organization_id=organization_id,
+            repository_id=repository_id,
+            pull_request_id=pull_request_id,
+            finding_id=finding_id,
+            event_type=event_type,
+            category=category,
+            severity=severity,
+            title=safe_title,
+            message=safe_message,
+            source_module=source_module,
+            action_url=action_url,
+            details=details,
+            idempotency_key=idempotency_key,
+            delivery_status=delivery_status,
+            is_read=False,
+            is_archived=False,
+        )
+        self.db.add(notification)
+        try:
+            await self.db.commit()
+            await self.db.refresh(notification)
+            return notification
+        except IntegrityError:
+            await self.db.rollback()
+            if idempotency_key:
+                stmt = select(Notification).where(
+                    Notification.recipient_user_id == recipient_user_id,
+                    Notification.idempotency_key == idempotency_key,
+                )
+                existing = (await self.db.execute(stmt)).scalars().first()
+                if existing:
+                    return existing
+            raise
 
     async def create_and_dispatch(
         self,
@@ -146,11 +221,7 @@ class NotificationService:
         idempotency_key: Optional[str] = None,
     ) -> Optional[Notification]:
         """Create notification, check preferences, persist to database, and broadcast via SSE."""
-        # 1. Sanitize untrusted input (prevent stored XSS, credential leakage, and prompt injections)
-        safe_title = sanitize_notification_text(title, max_length=255, single_line=True)
-        safe_message = sanitize_notification_text(message, max_length=2000, single_line=False)
-
-        # 2. Check idempotency if key provided
+        # 1. Check idempotency if key provided
         if idempotency_key:
             stmt = select(Notification).where(
                 Notification.recipient_user_id == recipient_user_id,
@@ -161,7 +232,7 @@ class NotificationService:
                 logger.debug("Idempotent notification hit for user %s, key %s", recipient_user_id, idempotency_key)
                 return existing
 
-        # 3. Check user preferences
+        # 2. Check user preferences
         pref = await self.get_or_create_preferences(recipient_user_id)
         should_deliver = self.should_deliver_notification(
             preference=pref,
@@ -180,8 +251,8 @@ class NotificationService:
             )
             return None
 
-        # 4. Persist notification
-        notification = Notification(
+        # 3. Persist notification using transaction-safe create_notification
+        notification = await self.create_notification(
             recipient_user_id=recipient_user_id,
             organization_id=organization_id,
             repository_id=repository_id,
@@ -190,19 +261,14 @@ class NotificationService:
             event_type=event_type,
             category=category,
             severity=severity,
-            title=safe_title,
-            message=safe_message,
+            title=title,
+            message=message,
             source_module=source_module,
             action_url=action_url,
             details=details,
             idempotency_key=idempotency_key,
             delivery_status="delivered",
-            is_read=False,
-            is_archived=False,
         )
-        self.db.add(notification)
-        await self.db.commit()
-        await self.db.refresh(notification)
 
         # 4. Dispatch live event via SSE
         unread_count = await self.get_unread_count(recipient_user_id)
@@ -237,17 +303,28 @@ class NotificationService:
     async def list_notifications(
         self,
         user_id: str,
+        org_id: Optional[str] = None,
+        category: Optional[str] = None,
+        severity: Optional[str] = None,
+        unread_only: bool = False,
+        include_archived: bool = False,
         limit: int = 50,
         offset: int = 0,
-        unread_only: bool = False,
     ) -> Tuple[List[Notification], int]:
-        """Fetch paginated notifications and total count for a user."""
+        """Fetch paginated notifications and total count for a user with category, severity, unread, and org filters."""
         filters = [
             Notification.recipient_user_id == user_id,
-            Notification.is_archived.is_(False),
         ]
+        if not include_archived:
+            filters.append(Notification.is_archived.is_(False))
         if unread_only:
             filters.append(Notification.is_read.is_(False))
+        if org_id:
+            filters.append(Notification.organization_id == org_id)
+        if category:
+            filters.append(Notification.category == category)
+        if severity:
+            filters.append(Notification.severity == severity)
 
         count_stmt = select(func.count(Notification.id)).where(*filters)
         total_count = int((await self.db.execute(count_stmt)).scalar_one_or_none() or 0)
@@ -259,7 +336,7 @@ class NotificationService:
         return items, total_count
 
     async def mark_as_read(self, notification_id: str, user_id: str) -> Optional[Notification]:
-        """Mark a single notification as read."""
+        """Mark a single notification as read with strict multi-tenant ownership verification."""
         stmt = select(Notification).where(
             Notification.id == notification_id,
             Notification.recipient_user_id == user_id,
@@ -274,14 +351,25 @@ class NotificationService:
         await self.db.refresh(notification)
         return notification
 
-    async def mark_all_as_read(self, user_id: str) -> int:
-        """Mark all unread notifications as read for a user."""
+    async def mark_all_as_read(
+        self,
+        user_id: str,
+        org_id: Optional[str] = None,
+        category: Optional[str] = None,
+    ) -> int:
+        """Mark all unread notifications as read for a user with optional org and category scoping."""
+        filters = [
+            Notification.recipient_user_id == user_id,
+            Notification.is_read.is_(False),
+        ]
+        if org_id:
+            filters.append(Notification.organization_id == org_id)
+        if category:
+            filters.append(Notification.category == category)
+
         stmt = (
             update(Notification)
-            .where(
-                Notification.recipient_user_id == user_id,
-                Notification.is_read.is_(False),
-            )
+            .where(*filters)
             .values(
                 is_read=True,
                 read_at=datetime.now(timezone.utc),
@@ -290,6 +378,22 @@ class NotificationService:
         result = await self.db.execute(stmt)
         await self.db.commit()
         return result.rowcount
+
+    async def archive_notification(self, notification_id: str, user_id: str) -> Optional[Notification]:
+        """Soft-archive a notification with strict multi-tenant ownership verification."""
+        stmt = select(Notification).where(
+            Notification.id == notification_id,
+            Notification.recipient_user_id == user_id,
+        )
+        notification = (await self.db.execute(stmt)).scalars().first()
+        if not notification:
+            return None
+
+        notification.is_archived = True
+        notification.archived_at = datetime.now(timezone.utc)
+        await self.db.commit()
+        await self.db.refresh(notification)
+        return notification
 
     async def notify_organization_members(
         self,

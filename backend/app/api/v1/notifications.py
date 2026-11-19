@@ -6,7 +6,7 @@ notification history retrieval, and read state management.
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -68,42 +68,74 @@ async def list_notifications(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
     unread_only: bool = Query(False),
+    category: Optional[str] = Query(None),
+    severity: Optional[str] = Query(None),
+    include_archived: bool = Query(False),
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> List[NotificationRead]:
-    """List recent notifications for the authenticated user."""
+    """List recent notifications for the authenticated user with optional filters."""
     service = NotificationService(db)
     items, _ = await service.list_notifications(
         user_id=current_session.user_id,
+        org_id=current_session.organization_id,
+        category=category,
+        severity=severity,
+        unread_only=unread_only,
+        include_archived=include_archived,
         limit=limit,
         offset=offset,
-        unread_only=unread_only,
     )
     return [NotificationRead.model_validate(item) for item in items]
 
 
-@router.patch("/{notification_id}/read", response_model=Optional[NotificationRead], status_code=status.HTTP_200_OK)
+@router.patch("/{notification_id}/read", response_model=NotificationRead, status_code=status.HTTP_200_OK)
 async def mark_notification_as_read(
     notification_id: str,
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
-) -> Optional[NotificationRead]:
-    """Mark a specific notification as read."""
+) -> NotificationRead:
+    """Mark a specific notification as read. Enforces strict multi-tenant authorization."""
     service = NotificationService(db)
     notification = await service.mark_as_read(notification_id, current_session.user_id)
     if not notification:
-        return None
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notification not found",
+        )
+    return NotificationRead.model_validate(notification)
+
+
+@router.patch("/{notification_id}/archive", response_model=NotificationRead, status_code=status.HTTP_200_OK)
+async def archive_notification(
+    notification_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationRead:
+    """Soft-archive a notification. Enforces strict multi-tenant authorization."""
+    service = NotificationService(db)
+    notification = await service.archive_notification(notification_id, current_session.user_id)
+    if not notification:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notification not found",
+        )
     return NotificationRead.model_validate(notification)
 
 
 @router.post("/mark-all-read", status_code=status.HTTP_200_OK)
 async def mark_all_notifications_as_read(
+    category: Optional[str] = Query(None),
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Mark all unread notifications as read for current user."""
+    """Mark all unread notifications as read for current user, with optional category filter."""
     service = NotificationService(db)
-    updated_count = await service.mark_all_as_read(current_session.user_id)
+    updated_count = await service.mark_all_as_read(
+        user_id=current_session.user_id,
+        org_id=current_session.organization_id,
+        category=category,
+    )
     return {"status": "ok", "marked_read": updated_count}
 
 
