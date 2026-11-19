@@ -67,6 +67,57 @@ export interface ReviewConfig {
   ai_model: string
 }
 
+export interface EffectiveReviewPolicy {
+  provider: string
+  model_name?: string
+  severity_threshold: Severity
+  ignore_patterns: string[]
+  max_diff_size_kb: number
+  max_files_limit: number
+  auto_suggest_fixes: boolean
+  generate_unit_tests: boolean
+  rules_profile: 'strict' | 'balanced' | 'relaxed'
+  auto_review_enabled: boolean
+  custom_instructions?: string | null
+}
+
+export interface EffectivePolicyResponse {
+  repository_id: string
+  organization_id?: string | null
+  version: number
+  effective_policy: EffectiveReviewPolicy
+  sources: Record<string, 'repository' | 'organization' | 'system_default'>
+  repository_overrides: Partial<EffectiveReviewPolicy>
+  organization_baseline: EffectiveReviewPolicy
+  updated_at: string
+  updated_by?: string | null
+}
+
+export interface ReviewPolicyUpdatePayload {
+  provider?: string
+  model_name?: string
+  severity_threshold?: Severity
+  ignore_patterns?: string[]
+  max_diff_size_kb?: number
+  max_files_limit?: number
+  auto_suggest_fixes?: boolean
+  generate_unit_tests?: boolean
+  rules_profile?: 'strict' | 'balanced' | 'relaxed'
+  auto_review_enabled?: boolean
+  custom_instructions?: string
+}
+
+export interface PolicyAuditHistoryItem {
+  id: string
+  action: string
+  version: number
+  actor_id?: string | null
+  actor_email?: string | null
+  actor_name?: string | null
+  changes: Record<string, { old: unknown; new: unknown }>
+  created_at: string
+}
+
 // ─── Pull Request ───────────────────────────────────────────────────────────
 
 export interface PullRequest {

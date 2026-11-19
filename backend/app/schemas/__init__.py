@@ -41,6 +41,11 @@ from app.schemas.repository import (
     RepositoryUpdate,
 )
 from app.schemas.review import ReviewCreate, ReviewJobRead, ReviewRead
+from app.schemas.review_policy import (
+    EffectivePolicyResponse,
+    PolicyAuditHistoryItem,
+    ReviewPolicyUpdate,
+)
 from app.schemas.settings import (
     AIProviderCreate,
     AIProviderRead,
@@ -80,6 +85,9 @@ __all__ = [
     "FindingUpdate",
     "ReviewConfigurationRead",
     "ReviewConfigurationUpdate",
+    "ReviewPolicyUpdate",
+    "EffectivePolicyResponse",
+    "PolicyAuditHistoryItem",
     "AIProviderCreate",
     "AIProviderRead",
     "DashboardAnalyticsRead",

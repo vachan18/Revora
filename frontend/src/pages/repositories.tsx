@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Clock,
   Layers,
+  Sliders,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
 import { Card } from '@/components/ui/card'
@@ -19,14 +20,19 @@ import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/empty-state'
 import { ErrorState } from '@/components/shared/error-state'
+import { ReviewPolicyModal } from '@/components/repositories/review-policy-modal'
 import { formatRelativeTime } from '@/lib/utils'
+import { useUser } from '@/hooks/useUser'
 import { repositoryApi, apiClient, settingsApi } from '@/services/api'
 import type { Repository } from '@/types'
 
 export const RepositoriesPage: React.FC = () => {
+  const { user } = useUser()
+  const canEditPolicy = user?.role === 'admin' || user?.role === 'member'
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [search, setSearch] = useState('')
   const [isConnectOpen, setIsConnectOpen] = useState(false)
+  const [selectedPolicyRepo, setSelectedPolicyRepo] = useState<Repository | null>(null)
   const [newRepoUrl, setNewRepoUrl] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSyncing, setIsSyncing] = useState(false)
@@ -314,7 +320,17 @@ export const RepositoriesPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 self-end md:self-center shrink-0">
+                <div className="flex items-center gap-2.5 self-end md:self-center shrink-0">
+                  <Button
+                    onClick={() => setSelectedPolicyRepo(repo)}
+                    variant="secondary"
+                    size="sm"
+                    className="gap-1.5"
+                    leftIcon={<Sliders className="w-3.5 h-3.5 text-violet" />}
+                    title="Configure repository review policy and view inheritance precedence"
+                  >
+                    Review Policy
+                  </Button>
                   <div className="flex flex-col items-end gap-1">
                     <Button
                       onClick={() => handleToggleAutoReview(repo.id, repo.auto_review)}
@@ -349,6 +365,16 @@ export const RepositoriesPage: React.FC = () => {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Review Policy & Inheritance Modal */}
+      {selectedPolicyRepo && (
+        <ReviewPolicyModal
+          repository={selectedPolicyRepo}
+          open={Boolean(selectedPolicyRepo)}
+          onClose={() => setSelectedPolicyRepo(null)}
+          canEdit={canEditPolicy}
+        />
       )}
 
       {/* Connect Modal */}

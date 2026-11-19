@@ -1,8 +1,8 @@
 """Repository API."""
 
-from typing import Optional
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -17,7 +17,13 @@ from app.core.security import Role
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.repository import RepositoryCreate, RepositoryRead, RepositoryUpdate
+from app.schemas.review_policy import (
+    EffectivePolicyResponse,
+    PolicyAuditHistoryItem,
+    ReviewPolicyUpdate,
+)
 from app.services.repository_service import RepositoryService
+from app.services.review_policy_service import ReviewPolicyService
 
 router = APIRouter(prefix="/repositories", tags=["Repositories"], dependencies=[Depends(check_rate_limit)])
 
@@ -80,4 +86,74 @@ async def update_repository(
     service = RepositoryService(db)
     repo = await service.update_repository(repository_id, payload)
     return RepositoryRead.model_validate(repo)
+
+
+@router.get("/{repository_id}/effective-policy", response_model=EffectivePolicyResponse, status_code=status.HTTP_200_OK)
+async def get_effective_policy(
+    repository_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> EffectivePolicyResponse:
+    """Retrieve resolved effective review policy with provenance sources and baseline comparison."""
+    await verify_repository_access(repository_id, current_session, db)
+    policy_service = ReviewPolicyService(db)
+    return await policy_service.get_effective_policy(repository_id)
+
+
+@router.put("/{repository_id}/policy", response_model=EffectivePolicyResponse, status_code=status.HTTP_200_OK)
+async def update_repository_policy(
+    repository_id: str,
+    payload: ReviewPolicyUpdate,
+    request: Request,
+    current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
+    db: AsyncSession = Depends(get_db),
+) -> EffectivePolicyResponse:
+    """Update repository-specific review policy overrides, increment version, and record audit log."""
+    await verify_repository_access(repository_id, current_session, db)
+    policy_service = ReviewPolicyService(db)
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    return await policy_service.update_repository_policy(
+        repo_id=repository_id,
+        data=payload,
+        user_id=current_session.user_id,
+        user_email=current_session.email,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+
+@router.post("/{repository_id}/policy/reset", response_model=EffectivePolicyResponse, status_code=status.HTTP_200_OK)
+async def reset_repository_policy(
+    repository_id: str,
+    request: Request,
+    current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
+    db: AsyncSession = Depends(get_db),
+) -> EffectivePolicyResponse:
+    """Reset repository overrides to inherit all organization baseline policies, recording an audit log."""
+    await verify_repository_access(repository_id, current_session, db)
+    policy_service = ReviewPolicyService(db)
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    return await policy_service.reset_repository_policy(
+        repo_id=repository_id,
+        user_id=current_session.user_id,
+        user_email=current_session.email,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+
+@router.get("/{repository_id}/policy/history", response_model=List[PolicyAuditHistoryItem], status_code=status.HTTP_200_OK)
+async def get_policy_history(
+    repository_id: str,
+    limit: int = Query(50, ge=1, le=100),
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> List[PolicyAuditHistoryItem]:
+    """Retrieve auditable version history and change diffs for repository review policy."""
+    await verify_repository_access(repository_id, current_session, db)
+    policy_service = ReviewPolicyService(db)
+    return await policy_service.get_policy_history(repo_id=repository_id, limit=limit)
+
 
