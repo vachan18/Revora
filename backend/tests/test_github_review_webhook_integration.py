@@ -1,6 +1,7 @@
 """Webhook and Review Automation Endpoint Integration Tests."""
 
 import json
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,6 +31,7 @@ SAMPLE_DIFF = """diff --git a/app/service.py b/app/service.py
 async def test_webhook_pr_opened_dispatches_review_publisher(client: AsyncClient, db_session: AsyncSession):
     payload = {
         "action": "opened",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "repository": {
             "id": 998811,
             "name": "auto-repo",

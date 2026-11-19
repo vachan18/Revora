@@ -37,6 +37,7 @@ class WebhookService:
         action: Optional[str],
         payload: Dict[str, Any],
         status: str = "processing",
+        error_message: Optional[str] = None,
     ) -> WebhookDelivery:
         """Record the initial webhook delivery for deduplication and audit."""
         delivery = WebhookDelivery(
@@ -45,17 +46,23 @@ class WebhookService:
             action=action,
             status=status,
             payload=json.dumps(payload),
+            error_message=error_message,
         )
         self.session.add(delivery)
         await self.session.commit()
         await self.session.refresh(delivery)
         return delivery
 
-    async def update_delivery_status(self, delivery_id: str, status: str) -> None:
+    async def update_delivery_status(
+        self, delivery_id: str, status: str, error_message: Optional[str] = None
+    ) -> None:
+        values: Dict[str, Any] = {"status": status}
+        if error_message is not None:
+            values["error_message"] = error_message
         stmt = (
             update(WebhookDelivery)
             .where(WebhookDelivery.delivery_id == delivery_id)
-            .values(status=status)
+            .values(**values)
         )
         await self.session.execute(stmt)
         await self.session.commit()
@@ -88,6 +95,144 @@ class WebhookService:
         repo = WebhookRepository(self.session)
         return await repo.prune_expired_webhook_deliveries(days=days)
 
+    def validate_payload_shape(self, event_type: str, payload: Any) -> None:
+        """Validate webhook payload shape before database writes (Issue #109)."""
+        if not isinstance(payload, dict):
+            raise ValueError("MALFORMED_PAYLOAD: Root webhook payload must be a JSON object.")
+
+        if event_type == "pull_request":
+            action = payload.get("action")
+            if not action or not isinstance(action, str) or not action.strip():
+                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'action' field in pull_request webhook.")
+            pr_data = payload.get("pull_request")
+            if not isinstance(pr_data, dict):
+                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'pull_request' object in webhook payload.")
+            if pr_data.get("id") is None and pr_data.get("number") is None:
+                raise ValueError("MALFORMED_PAYLOAD: 'pull_request' object missing identifier ('id' or 'number').")
+            repo_data = payload.get("repository")
+            if not isinstance(repo_data, dict):
+                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'repository' object in webhook payload.")
+            if not (repo_data.get("id") or repo_data.get("full_name") or repo_data.get("name")):
+                raise ValueError("MALFORMED_PAYLOAD: 'repository' object missing identifier.")
+
+        elif event_type == "installation":
+            action = payload.get("action")
+            if not action or not isinstance(action, str) or not action.strip():
+                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'action' field in installation webhook.")
+            inst_data = payload.get("installation")
+            if not isinstance(inst_data, dict) or not inst_data.get("id"):
+                raise ValueError("MALFORMED_PAYLOAD: Missing or invalid 'installation' object with ID in webhook payload.")
+
+        elif event_type == "ping":
+            # Ping payload must be a valid JSON dictionary
+            pass
+
+    def extract_and_validate_timestamp(
+        self,
+        payload: Dict[str, Any],
+        timestamp_header: Optional[str] = None,
+        delivery_time_header: Optional[str] = None,
+        date_header: Optional[str] = None,
+        max_age_seconds: Optional[int] = None,
+        max_future_skew_seconds: Optional[int] = None,
+        require_timestamp: Optional[bool] = None,
+    ) -> float:
+        """Extract, parse, and validate webhook delivery timestamp for replay defense (Issue #109).
+
+        Resolution hierarchy:
+        1. X-Hub-Timestamp header
+        2. X-GitHub-Delivery-Time header
+        3. Date header
+        4. Payload fields: timestamp, created_at, updated_at, head_commit.timestamp,
+           pull_request.updated_at, pull_request.created_at, installation.updated_at,
+           installation.created_at, hook.updated_at, hook.created_at, repository.updated_at.
+        """
+        max_age = max_age_seconds if max_age_seconds is not None else settings.WEBHOOK_MAX_AGE_SECONDS
+        max_future_skew = (
+            max_future_skew_seconds
+            if max_future_skew_seconds is not None
+            else settings.WEBHOOK_MAX_FUTURE_SKEW_SECONDS
+        )
+        should_require = (
+            require_timestamp if require_timestamp is not None else settings.WEBHOOK_REQUIRE_TIMESTAMP
+        )
+
+        raw_val = (
+            timestamp_header
+            or delivery_time_header
+            or date_header
+            or payload.get("timestamp")
+            or payload.get("created_at")
+            or payload.get("updated_at")
+            or (payload.get("head_commit", {}).get("timestamp") if isinstance(payload.get("head_commit"), dict) else None)
+            or (payload.get("pull_request", {}).get("updated_at") if isinstance(payload.get("pull_request"), dict) else None)
+            or (payload.get("pull_request", {}).get("created_at") if isinstance(payload.get("pull_request"), dict) else None)
+            or (payload.get("installation", {}).get("updated_at") if isinstance(payload.get("installation"), dict) else None)
+            or (payload.get("installation", {}).get("created_at") if isinstance(payload.get("installation"), dict) else None)
+            or (payload.get("hook", {}).get("updated_at") if isinstance(payload.get("hook"), dict) else None)
+            or (payload.get("hook", {}).get("created_at") if isinstance(payload.get("hook"), dict) else None)
+            or (payload.get("repository", {}).get("updated_at") if isinstance(payload.get("repository"), dict) else None)
+            or (payload.get("repository", {}).get("created_at") if isinstance(payload.get("repository"), dict) else None)
+        )
+
+        now_epoch = datetime.now(timezone.utc).timestamp()
+
+        if raw_val is None or (isinstance(raw_val, str) and not raw_val.strip()):
+            if should_require:
+                raise ValueError("MISSING_TIMESTAMP: Webhook delivery timestamp is required for replay defense.")
+            return now_epoch
+
+        ts_epoch: Optional[float] = None
+        try:
+            if isinstance(raw_val, (int, float)):
+                ts_epoch = float(raw_val)
+                if ts_epoch > 1e11:  # Milliseconds
+                    ts_epoch /= 1000.0
+            elif isinstance(raw_val, str):
+                cleaned = raw_val.strip()
+                try:
+                    numeric_val = float(cleaned)
+                    if numeric_val > 1e11:
+                        numeric_val /= 1000.0
+                    ts_epoch = numeric_val
+                except ValueError:
+                    try:
+                        dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+                        ts_epoch = dt.timestamp()
+                    except ValueError:
+                        from email.utils import parsedate_to_datetime
+                        dt = parsedate_to_datetime(cleaned)
+                        ts_epoch = dt.timestamp()
+        except Exception as e:
+            logger.warning("Failed to parse webhook delivery timestamp '%s': %s", raw_val, e)
+            raise ValueError(f"INVALID_TIMESTAMP: Webhook delivery timestamp '{raw_val}' could not be parsed.")
+
+        if ts_epoch is None:
+            raise ValueError(f"INVALID_TIMESTAMP: Webhook delivery timestamp '{raw_val}' could not be parsed.")
+
+        age = now_epoch - ts_epoch
+        if age > max_age:
+            logger.warning(
+                "Rejected stale webhook delivery: age %.1fs exceeds %ds TTL.",
+                age,
+                max_age,
+            )
+            raise ValueError(f"DELIVERY_STALE: Webhook delivery timestamp is older than {max_age} seconds.")
+
+        future_skew = ts_epoch - now_epoch
+        if future_skew > max_future_skew:
+            logger.warning(
+                "Rejected future webhook delivery: timestamp is %.1fs in the future, exceeding allowed clock skew of %ds.",
+                future_skew,
+                max_future_skew,
+            )
+            raise ValueError(
+                f"DELIVERY_IN_FUTURE: Webhook delivery timestamp is {future_skew:.1f}s in the future, "
+                f"exceeding allowed clock skew of {max_future_skew}s."
+            )
+
+        return ts_epoch
+
     async def process_webhook(
         self,
         event_type: str,
@@ -95,16 +240,22 @@ class WebhookService:
         signature_header: Optional[str],
         delivery_id: str,
         timestamp_header: Optional[str] = None,
+        delivery_time_header: Optional[str] = None,
+        date_header: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Verify signature, enforce replay defense, enforce idempotency, and route event."""
+        """Verify signature, enforce payload limits & replay defense, validate shape, and route event."""
         # 1. Verify HMAC-SHA256 signature
-        if not github_service.verify_webhook_signature(payload_bytes, signature_header):
-            logger.warning("Rejected webhook: Invalid or missing HMAC signature.")
+        if not signature_header:
+            logger.warning("Rejected webhook: Missing HMAC signature header.")
             raise AuthenticationError("Invalid or missing GitHub webhook signature.")
 
-        # 2. Check Idempotency via Delivery ID
+        if not github_service.verify_webhook_signature(payload_bytes, signature_header):
+            logger.warning("Rejected webhook: Invalid HMAC signature.")
+            raise AuthenticationError("Invalid or missing GitHub webhook signature.")
+
+        # 2. Check Idempotency via Delivery ID (atomic deduplication)
         if await self.is_duplicate_delivery(delivery_id):
-            logger.info(f"Duplicate webhook delivery ignored: {delivery_id}")
+            logger.info("Duplicate webhook delivery ignored: %s", delivery_id)
             return {
                 "status": "ignored",
                 "reason": "duplicate_delivery",
@@ -115,48 +266,23 @@ class WebhookService:
         try:
             payload = json.loads(payload_bytes.decode("utf-8"))
         except Exception as e:
-            logger.error(f"Failed to parse webhook JSON for delivery {delivery_id}: {e}")
-            raise ValueError("Malformed JSON payload in webhook.")
+            logger.error("Failed to parse webhook JSON for delivery %s: %s", delivery_id, e)
+            raise ValueError(f"MALFORMED_JSON: Failed to decode JSON payload: {e}")
 
-        # 4. Enforce Replay Defense TTL: reject delivery if timestamp is older than 10 minutes
-        timestamp_val = (
-            timestamp_header
-            or payload.get("timestamp")
-            or (payload.get("head_commit", {}).get("timestamp") if isinstance(payload.get("head_commit"), dict) else None)
-            or (payload.get("pull_request", {}).get("updated_at") if isinstance(payload.get("pull_request"), dict) else None)
-            or (payload.get("repository", {}).get("updated_at") if isinstance(payload.get("repository"), dict) else None)
+        # 4. Validate payload shape before database writes (Issue #109)
+        self.validate_payload_shape(event_type, payload)
+
+        # 5. Enforce Replay Defense: extract and validate timestamp before database writes
+        self.extract_and_validate_timestamp(
+            payload=payload,
+            timestamp_header=timestamp_header,
+            delivery_time_header=delivery_time_header,
+            date_header=date_header,
         )
-        if timestamp_val:
-            ts_epoch = None
-            try:
-                if isinstance(timestamp_val, (int, float)):
-                    ts_epoch = float(timestamp_val)
-                    if ts_epoch > 1e11:
-                        ts_epoch /= 1000.0
-                elif isinstance(timestamp_val, str):
-                    if timestamp_val.isdigit():
-                        ts_epoch = float(timestamp_val)
-                        if ts_epoch > 1e11:
-                            ts_epoch /= 1000.0
-                    else:
-                        dt = datetime.fromisoformat(timestamp_val.replace("Z", "+00:00"))
-                        ts_epoch = dt.timestamp()
-            except Exception:
-                pass
-
-            if ts_epoch is not None:
-                now_epoch = datetime.now(timezone.utc).timestamp()
-                age = now_epoch - ts_epoch
-                if age > settings.WEBHOOK_MAX_AGE_SECONDS:
-                    logger.warning(
-                        f"Rejected stale webhook delivery {delivery_id}: age {age:.1f}s exceeds "
-                        f"{settings.WEBHOOK_MAX_AGE_SECONDS}s TTL."
-                    )
-                    raise ValueError("DELIVERY_STALE")
 
         action = payload.get("action")
 
-        # 5. Record delivery as processing
+        # 6. Record delivery as processing
         await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
 
         try:
@@ -185,8 +311,15 @@ class WebhookService:
                 "details": result,
             }
         except Exception as e:
-            logger.error(f"Error processing webhook {delivery_id} ({event_type}.{action}): {e}", exc_info=True)
-            await self.update_delivery_status(delivery_id, "failed")
+            logger.error(
+                "Error processing webhook %s (%s.%s): %s",
+                delivery_id,
+                event_type,
+                action,
+                e,
+                exc_info=True,
+            )
+            await self.update_delivery_status(delivery_id, "failed", error_message=str(e))
             raise
 
     async def _route_event(self, event_type: str, action: Optional[str], payload: Dict[str, Any]) -> Dict[str, Any]:

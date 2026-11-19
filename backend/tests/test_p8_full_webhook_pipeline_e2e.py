@@ -10,6 +10,7 @@ Resolution Tracking.
 import hashlib
 import hmac
 import json
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -101,8 +102,10 @@ async def test_full_webhook_to_review_pipeline_e2e(client: AsyncClient, db_sessi
     # ─────────────────────────────────────────────────────────────
     # 2. Ingest Webhook: pull_request.opened
     # ─────────────────────────────────────────────────────────────
+    now_ts = datetime.now(timezone.utc).isoformat()
     pr_opened_payload = {
         "action": "opened",
+        "timestamp": now_ts,
         "repository": {
             "id": 987123,
             "name": "secure-api",
@@ -206,6 +209,7 @@ async def test_full_webhook_to_review_pipeline_e2e(client: AsyncClient, db_sessi
     # ─────────────────────────────────────────────────────────────
     pr_sync_payload = {
         "action": "synchronize",
+        "timestamp": now_ts,
         "repository": pr_opened_payload["repository"],
         "pull_request": {
             **pr_opened_payload["pull_request"],

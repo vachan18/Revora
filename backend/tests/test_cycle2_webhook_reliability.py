@@ -25,7 +25,10 @@ async def test_webhook_hmac_signature_validation(client: AsyncClient, db_session
     secret = settings.GITHUB_WEBHOOK_SECRET or "dev-webhook-secret-12345"
     settings.GITHUB_WEBHOOK_SECRET = secret
 
-    payload = {"zen": "Keep it logically awesome."}
+    payload = {
+        "zen": "Keep it logically awesome.",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
     payload_bytes = json.dumps(payload).encode("utf-8")
     valid_sig = generate_signature(secret, payload_bytes)
 
@@ -104,7 +107,10 @@ async def test_webhook_delivery_idempotency_deduplication(client: AsyncClient, d
     secret = settings.GITHUB_WEBHOOK_SECRET or "dev-webhook-secret-12345"
     settings.GITHUB_WEBHOOK_SECRET = secret
 
-    payload = {"zen": "Idempotency test"}
+    payload = {
+        "zen": "Idempotency test",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
     payload_bytes = json.dumps(payload).encode("utf-8")
     sig = generate_signature(secret, payload_bytes)
     del_id = "del-idempotency-unique-123"

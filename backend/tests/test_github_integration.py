@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -88,7 +89,7 @@ async def test_installation_access_token_caching():
 @pytest.mark.asyncio
 async def test_webhook_signature_verification_success(client: AsyncClient):
     """Test webhook with valid HMAC signature succeeds."""
-    payload = {"zen": "Mind over matter."}
+    payload = {"zen": "Mind over matter.", "timestamp": datetime.now(timezone.utc).isoformat()}
     payload_bytes = json.dumps(payload).encode("utf-8")
     sig = create_signature(payload_bytes, settings.GITHUB_WEBHOOK_SECRET)
 
@@ -129,7 +130,7 @@ async def test_webhook_signature_verification_invalid(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_webhook_idempotency_duplicate_delivery(client: AsyncClient):
     """Test duplicate delivery ID is detected and ignored gracefully."""
-    payload = {"zen": "Keep it simple."}
+    payload = {"zen": "Keep it simple.", "timestamp": datetime.now(timezone.utc).isoformat()}
     payload_bytes = json.dumps(payload).encode("utf-8")
     sig = create_signature(payload_bytes, settings.GITHUB_WEBHOOK_SECRET)
     headers = {
@@ -155,8 +156,10 @@ async def test_webhook_idempotency_duplicate_delivery(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_webhook_installation_created_and_deleted(client: AsyncClient, db_session: AsyncSession):
     """Test installation.created registers installation/repos and installation.deleted deactivates them."""
+    now_ts = datetime.now(timezone.utc).isoformat()
     created_payload = {
         "action": "created",
+        "timestamp": now_ts,
         "installation": {
             "id": 881234,
             "account": {"login": "acme-corp", "type": "Organization"},
@@ -187,6 +190,7 @@ async def test_webhook_installation_created_and_deleted(client: AsyncClient, db_
     # Now test installation.deleted
     deleted_payload = {
         "action": "deleted",
+        "timestamp": now_ts,
         "installation": {
             "id": 881234,
             "account": {"login": "acme-corp"},
@@ -213,8 +217,10 @@ async def test_webhook_installation_created_and_deleted(client: AsyncClient, db_
 @pytest.mark.asyncio
 async def test_webhook_pull_request_lifecycle(client: AsyncClient, db_session: AsyncSession):
     """Test pull_request opened, synchronize, and closed events."""
+    now_ts = datetime.now(timezone.utc).isoformat()
     opened_payload = {
         "action": "opened",
+        "timestamp": now_ts,
         "repository": {
             "id": 9901,
             "name": "revora-test",
@@ -255,6 +261,7 @@ async def test_webhook_pull_request_lifecycle(client: AsyncClient, db_session: A
     # 2. PR synchronize with new commit SHA
     sync_payload = {
         "action": "synchronize",
+        "timestamp": now_ts,
         "repository": opened_payload["repository"],
         "pull_request": {
             **opened_payload["pull_request"],
@@ -280,6 +287,7 @@ async def test_webhook_pull_request_lifecycle(client: AsyncClient, db_session: A
     # 3. PR closed
     closed_payload = {
         "action": "closed",
+        "timestamp": now_ts,
         "repository": opened_payload["repository"],
         "pull_request": {
             **opened_payload["pull_request"],
