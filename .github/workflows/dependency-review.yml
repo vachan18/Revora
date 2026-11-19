@@ -78,11 +78,10 @@ jobs:
 
       - name: Scan Frontend Dependencies (npm audit)
         run: |
-          echo "Auditing frontend dependencies with npm audit (threshold: critical)..."
-          echo "Known Picomatch high advisory GHSA-fc5q-39xc-vjpf remains tracked in issue #105 because no patched release is available."
+          echo "Auditing frontend dependencies with npm audit (threshold: high)..."
           if [ -f frontend/package.json ]; then
             cd frontend
-            npm audit --omit=dev --audit-level=critical
+            npm audit --audit-level=high
           fi
 
       - name: Audit Backend Python Dependencies
