@@ -20,32 +20,35 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies (locked)
         run: |
-          python -m pip install --upgrade pip
-          if [ -f backend/pyproject.toml ]; then
-            cd backend
-            pip install -e ".[test]"
-            pip install pytest pytest-asyncio
-          else
-            echo "Backend pyproject.toml not yet present. Skipping test run."
-          fi
+          cd backend
+          uv sync --frozen --extra test
 
       - name: Run Backend Lint
         run: |
           cd backend
-          python -m ruff check app tests
+          uv run ruff check app tests
+
+      - name: Run Backend Type Check (new errors only; baseline in .basedpyright/)
+        run: |
+          cd backend
+          uv run basedpyright
 
       - name: Run Backend Tests
         run: |
-          if [ -d backend/tests ]; then
-            cd backend
-            pytest -v
-          else
-            echo "Test suite placeholder."
-          fi
+          cd backend
+          uv run pytest -v
 
   frontend-lint-and-typecheck:
+    # NOTE: runs on Node 22. The display name is kept as "(Node 20)" because branch protection on main
+    # requires a check with exactly this name; rename both together in repo settings.
     name: Frontend CI (Node 20)
     runs-on: ubuntu-latest
     steps:
@@ -55,7 +58,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Frontend Build Verification
         run: |
@@ -108,7 +111,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 

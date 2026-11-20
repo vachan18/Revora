@@ -2,8 +2,6 @@
 # REVORA Production Docker Compose Example (Issue #66 Reference Topology)
 # Enterprise High-Availability Production Architecture Blueprint
 # ==============================================================================
-version: '3.8'
-
 services:
   postgres-prod:
     image: postgres:16-alpine

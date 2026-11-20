@@ -20,11 +20,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Install packaging tools and dependencies
-COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" wheel && \
-    pip install --no-cache-dir . && \
-    pip uninstall -y setuptools || true
+# Install uv (pinned) and sync the exact locked, production-only dependency set.
+# The application source is copied into the runtime image separately, so the
+# project itself is not installed into the virtual environment.
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal runtime image

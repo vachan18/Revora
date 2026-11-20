@@ -15,7 +15,7 @@ Container scanning is executed using **Aqua Security Trivy v0.36.0** across thre
 | Component | Manifest / Build Spec | Base Image | Runtime Privileges | Scanners Enabled |
 | :--- | :--- | :--- | :--- | :--- |
 | **Backend Service** | `backend/Dockerfile` | `python:3.12-slim` (multi-stage) | Non-root `revora` (UID 10001) | `vuln,secret,misconfig` |
-| **Frontend Service** | `frontend/Dockerfile` | `node:20-alpine` (build)<br>`nginx:1.27-alpine` (runtime) | Non-privileged Nginx worker | `vuln,secret,misconfig` |
+| **Frontend Service** | `frontend/Dockerfile` | `node:22-alpine` (build)<br>`nginx:1.27-alpine` (runtime) | Non-privileged Nginx worker | `vuln,secret,misconfig` |
 | **Infrastructure & IaC** | `infrastructure/docker-compose.yml`<br>`infrastructure/docker-compose.uat.yml`<br>`infrastructure/docker-compose.prod.yml` | N/A (Compose Spec v3.8) | Isolated internal networks | `config,secret` |
 
 ---
@@ -24,7 +24,7 @@ Container scanning is executed using **Aqua Security Trivy v0.36.0** across thre
 
 To optimize runner capacity and eliminate duplicate or unnecessary scans, `.github/workflows/container-security.yml` executes strictly on:
 
-1. **Pull Requests targeting `main`**: Filtered to changes modifying container build contexts (`backend/Dockerfile`, `frontend/Dockerfile`, `infrastructure/**`, `pyproject.toml`, `requirements*.txt`, `package*.json`, `.trivyignore`).
+1. **Pull Requests targeting `main`**: Filtered to changes modifying container build contexts (`backend/Dockerfile`, `frontend/Dockerfile`, `infrastructure/**`, `pyproject.toml`, `uv.lock`, `package*.json`, `.trivyignore`).
 2. **Pushes to `main`**: Verifies merged builds prior to container deployment.
 3. **Scheduled Weekly Baseline**: Runs every Monday at `08:00 UTC` (`cron: '0 8 * * 1'`) to detect newly published CVEs affecting existing base images.
 4. **Manual Dispatch**: Supports `workflow_dispatch` for on-demand security reviews.

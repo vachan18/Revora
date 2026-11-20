@@ -193,7 +193,7 @@ jobs:
           cat << 'EOF' >> $GITHUB_STEP_SUMMARY
           ### 🛡️ Frontend Container Security Scan (Trivy)
           - **Image Ref**: `revora-frontend:scan`
-          - **Base Image**: `node:20-alpine` (builder) -> `nginx:1.27-alpine` (runner)
+          - **Base Image**: `node:22-alpine` (builder) -> `nginx:1.27-alpine` (runner)
           - **Scanners**: Vulnerabilities (`os,library`), Secrets, Misconfigurations
           - **Policy**: Fail on `CRITICAL,HIGH`
           - **Artifact**: `trivy-frontend-results.sarif` uploaded
