@@ -242,7 +242,7 @@ class RedisSlidingWindowRateLimiter:
                 remaining = max(0, max_requests - count)
                 reset_sec = max(0, int(60.0 - (now - oldest[0][1]))) if oldest else 0
                 return max_requests, remaining, reset_sec
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
         return self.fallback.get_info(key, limit=max_requests)
 
@@ -258,7 +258,7 @@ class RedisSlidingWindowRateLimiter:
                     keys = client.keys(f"{self.key_prefix}:*")
                     if keys:
                         client.delete(*keys)
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
 
 
@@ -312,7 +312,7 @@ def is_trusted_proxy(ip_or_host: Optional[str]) -> bool:
     try:
         addr = ipaddress.ip_address(clean)
         for entry in trusted_entries:
-            if isinstance(entry, (ipaddress.IPv4Network, ipaddress.IPv6Network)):
+            if isinstance(entry, (ipaddress.IPv4Network, ipaddress.IPv6Network)):  # noqa: SIM102
                 if addr in entry:
                     return True
     except ValueError:

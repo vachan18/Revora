@@ -45,7 +45,7 @@ class FindingValidator:
             findings_raw = data.get("findings", [])
             if not isinstance(findings_raw, list):
                 # If LLM returned single finding dict
-                if "category" in data and "title" in data:
+                if "category" in data and "title" in data:  # noqa: SIM108
                     findings_raw = [data]
                 else:
                     findings_raw = []
@@ -214,7 +214,7 @@ class FindingValidator:
                     # Both same type: keep finding with higher confidence or longer evidence
                     if finding.confidence_score > existing.confidence_score:
                         seen_keys[key] = finding
-                    elif finding.confidence_score == existing.confidence_score:
+                    elif finding.confidence_score == existing.confidence_score:  # noqa: SIM102
                         if len(finding.technical_evidence or "") > len(existing.technical_evidence or ""):
                             seen_keys[key] = finding
             else:

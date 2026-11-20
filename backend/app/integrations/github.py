@@ -245,7 +245,7 @@ class GitHubService:
                     await asyncio.sleep(delay)
                     delay *= 2
                     continue
-                raise RevoraException(f"GitHub API unreachable after {max_retries} attempts: {last_error}")
+                raise RevoraException(f"GitHub API unreachable after {max_retries} attempts: {last_error}") from err
 
         raise RevoraException(f"Failed to publish review after {max_retries} attempts: {last_error}")
 

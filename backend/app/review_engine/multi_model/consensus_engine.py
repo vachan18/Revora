@@ -27,7 +27,7 @@ class ConsensusEngine:
             is_sim, _ = SemanticDeduplicator.are_semantically_similar(f1, f2, threshold=0.82)
             if is_sim:
                 return True
-        except Exception:
+        except Exception:  # noqa: S110
             pass
 
         if f1.file_path != f2.file_path:

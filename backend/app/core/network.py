@@ -94,7 +94,7 @@ def is_ip_safe(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, allow_loop
     ):
         return False
 
-    for net in FORBIDDEN_IP_NETWORKS:
+    for net in FORBIDDEN_IP_NETWORKS:  # noqa: SIM110
         if ip_obj in net:
             return False
 

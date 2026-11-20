@@ -61,7 +61,7 @@ class CircuitBreaker:
         metrics = self.get_metrics(provider_name)
         now = time.time()
 
-        if metrics.state == CircuitState.OPEN:
+        if metrics.state == CircuitState.OPEN:  # noqa: SIM102
             if metrics.last_failure_time and (now - metrics.last_failure_time) >= self.recovery_timeout_seconds:
                 # Transition to HALF_OPEN to attempt recovery
                 metrics.state = CircuitState.HALF_OPEN

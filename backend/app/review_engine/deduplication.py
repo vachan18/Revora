@@ -53,7 +53,7 @@ class LightweightEmbeddingEngine:
         """Compute cosine similarity between two normalized vectors."""
         if len(v1) != len(v2):
             return 0.0
-        dot_product = sum(a * b for a, b in zip(v1, v2))
+        dot_product = sum(a * b for a, b in zip(v1, v2))  # noqa: B905
         return max(0.0, min(1.0, dot_product))
 
 

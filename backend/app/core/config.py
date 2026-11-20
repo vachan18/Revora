@@ -1,6 +1,6 @@
 """Application Configuration."""
 
-from typing import List, Optional, Set
+from typing import List, Literal, Optional, Set
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     UAT_DOMAIN: Optional[str] = None
     OTEL_ENABLED: bool = False
     OTEL_SERVICE_NAME: str = "revora-backend"
+    SENTRY_DSN: Optional[str] = None  # error tracking is disabled when unset
+    SENTRY_RELEASE: Optional[str] = None
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.0
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://localhost:3000",
@@ -143,7 +146,7 @@ class Settings(BaseSettings):
 
     # Auth & Cookie Security (Issue #102)
     COOKIE_SECURE: bool = False
-    COOKIE_SAMESITE: str = "lax"
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
     COOKIE_DOMAIN: Optional[str] = None
 
     # Email Delivery & Provider Abstraction (Issue #96)

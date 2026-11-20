@@ -63,7 +63,7 @@ class GeminiProvider(BaseAIProvider):
                     raise RevoraException("Gemini returned no response candidates.")
                 return candidates[0]["content"]["parts"][0]["text"]
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed Gemini API response: {err}")
+                raise RevoraException(f"Malformed Gemini API response: {err}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:

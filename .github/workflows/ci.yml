@@ -44,7 +44,7 @@ jobs:
       - name: Run Backend Tests
         run: |
           cd backend
-          uv run pytest -v
+          uv run pytest -v --cov
 
   frontend-lint-and-typecheck:
     name: Frontend CI (Node 22)
@@ -64,7 +64,7 @@ jobs:
             cd frontend
             npm ci
             npm run lint
-            npm test
+            npm run test:coverage
             npm run build
             echo "Bundle asset inventory:"
             find dist/assets -type f -name '*.js' -printf '%s bytes  %p\n' | sort -nr

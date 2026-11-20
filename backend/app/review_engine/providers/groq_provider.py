@@ -73,7 +73,7 @@ class GroqProvider(BaseAIProvider):
                     raise RevoraException("Groq returned no completion choices.")
                 return choices[0]["message"]["content"]
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed Groq API response: {err}")
+                raise RevoraException(f"Malformed Groq API response: {err}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:

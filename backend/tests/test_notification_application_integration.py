@@ -704,26 +704,25 @@ async def test_notifications_non_blocking_on_error(db_session: AsyncSession, set
     publisher = GitHubReviewPublisher(db_session)
 
     # Simulate NotificationService throwing an unexpected database or network exception
-    with patch(
+    with (
+        patch(
         "app.services.notification_service.NotificationService.notify_organization_members",
         side_effect=RuntimeError("Redis connection failure"),
+    ), patch.object(publisher.pipeline, "run", new_callable=AsyncMock, return_value=mock_engine_result),
+        patch(
+            "app.integrations.github.github_service.get_pull_request_diff",
+            new_callable=AsyncMock,
+            return_value="diff --git a/a.py b/a.py\n+x=1",
+        ),
+        patch(
+            "app.integrations.github.github_service.create_pull_request_review",
+            new_callable=AsyncMock,
+            return_value={"id": 4242},
+        ),
     ):
-        with (
-            patch.object(publisher.pipeline, "run", new_callable=AsyncMock, return_value=mock_engine_result),
-            patch(
-                "app.integrations.github.github_service.get_pull_request_diff",
-                new_callable=AsyncMock,
-                return_value="diff --git a/a.py b/a.py\n+x=1",
-            ),
-            patch(
-                "app.integrations.github.github_service.create_pull_request_review",
-                new_callable=AsyncMock,
-                return_value={"id": 4242},
-            ),
-        ):
-            # execute_review_job must still succeed!
-            result = await publisher.execute_review_job(job.id)
-            assert result["status"] == "completed"
+        # execute_review_job must still succeed!
+        result = await publisher.execute_review_job(job.id)
+        assert result["status"] == "completed"
 
     await db_session.refresh(job)
     assert job.status == "completed"

@@ -46,7 +46,7 @@ class BaseStaticScanner(ABC):
         if has_ext:
             return True
 
-        if language and language.lower() in self.supported_languages:
+        if language and language.lower() in self.supported_languages:  # noqa: SIM103
             return True
 
         return False

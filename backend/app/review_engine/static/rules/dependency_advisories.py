@@ -100,7 +100,7 @@ def check_package_advisory(package_name: str, version_str: str) -> Optional[Tupl
     clean_version = version_str.strip().lstrip("^~=<>v")
 
     for pkg, ver_pattern, cve, title, severity, desc, fix in KNOWN_ADVISORIES:
-        if pkg == pkg_clean:
+        if pkg == pkg_clean:  # noqa: SIM102
             if re.search(ver_pattern, clean_version):
                 return cve, title, severity, desc, fix
 

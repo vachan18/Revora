@@ -411,10 +411,8 @@ async def test_failure_error_text_is_sanitized_in_job_notification_and_logs(db_s
     job, *_ = await make_job(db_session, max_attempts=1)
     pub = GitHubReviewPublisher(db_session)
     pub.pipeline.run = AsyncMock(side_effect=RuntimeError(SECRET_TEXT))
-    with GitHubMocks():
-        with caplog.at_level("DEBUG"):
-            with pytest.raises(RuntimeError):
-                await pub.execute_review_job(job.id, worker_id="w")
+    with GitHubMocks(), caplog.at_level("DEBUG"), pytest.raises(RuntimeError):
+        await pub.execute_review_job(job.id, worker_id="w")
 
     fresh = await reload_job(db_session, job.id)
     assert fresh.status == "dead_letter"
@@ -429,9 +427,8 @@ async def test_terminal_failure_does_not_leave_check_run_in_progress(db_session)
     job, *_ = await make_job(db_session, max_attempts=1)
     pub = GitHubReviewPublisher(db_session)
     pub.pipeline.run = AsyncMock(side_effect=RuntimeError("boom"))
-    with GitHubMocks() as gh:
-        with pytest.raises(RuntimeError):
-            await pub.execute_review_job(job.id, worker_id="w")
+    with GitHubMocks() as gh, pytest.raises(RuntimeError):
+        await pub.execute_review_job(job.id, worker_id="w")
     kwargs = gh.update_check_run.await_args.kwargs
     assert kwargs["status"] == "completed" and kwargs["conclusion"] == "neutral"
 

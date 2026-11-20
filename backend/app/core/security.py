@@ -34,7 +34,7 @@ def derive_fernet_key(raw_key: str) -> bytes:
         decoded = base64.urlsafe_b64decode(raw_bytes)
         if len(decoded) == 32:
             return raw_bytes
-    except Exception:
+    except Exception:  # noqa: S110
         pass
     digest = hashlib.sha256(raw_key.encode("utf-8")).digest()
     return base64.urlsafe_b64encode(digest)
@@ -62,7 +62,7 @@ def decrypt_secret(value: Optional[str], key: Optional[str] = None) -> Optional[
     except InvalidToken:
         if not value.startswith("gAAAAA"):
             return value
-        raise ValueError("Failed to decrypt secret: invalid encryption key or corrupted data.")
+        raise ValueError("Failed to decrypt secret: invalid encryption key or corrupted data.") from None
 
 
 # In-memory revocation cache with expiration timestamps: {jti: exp_timestamp}
@@ -93,7 +93,7 @@ def create_access_token(
     family_id: Optional[str] = None,
 ) -> str:
     now = datetime.now(timezone.utc)
-    if expires_delta:
+    if expires_delta:  # noqa: SIM108
         expire = now + expires_delta
     else:
         expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

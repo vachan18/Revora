@@ -62,16 +62,6 @@
                 }
             }
         ],
-        "./app/api/v1/test_suggestions.py": [
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 31,
-                    "endColumn": 45,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/core/network.py": [
             {
                 "code": "reportArgumentType",
@@ -134,72 +124,12 @@
                 }
             }
         ],
-        "./app/core/security.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 41,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 21,
-                    "endColumn": 45,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 41,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 41,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/core/stream_ticket_manager.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
                     "startColumn": 27,
                     "endColumn": 35,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./app/core/telemetry.py": [
-            {
-                "code": "reportMissingImports",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 54,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportMissingImports",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 44,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportMissingImports",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 40,
                     "lineCount": 1
                 }
             }
@@ -244,32 +174,6 @@
                 }
             }
         ],
-        "./app/review_engine/evaluation/runner.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 11,
-                    "endColumn": 17,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 30,
-                    "endColumn": 49,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 18,
-                    "endColumn": 34,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/review_engine/github_formatter.py": [
             {
                 "code": "reportAttributeAccessIssue",
@@ -294,24 +198,6 @@
                 "range": {
                     "startColumn": 43,
                     "endColumn": 51,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./app/review_engine/pipeline.py": [
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 20,
-                    "endColumn": 37,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 26,
-                    "endColumn": 43,
                     "lineCount": 1
                 }
             }
@@ -408,16 +294,6 @@
                 }
             }
         ],
-        "./app/services/organization_service.py": [
-            {
-                "code": "reportCallIssue",
-                "range": {
-                    "startColumn": 18,
-                    "endColumn": 85,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/services/review_job_runner.py": [
             {
                 "code": "reportArgumentType",
@@ -470,14 +346,6 @@
         ],
         "./app/services/review_policy_service.py": [
             {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 57,
-                    "endColumn": 65,
-                    "lineCount": 1
-                }
-            },
-            {
                 "code": "reportArgumentType",
                 "range": {
                     "startColumn": 28,
@@ -490,32 +358,6 @@
                 "range": {
                     "startColumn": 28,
                     "endColumn": 35,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./app/services/settings_service.py": [
-            {
-                "code": "reportCallIssue",
-                "range": {
-                    "startColumn": 16,
-                    "endColumn": 26,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportCallIssue",
-                "range": {
-                    "startColumn": 12,
-                    "endColumn": 22,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportCallIssue",
-                "range": {
-                    "startColumn": 12,
-                    "endColumn": 22,
                     "lineCount": 1
                 }
             }

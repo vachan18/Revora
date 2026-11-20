@@ -249,7 +249,7 @@ class WebhookService:
                         ts_epoch = dt.timestamp()
         except Exception as e:
             logger.warning("Failed to parse webhook delivery timestamp '%s': %s", raw_val, e)
-            raise ValueError(f"INVALID_TIMESTAMP: Webhook delivery timestamp '{raw_val}' could not be parsed.")
+            raise ValueError(f"INVALID_TIMESTAMP: Webhook delivery timestamp '{raw_val}' could not be parsed.") from e
 
         if ts_epoch is None:
             raise ValueError(f"INVALID_TIMESTAMP: Webhook delivery timestamp '{raw_val}' could not be parsed.")
@@ -314,7 +314,7 @@ class WebhookService:
                 payload = json.loads(payload_bytes.decode("utf-8"))
             except Exception as e:
                 logger.error("Failed to parse webhook JSON for delivery %s: %s", delivery_id, e)
-                raise ValueError(f"MALFORMED_JSON: Failed to decode JSON payload: {e}")
+                raise ValueError(f"MALFORMED_JSON: Failed to decode JSON payload: {e}") from e
 
             # 4. Validate payload shape before database writes (Issue #109)
             self.validate_payload_shape(event_type, payload)

@@ -57,7 +57,7 @@ class FixVerifier:
             for char in proposed_snippet:
                 if char in matching.values():
                     stack.append(char)
-                elif char in matching.keys():
+                elif char in matching:  # noqa: SIM102
                     if not stack or stack.pop() != matching[char]:
                         syntax_valid = False
                         new_findings.append("Unbalanced delimiters in JavaScript/TypeScript patch.")
