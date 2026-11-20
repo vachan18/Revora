@@ -84,6 +84,14 @@ class TestSuggestionService:
             await self.session.refresh(s)
         return saved
 
+    async def get_test_by_id(self, suggestion_id: str) -> TestSuggestion:
+        """Fetch a test suggestion by ID or raise a 404."""
+        res = await self.session.execute(select(TestSuggestion).where(TestSuggestion.id == suggestion_id))
+        sugg = res.scalar_one_or_none()
+        if not sugg:
+            raise RevoraException(f"Test suggestion {suggestion_id} not found.", status_code=404)
+        return sugg
+
     async def review_test_suggestion(
         self,
         suggestion_id: str,
