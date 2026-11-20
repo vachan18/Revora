@@ -64,3 +64,6 @@ dist-ssr/
 *.swo
 .DS_Store
 Thumbs.db
+
+# Third-party agent skills (keep in ~/.claude/skills; project skills go in .claude/skills)
+.agents/
