@@ -47,7 +47,9 @@ jobs:
           uv run pytest -v --cov
 
   frontend-lint-and-typecheck:
-    name: Frontend CI (Node 22)
+    # NOTE: runs on Node 22. The display name is kept as "(Node 20)" because branch protection on main
+    # requires a check with exactly this name; rename both together in repo settings.
+    name: Frontend CI (Node 20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
