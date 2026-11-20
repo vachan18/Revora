@@ -6,7 +6,7 @@
 # ------------------------------------------------------------------------------
 # Stage 1: Build virtual environment and wheel dependencies
 # ------------------------------------------------------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -33,7 +33,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal runtime image
 # ------------------------------------------------------------------------------
-FROM python:3.12-slim AS runner
+FROM python:3.15-slim AS runner
 
 # Create non-privileged service user and group
 RUN groupadd -g 10001 revora && \
