@@ -64,7 +64,7 @@ class OpenAIProvider(BaseAIProvider):
                     raise RevoraException("OpenAI returned no completion choices.")
                 return choices[0]["message"]["content"]
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed OpenAI API response: {err}")
+                raise RevoraException(f"Malformed OpenAI API response: {err}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:

@@ -93,7 +93,7 @@ class BanditASTVisitor(ast.NodeVisitor):
             elif isinstance(target, ast.Attribute):
                 target_name = target.attr
 
-            if re.search(r"(?:password|passwd|pwd|secret_key|api_secret)\b", target_name, re.I):
+            if re.search(r"(?:password|passwd|pwd|secret_key|api_secret)\b", target_name, re.I):  # noqa: SIM102
                 if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
                     val = node.value.value
                     if len(val) >= 4 and not val.startswith(("${", "{", "%")):

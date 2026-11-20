@@ -61,7 +61,7 @@ class NotificationStreamManager:
                     q.get_nowait()
                     q.put_nowait(formatted_event)
                     delivered_count += 1
-                except Exception:
+                except Exception:  # noqa: S110
                     pass
 
         return delivered_count

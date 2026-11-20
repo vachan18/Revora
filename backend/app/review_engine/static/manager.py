@@ -139,10 +139,7 @@ class StaticAnalysisManager:
                 for line in h.content.splitlines():
                     if line.startswith("@@"):
                         continue
-                    if line.startswith("+") and not line.startswith("+++"):
-                        file_lines[curr_line] = line[1:]
-                        curr_line += 1
-                    elif line.startswith(" "):
+                    if line.startswith("+") and not line.startswith("+++") or line.startswith(" "):
                         file_lines[curr_line] = line[1:]
                         curr_line += 1
                     elif line.startswith("-"):

@@ -83,7 +83,7 @@ class AnthropicProvider(BaseAIProvider):
                 # Return cleaned or raw text so downstream validators can attempt recovery
                 return text_content
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed Anthropic API response: {err}")
+                raise RevoraException(f"Malformed Anthropic API response: {err}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:

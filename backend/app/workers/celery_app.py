@@ -1,8 +1,10 @@
 """Celery Worker Configuration."""
 
 from celery import Celery
+from celery.signals import worker_init
 
 from app.core.config import settings
+from app.core.error_tracking import init_error_tracking
 
 celery_app = Celery(
     "revora_worker",
@@ -33,3 +35,8 @@ celery_app.conf.update(
         },
     },
 )
+
+
+@worker_init.connect
+def _init_worker_error_tracking(**_kwargs) -> None:
+    init_error_tracking("worker")

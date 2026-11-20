@@ -22,18 +22,23 @@ dependencies = [
     "bcrypt>=4.0.1",
     "httpx>=0.28.0",
     "pyyaml>=6.0.0",
+    "sentry-sdk[fastapi,celery]>=2.20.0",
+    "opentelemetry-sdk>=1.29.0",
+    "opentelemetry-instrumentation-fastapi>=0.50b0",
 ]
 
 [project.optional-dependencies]
 test = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
     "ruff>=0.8.0",
     "basedpyright>=1.31.0",
 ]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
     "ruff>=0.8.0",
     "basedpyright>=1.31.0",
 ]
@@ -60,15 +65,35 @@ exclude = [
     "__pycache__",
     "alembic",
     ".pytest_cache",
+    "tests/fixtures",
     ".ruff_cache",
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
-ignore = ["E501", "F403", "F405", "W293"]
+select = ["E", "F", "W", "I", "B", "S", "ASYNC", "SIM"]
+ignore = [
+    "E501", "F403", "F405", "W293",
+    "B008",  # FastAPI Depends()/Query() in argument defaults is the framework idiom
+    "S101",  # assert is used for invariants
+    "S104",  # binding 0.0.0.0 is intentional inside containers
+    "S105", "S106",  # name-based heuristics; secrets are loaded from settings, not hardcoded
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B017", "SIM117", "ASYNC"]
 
 [tool.basedpyright]
 include = ["app"]
 exclude = ["**/__pycache__", "alembic"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/**/__pycache__/*"]
+
+[tool.coverage.report]
+# Floor set just under the 78.0% measured in CI against merged main (Nov 2026; local Windows runs read higher).
+# Ratchet upward as coverage improves.
+fail_under = 75
+skip_covered = true

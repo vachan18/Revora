@@ -291,7 +291,7 @@ class TokenManager:
                 self.revoke_jti(jti, exp=exp)
             if family_id:
                 self.compromise_family(family_id)
-        except Exception:
+        except Exception:  # noqa: S110
             pass
 
     def reset(self) -> None:
@@ -307,7 +307,7 @@ class TokenManager:
                     client.delete(key)
                 for key in client.scan_iter(f"{self.family_prefix}*"):
                     client.delete(key)
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
 
 

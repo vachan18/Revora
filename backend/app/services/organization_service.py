@@ -273,7 +273,7 @@ class OrganizationService:
         )
         inv = (await self.session.execute(stmt)).scalar_one_or_none()
         if not inv:
-            raise NotFoundError("Pending Invitation with specified token not found.")
+            raise NotFoundError("Pending invitation", "provided token")
 
         now = datetime.now(timezone.utc)
         expires_at = inv.expires_at

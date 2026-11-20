@@ -99,7 +99,7 @@ def compute_backoff_seconds(attempt: int) -> float:
     """Exponential backoff (base * 2^(attempt-1)) capped at the max, plus up to 10% jitter."""
     exp = max(attempt - 1, 0)
     delay = min(settings.REVIEW_JOB_RETRY_MAX_SECONDS, settings.REVIEW_JOB_RETRY_BASE_SECONDS * (2**exp))
-    return delay + random.uniform(0, delay * 0.1)
+    return delay + random.uniform(0, delay * 0.1)  # noqa: S311 - retry jitter, not security-sensitive
 
 
 def status_detail(job: ReviewJob, now: Optional[datetime] = None) -> str:

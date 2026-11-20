@@ -127,7 +127,7 @@ class SafeSandbox:
         cls,
         args: List[str],
         cwd: Optional[str] = None,
-        timeout: Optional[float] = None,
+        timeout: Optional[float] = None,  # noqa: ASYNC109
         input_data: Optional[str] = None,
     ) -> Tuple[int, str, str]:
         """Execute a trusted static analysis binary with strict resource and isolation constraints.
@@ -165,12 +165,12 @@ class SafeSandbox:
                 try:
                     process.kill()
                     await process.wait()
-                except Exception:
+                except Exception:  # noqa: S110
                     pass
                 logger.warning(f"Scanner process {args[0]} timed out after {timeout}s and was terminated.")
                 return -1, "", f"Scan timed out after {timeout} seconds."
             except asyncio.CancelledError:
-                try:
+                try:  # noqa: SIM105
                     process.kill()
                 except ProcessLookupError:
                     pass

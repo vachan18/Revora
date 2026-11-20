@@ -132,7 +132,7 @@ class RuffScanner(BaseStaticScanner):
             async with SafeSandbox.isolated_workspace() as ws_dir:
                 file_name = os.path.basename(target.file_path)
                 temp_file = os.path.join(ws_dir, file_name)
-                with open(temp_file, "w", encoding="utf-8") as f:
+                with open(temp_file, "w", encoding="utf-8") as f:  # noqa: ASYNC230
                     f.write(target.content)
 
                 code, stdout, stderr = await SafeSandbox.execute_scanner_command(

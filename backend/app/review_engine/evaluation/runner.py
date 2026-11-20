@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from app.review_engine.evaluation.dataset import EVALUATION_DATASET
-from app.review_engine.evaluation.evaluator import ReviewQualityEvaluator
+from app.review_engine.evaluation.evaluator import QualityBenchmarkReport, ReviewQualityEvaluator
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.providers.mock_provider import MockAIProvider
 
@@ -53,8 +53,8 @@ async def run_evaluation(
     mode: str = "ai",
     output_json: str = "",
     output_md: str = "",
-) -> ReviewQualityEvaluator:
-    if provider_name.lower() == "mock":
+) -> QualityBenchmarkReport:
+    if provider_name.lower() == "mock":  # noqa: SIM108
         provider = MockAIProvider()
     else:
         provider = get_ai_provider()
@@ -65,12 +65,12 @@ async def run_evaluation(
     if output_json:
         out_p = Path(output_json)
         out_p.parent.mkdir(parents=True, exist_ok=True)
-        out_p.write_text(report.to_json(), encoding="utf-8")
+        out_p.write_text(report.to_json(), encoding="utf-8")  # noqa: ASYNC240
 
     if output_md:
         out_md = Path(output_md)
         out_md.parent.mkdir(parents=True, exist_ok=True)
-        out_md.write_text(report.to_markdown_summary(), encoding="utf-8")
+        out_md.write_text(report.to_markdown_summary(), encoding="utf-8")  # noqa: ASYNC240
 
     return report
 
@@ -97,10 +97,10 @@ async def run_cli() -> int:
     print(markdown_summary)
 
     if args.output_json:
-        print(f"Machine-readable report written to {Path(args.output_json).resolve()}")
+        print(f"Machine-readable report written to {Path(args.output_json).resolve()}")  # noqa: ASYNC240
 
     if args.output_md:
-        print(f"Markdown report written to {Path(args.output_md).resolve()}")
+        print(f"Markdown report written to {Path(args.output_md).resolve()}")  # noqa: ASYNC240
 
     if not report.all_gates_passed():
         print("❌ Quality benchmark gates failed!", file=sys.stderr)

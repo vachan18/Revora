@@ -11,6 +11,7 @@ from app.api.metrics import router as metrics_router
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.database import check_db_connection
+from app.core.error_tracking import REQUEST_ID_HEADER, init_error_tracking, resolve_request_id, set_request_id
 from app.core.exceptions import PayloadTooLargeError, register_exception_handlers
 from app.core.logging import logger
 from app.core.telemetry import telemetry_manager
@@ -35,7 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
             from alembic import command
 
-            base_dir = pathlib.Path(__file__).resolve().parent.parent
+            base_dir = pathlib.Path(__file__).resolve().parent.parent  # noqa: ASYNC240
             alembic_ini_path = base_dir / "alembic.ini"
             if alembic_ini_path.exists():
                 logger.info("Executing automated database migrations (AUTO_MIGRATE=True)...")
@@ -123,6 +124,8 @@ class DiffBodyLimitMiddleware:
         await response(scope, receive, send)
 
 
+init_error_tracking("api")
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Enterprise-grade AI-powered GitHub Pull Request Review and Security Intelligence Platform Backend.",
@@ -150,6 +153,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """Propagate a validated X-Request-ID (or mint one) for log and error-report correlation."""
+    request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
+    set_request_id(request_id)
+    try:
+        response = await call_next(request)
+    finally:
+        set_request_id(None)
+    response.headers[REQUEST_ID_HEADER] = request_id
+    return response
 
 
 @app.middleware("http")

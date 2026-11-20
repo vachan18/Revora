@@ -168,7 +168,7 @@ class ReviewPolicyService:
         sources: Dict[str, str] = {}
         repo_overrides_dict: Dict[str, Any] = {}
 
-        for key in sys_defaults.keys():
+        for key in sys_defaults:
             if key in overridden_keys:
                 effective[key] = repo_dict[key]
                 sources[key] = "repository"
@@ -187,7 +187,7 @@ class ReviewPolicyService:
             user_res = await self.session.execute(user_stmt)
             updater = user_res.scalar_one_or_none()
             if updater:
-                updater_label = updater.email or updater.username
+                updater_label = updater.email
 
         return EffectivePolicyResponse(
             repository_id=repo_id,

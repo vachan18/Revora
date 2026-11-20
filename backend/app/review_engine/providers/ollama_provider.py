@@ -54,7 +54,7 @@ class OllamaProvider(BaseAIProvider):
             try:
                 resp = await client.post(url, json=body)
             except httpx.RequestError as exc:
-                raise RevoraException(f"Failed to connect to Ollama at {self.base_url}: {exc}", status_code=503)
+                raise RevoraException(f"Failed to connect to Ollama at {self.base_url}: {exc}", status_code=503) from exc
 
             if resp.status_code != 200:
                 logger.error(f"Ollama API error ({resp.status_code}): {resp.text}")

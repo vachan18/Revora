@@ -95,12 +95,12 @@ async def github_webhook_handler(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(auth_err.message),
-        )
+        ) from auth_err
     except ValueError as val_err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(val_err),
-        )
+        ) from val_err
     except HTTPException:
         raise
     except Exception as e:
@@ -108,4 +108,4 @@ async def github_webhook_handler(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error processing webhook",
-        )
+        ) from e

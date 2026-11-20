@@ -34,7 +34,7 @@ class SecretScanner(BaseStaticScanner):
             return False
         # Secret scanner examines all text files
         lower = file_path.lower()
-        if lower.endswith((".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".lock", ".pyc")):
+        if lower.endswith((".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".lock", ".pyc")):  # noqa: SIM103
             return False
         return True
 

@@ -84,7 +84,6 @@ class SettingsService:
                 is_active=p.is_active,
                 is_default=p.is_default,
                 created_at=p.created_at,
-                updated_at=p.updated_at,
             )
             for p in providers
         ]
@@ -118,7 +117,6 @@ class SettingsService:
             is_active=provider.is_active,
             is_default=provider.is_default,
             created_at=provider.created_at,
-            updated_at=provider.updated_at,
         )
 
     async def delete_ai_provider(self, provider_id: str, org_id: Optional[str] = None) -> bool:
@@ -159,7 +157,6 @@ class SettingsService:
             is_active=provider.is_active,
             is_default=provider.is_default,
             created_at=provider.created_at,
-            updated_at=provider.updated_at,
         )
 
     async def test_ai_provider(self, provider_id: str, org_id: Optional[str] = None) -> Dict[str, Any]:

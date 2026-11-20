@@ -106,10 +106,10 @@ class ReviewPipeline:
 
         if self.orchestrator.last_execution_metadata and self.orchestrator.last_execution_metadata.get("fallback_occurred"):
             chain = " -> ".join(self.orchestrator.last_execution_metadata.get("fallback_chain", []))
-            summary.overview_markdown = (
+            summary.summary_markdown = (
                 f"> [!WARNING]\n"
                 f"> **Failover Active**: Primary review provider encountered an issue. Review completed via fallback: `{chain}`.\n\n"
-                + summary.overview_markdown
+                + summary.summary_markdown
             )
 
         # Stage 12: Store review results in Database (if session provided)
