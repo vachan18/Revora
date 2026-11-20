@@ -94,6 +94,7 @@ services:
     command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "warning", "-c", "4"]
     environment:
       - ENVIRONMENT=production
+      - USE_CELERY=true
       - AUTO_MIGRATE=false
       - DATABASE_URL=postgresql+asyncpg://${PROD_POSTGRES_USER}:${PROD_POSTGRES_PASSWORD}@postgres-prod:5432/${PROD_POSTGRES_DB}
       - REDIS_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
@@ -105,6 +106,33 @@ services:
       - GITHUB_APP_ID=${PROD_GITHUB_APP_ID:?PROD_GITHUB_APP_ID is required}
       - GITHUB_PRIVATE_KEY=${PROD_GITHUB_PRIVATE_KEY:?PROD_GITHUB_PRIVATE_KEY is required}
       - GITHUB_WEBHOOK_SECRET=${PROD_GITHUB_WEBHOOK_SECRET:?PROD_GITHUB_WEBHOOK_SECRET is required}
+    depends_on:
+      postgres-prod:
+        condition: service_healthy
+      redis-prod:
+        condition: service_healthy
+    networks:
+      - revora-prod-net
+
+  beat-prod:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-beat-prod
+    restart: always
+    # Exactly one beat instance must run: it schedules the stale review job sweeper (Issue #113).
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+    environment:
+      - ENVIRONMENT=production
+      - USE_CELERY=true
+      - AUTO_MIGRATE=false
+      - DATABASE_URL=postgresql+asyncpg://${PROD_POSTGRES_USER}:${PROD_POSTGRES_PASSWORD}@postgres-prod:5432/${PROD_POSTGRES_DB}
+      - REDIS_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${PROD_REDIS_PASSWORD}@redis-prod:6379/0
+      - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY is required}
+      - LOG_LEVEL=WARNING
+      - LOG_FORMAT=json
     depends_on:
       postgres-prod:
         condition: service_healthy
