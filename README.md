@@ -13,6 +13,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF.svg)](https://vitejs.dev)
+[![Node 22](https://img.shields.io/badge/Node-22_LTS-339933.svg)](https://nodejs.org/)
+[![uv](https://img.shields.io/badge/deps-uv_lockfile-DE5FE9.svg)](https://docs.astral.sh/uv/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-38BDF8.svg)](https://tailwindcss.com/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 [![OWASP Hardened](https://img.shields.io/badge/OWASP-Hardened-green.svg)](./docs/security/security-audit-report.md)
@@ -31,6 +33,7 @@ REVORA pairs a high-performance **FastAPI asynchronous backend** with a **Mixpan
 - **Automated Fix & Unit Test Generation**: Line-level before-and-after fix proposals with human-in-the-loop review/apply gates, plus boundary and error-path test generation.
 - **Repository Policy Inheritance**: Per-repository review configurations with organization-wide policy fallback, severity gating thresholds, and path exclusions.
 - **Model Context Protocol (MCP)**: Embedded and standalone MCP servers exposing pull request review and security queries with token authentication and structured audit trails.
+- **Durable Background Review Jobs**: Reviews run as database-backed jobs with atomic claiming, retries with backoff, dead-lettering, and idempotent GitHub publishing, so API/worker restarts never lose or duplicate feedback ([details](./docs/operations/durable-review-jobs.md)).
 - **Hardened Security Architecture**: Strict OWASP BOLA/IDOR protection, HMAC-SHA256 webhook signature verification with replay timestamp validation, proxy-aware sliding-window rate limiting, and automated PII/secret redaction.
 
 ---
@@ -94,7 +97,8 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 | **AI Test Generation** | Test suggestions for changed functions, boundary values, error paths, and security-critical code blocks. | **✅ Production Ready** |
 | **Model Context Protocol** | Standalone MCP server exposing review and repository query capabilities with token auth and audit logging. | **✅ Production Ready** |
 | **Containerization** | Multi-stage Docker builds for backend and frontend with non-root security execution and SPA routing. | **✅ Production Ready** |
-| **Health Monitoring** | Liveness probe (`/health/live`), dependency readiness probe (`/health/ready`), structured JSON logging, and OpenTelemetry. | **✅ Production Ready** |
+| **Durable Review Jobs** | Persistent job queue with atomic claim, lease recovery, retry/backoff, dead-letter state, and idempotent publication. | **✅ Production Ready** |
+| **Health & Observability** | Liveness (`/health/live`) and readiness (`/health/ready`) probes, structured JSON logging, `X-Request-ID` correlation, plus opt-in Sentry error tracking and OpenTelemetry tracing. | **✅ Production Ready** |
 
 ---
 
@@ -103,18 +107,22 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 | Layer | Technologies | Description |
 |---|---|---|
 | **Frontend Framework** | React 19, TypeScript, Vite 8 | Ultra-fast SPA with route lazy-loading and bundle chunk budgeting (<450 kB). |
+| **Marketing Site** | Astro 7, React islands | Static public homepage in `marketing/`, served separately from the product app. |
 | **Styling & Design** | Tailwind CSS v4, Lucide Icons, Motion | Mixpanel Modern ("Violet Orbit"): Electric Violet (`#7C3AED`), full dual dark/light themes. |
 | **Backend Framework** | Python 3.12+, FastAPI, Pydantic v2 | High-throughput asynchronous REST API, OpenAPI/Swagger interactive docs. |
 | **Persistence & ORM** | SQLAlchemy 2.0 Async, Alembic | Async relational data mapping, connection pooling, and automatic startup migrations. |
 | **Databases** | PostgreSQL 16 (UAT/Production), SQLite (Local Dev Quickstart), Redis 7 | Multi-tenant relational storage, cache layer, and distributed rate limiting. |
-| **Background Processing** | Celery, Redis | Asynchronous review job execution, email dispatch, and periodic notification retention pruning. |
+| **Background Processing** | Celery, Redis | Durable review job execution, email dispatch, stale-job recovery, and notification retention pruning. |
 | **AI Engine & Providers** | Gemini, OpenAI, Claude, Groq, Ollama | Multi-provider orchestration, AST static analyzers, and prompt injection sandboxing. |
-| **Observability** | Structured JSON logging, OpenTelemetry | Standardized telemetry, health probes, and audit logging. |
-| **Testing & Quality** | `pytest` (252 tests), `vitest` (74 tests), `ruff`, `oxlint` | 100% green verification gates with zero lint warnings and CodeQL static security analysis. |
+| **Dependency Management** | `uv` + committed `backend/uv.lock`, npm lockfiles | Reproducible installs: Docker, CI, and audits all use the frozen lockfile. `pyproject.toml` is the single Python source. |
+| **Observability** | Structured JSON logging, Sentry (opt-in), OpenTelemetry (opt-in) | Set `SENTRY_DSN` to enable error tracking (no PII, request bodies, or cookies are sent). `X-Request-ID` is propagated on every response. |
+| **Testing & Quality** | `pytest` + coverage, `vitest` + coverage, Playwright, `ruff` (`E,F,W,I,B,S,ASYNC,SIM`), `basedpyright`, `oxlint` | Coverage floors and a type-error baseline enforced in CI, plus CodeQL, dependency review, container scanning, and Dependabot. |
 
 ---
 
 ## 5. Quick Start Guide
+
+**Prerequisites:** Docker (Option A), or Python 3.12+ with [`uv`](https://docs.astral.sh/uv/) and Node.js 22 LTS (Option B; see `.nvmrc`).
 
 ### Option A: Local Containerized Stack (Docker Compose)
 
@@ -133,8 +141,11 @@ docker compose -f infrastructure/docker-compose.yml up --build -d
 
 # 4. Access services
 # Frontend Application: http://localhost:3000
+# Marketing Site:        http://localhost:4321
 # Backend API & Swagger: http://localhost:8000/docs
 ```
+
+The stack runs PostgreSQL, Redis, the API, a Celery worker, the frontend, and the marketing site.
 
 ### Option B: Native Development Mode
 
@@ -142,18 +153,17 @@ docker compose -f infrastructure/docker-compose.yml up --build -d
 ```bash
 cd backend
 
-# Create virtual environment and install dependencies
-uv venv .venv
-# On Windows: .venv\Scripts\Activate.ps1
-# On Linux/macOS: source .venv/bin/activate
-uv pip install -e ".[dev,test]"
+# Install the exact locked dependencies (creates .venv automatically)
+uv sync --frozen --extra dev
 
 # Run database migrations (or let FastAPI auto-migrate on startup)
 uv run alembic upgrade head
 
-# Start development server
+# Start development server (uses a local SQLite file unless DATABASE_URL is set)
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+Add or upgrade a Python dependency by editing `backend/pyproject.toml`, then run `uv lock` and commit `backend/uv.lock`.
 
 #### 2. Frontend Setup:
 ```bash
@@ -166,39 +176,60 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
+#### 3. Marketing Site (optional):
+```bash
+cd marketing
+npm ci
+npm run dev   # http://localhost:4321
+```
+
 - **Frontend Application**: `http://localhost:5173`
 - **Backend API & Swagger**: `http://localhost:8000/docs`
-- **Preloaded Developer Credentials**: `developer@revora.ai` / `SecurePassword123!`
+- **First login**: no user is seeded. Open the app, choose **Sign up** to create an account, then sign in. (The sign-in form only prefills a placeholder email.)
 
 ---
 
 ## 6. Verification & Quality Gates
 
-REVORA enforces a strict 100% green test policy across backend unit/integration suites, frontend components, and static security analyzers:
+REVORA enforces a strict 100% green test policy across backend unit/integration suites, frontend components, type checks, and static security analyzers. CI runs all of these on every pull request:
 
 ```bash
-# Backend test suite (252 passing tests, 100% green)
-cd backend && uv run pytest tests
+# Backend tests with coverage (fails below the floor in pyproject.toml)
+cd backend && uv run pytest --cov
 
-# Backend security hardening suite (13 passing tests)
-cd backend && uv run pytest tests/test_p9_security_hardening.py
-
-# Backend linter & code formatting (0 errors, 0 warnings)
+# Backend lint: Ruff (includes bugbear, security, async and simplify rules)
 cd backend && uv run ruff check app tests
 
-# Frontend unit & integration tests (74 passing tests across 13 test suites)
-cd frontend && npm test -- --run
+# Backend type check: fails only on NEW errors (existing ones live in .basedpyright/baseline.json)
+cd backend && uv run basedpyright
 
-# Frontend production build & bundle budget check (<450 kB)
-cd frontend && npm run build
+# Frontend lint, unit tests with coverage thresholds, and production build + bundle budget (<450 kB)
+cd frontend && npm run lint && npm run test:coverage && npm run build
 
-# Frontend linter (0 errors, 0 warnings)
-cd frontend && npm run lint
+# Frontend end-to-end tests (Playwright)
+cd frontend && npm run test:e2e
 ```
+
+Coverage floors and the type baseline are ratchets: raise them as coverage improves and shrink the baseline as type errors are fixed. Never lower them to make a change pass.
 
 ---
 
-## 7. Security Architecture & Threat Defense
+## 7. Repository Layout
+
+| Path | Contents |
+|---|---|
+| `backend/` | FastAPI app (`app/`), Alembic migrations, Celery workers, pytest suite, `uv.lock` |
+| `frontend/` | React 19 product application, Vitest unit tests, Playwright e2e tests |
+| `marketing/` | Astro public homepage |
+| `infrastructure/` | Docker Compose stacks (local, UAT, production), Nginx config, load tests |
+| `docs/` | Architecture, security, deployment, and operations documentation |
+| `.github/` | CI, CodeQL, container scanning, dependency review, and Dependabot configuration |
+
+Useful docs: [Architecture](./docs/ARCHITECTURE.md), [Local setup](./docs/deployment/local-setup.md), [Environment variables](./docs/deployment/environment-variables.md), [Durable review jobs](./docs/operations/durable-review-jobs.md), and [GitHub App setup](./docs/GITHUB_APP_SETUP.md).
+
+---
+
+## 8. Security Architecture & Threat Defense
 
 REVORA is architected from the ground up with defensive security principles aligned with OWASP guidelines:
 
@@ -211,18 +242,19 @@ REVORA is architected from the ground up with defensive security principles alig
 
 ---
 
-## 8. Contributor Guidelines & Rules
+## 9. Contributor Guidelines & Rules
 
 All maintainers, contributors, and coding agents must follow [CLAUDE.md](./CLAUDE.md) as the canonical repository-wide engineering standard:
 
 - **Human-Only Merge Rule**: Pull requests may only be merged manually by a human person. Automated tools, agents, and scripts must **never** run `gh pr merge`, call a merge API, or merge locally into `main`.
 - **Developer Ticket & PR Assignment**: Every issue worked on and every pull request raised must be assigned to the developer/author (`vachan18` / `@me`).
-- **Zero-Warning Linter Gate**: All code must pass `ruff check app tests` (Python) and `oxlint --deny-warnings` (TypeScript/React) with 0 warnings before PR creation.
+- **Zero-Warning Linter Gate**: All code must pass `ruff check app tests` and `basedpyright` (Python, no new type errors) and `oxlint --deny-warnings` (TypeScript/React) with 0 warnings before PR creation.
+- **Reproducible Dependencies**: Commit lockfile changes (`backend/uv.lock`, `package-lock.json`) together with the manifest change that caused them.
 
 For more details on local contribution workflows, see [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md).
 
 ---
 
-## 9. License
+## 10. License
 
 This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
