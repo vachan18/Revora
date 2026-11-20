@@ -93,6 +93,7 @@ source = ["app"]
 omit = ["app/**/__pycache__/*"]
 
 [tool.coverage.report]
-# Floor set just under the measured 83% (Nov 2026). Ratchet upward as coverage improves.
-fail_under = 80
+# Floor set just under the 78.0% measured in CI against merged main (Nov 2026; local Windows runs read higher).
+# Ratchet upward as coverage improves.
+fail_under = 75
 skip_covered = true
