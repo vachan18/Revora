@@ -119,9 +119,9 @@ Every review submitted to GitHub features an executive summary:
 | :--- | :--- |
 | **API Rate-Limit Handling** | Detects HTTP 403/429 responses with "rate limit" keywords. Reads `Retry-After` or `X-RateLimit-Reset` headers and performs exponential backoff. |
 | **Transient Error Retry** | Network timeouts and 5xx errors are retried up to 3 times with exponential backoff (1s, 2s, 4s). |
-| **Idempotency** | Webhook deliveries are deduplicated by `X-GitHub-Delivery` in the `WebhookDelivery` table. Reviews are deduplicated by `(pull_request_id, commit_sha)`. |
+| **Idempotency** | Webhook deliveries are deduplicated by `X-GitHub-Delivery` (a concurrent duplicate is ignored, a previously `failed` delivery may be redelivered). Reviews are unique per `(pull_request_id, commit_sha)`. GitHub output is recorded in the `review_publications` ledger so retries and redelivery never re-post a review or create a second check run. See [Durable Review Jobs](operations/durable-review-jobs.md). |
 | **Comment Deduplication** | Deterministic fingerprints (`<!-- revora-fingerprint: path:line:rule -->`) prevent duplicate comments across multiple push events. |
-| **Background Job Monitoring** | `ReviewJob` records execution status (`queued` -> `processing` -> `completed` / `failed`), attempt counts, started/completed timestamps, and error logs. |
+| **Background Job Monitoring** | `ReviewJob` persists status (`queued` -> `processing` -> `completed` / `failed` / `dead_letter`), attempts, lease, retry schedule, sanitized `error_code`, and timestamps. Jobs are claimed atomically, retried with exponential backoff, recovered by a periodic sweeper, and exported at `/metrics`. |
 
 ---
 

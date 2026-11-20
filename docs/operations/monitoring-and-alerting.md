@@ -42,7 +42,9 @@ REVORA defines Prometheus-compatible Service Level Indicators (SLIs) and Service
 | `RevoraHighErrorRate` | 5xx responses > 1% over 5m | **Critical (P0)** | Page On-Call SRE. Check DB pool and logs for uncaught exceptions. |
 | `RevoraDatabaseUnhealthy` | `/api/v1/health/ready` database != "connected" for 2m | **Critical (P0)** | Check PostgreSQL connection pool, replica lag, and CPU. |
 | `RevoraHighWebhookLatency` | Webhook ingestion p95 > 2,000ms over 5m | **Warning (P1)** | Inspect worker queue depth and rate limiting subsystem. |
-| `RevoraReviewEngineQueueStall` | Review jobs in `queued` state > 50 for > 10m | **Warning (P1)** | Scale up Celery/background workers. |
+| `RevoraReviewEngineQueueStall` | `revora_review_queue_depth` > 50 for > 10m, or `revora_review_queue_oldest_age_seconds` > 600 | **Warning (P1)** | Check that `beat` and workers are running; scale up Celery workers. Metrics: see [Durable Review Jobs](durable-review-jobs.md). |
+| `RevoraReviewJobDeadLetter` | `revora_review_jobs{status="dead_letter"}` increasing | **Warning (P1)** | Read `error_code` from `GET /api/v1/reviews/jobs/{id}/status` and follow the runbook. |
+| `RevoraReviewJobStale` | `revora_review_jobs_stale_processing` > 0 for 5m | **Warning (P1)** | A worker died mid-job or beat is down; the sweeper requeues expired leases. |
 | `RevoraRateLimitSpike` | 429 response rate > 10% of total traffic | **Warning (P2)** | Inspect potential brute-force or webhook replay storms. |
 | `RevoraMemoryExhaustion` | Worker memory usage > 85% for 5m | **Warning (P1)** | Restart or scale out worker pods. |
 

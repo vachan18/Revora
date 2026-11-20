@@ -267,6 +267,26 @@ class GitHubService:
                 return []
             return resp.json()
 
+    async def get_pull_request_reviews(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+    ) -> List[Dict[str, Any]]:
+        """Fetch submitted reviews on a pull request (used to detect an already-published REVORA review)."""
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/reviews?per_page=100"
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code != 200:
+                raise RevoraException(
+                    f"Could not fetch reviews for PR #{pr_number}: HTTP {resp.status_code}",
+                    status_code=502,
+                )
+            return resp.json()
+
     async def post_pull_request_comment(
         self,
         installation_id: int,

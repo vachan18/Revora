@@ -34,6 +34,7 @@ from app.review_engine.schemas import (
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
+from app.services.review_job_runner import status_detail
 from app.services.review_service import ReviewService
 
 router = APIRouter(prefix="/reviews", tags=["Reviews"], dependencies=[Depends(check_rate_limit)])
@@ -151,21 +152,26 @@ async def trigger_review(
     service = ReviewService(db)
     review, job = await service.create_review_and_job(payload)
 
-    # Automatically dispatch background execution for review job
-    from app.core.database import AsyncSessionLocal
-    from app.core.logging import logger
+    # Hand the durable job to a worker (Celery when enabled; the sweeper recovers it if the broker is down).
+    from app.workers.dispatch import enqueue_review_job
+
+    if job.status == "queued":
+        await enqueue_review_job(db, job.id, job.repository_id, job.pull_request_id)
+    return ReviewRead.model_validate(review)
+
+
+async def _execute_inline(db: AsyncSession, job_id: str) -> dict:
+    """Run a job in the request through the same atomic claim as workers, so it can never double-run."""
+    from app.core.exceptions import ConflictError
     from app.services.github_review_publisher import GitHubReviewPublisher
 
-    async def _run_publisher(j_id: str):
-        try:
-            async with AsyncSessionLocal() as bg_session:
-                publisher = GitHubReviewPublisher(bg_session)
-                await publisher.execute_review_job(j_id)
-        except Exception as exc:
-            logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
-
-    asyncio.create_task(_run_publisher(job.id))
-    return ReviewRead.model_validate(review)
+    result = await GitHubReviewPublisher(db).execute_review_job(job_id, ignore_backoff=True)
+    if result.get("status") == "skipped":
+        raise ConflictError(
+            f"Review job is '{result.get('job_status')}' and cannot be executed now. "
+            "Completed jobs are not re-run; dead-lettered or failed reviews must be re-triggered."
+        )
+    return result
 
 
 @router.post("/jobs/{job_id}/execute", status_code=status.HTTP_200_OK)
@@ -177,15 +183,13 @@ async def execute_review_job(
     """Manually run and publish a review job to GitHub."""
     from app.core.exceptions import NotFoundError
     from app.models.review_job import ReviewJob
-    from app.services.github_review_publisher import GitHubReviewPublisher
 
     job = await db.get(ReviewJob, job_id)
     if not job:
         raise NotFoundError("ReviewJob", job_id)
     await verify_repository_access(job.repository_id, current_session, db)
 
-    publisher = GitHubReviewPublisher(db)
-    return await publisher.execute_review_job(job_id)
+    return await _execute_inline(db, job_id)
 
 
 @router.get("/jobs/{job_id}/status", status_code=status.HTTP_200_OK)
@@ -208,7 +212,12 @@ async def get_review_job_status(
         "pull_request_id": job.pull_request_id,
         "status": job.status,
         "attempt_count": job.attempt_count,
+        "max_attempts": job.max_attempts,
+        "error_code": job.error_code,
         "error_message": job.error_message,
+        "status_detail": status_detail(job),
+        "next_retry_at": job.next_retry_at,
+        "dead_lettered_at": job.dead_lettered_at,
         "started_at": job.started_at,
         "completed_at": job.completed_at,
     }
@@ -222,9 +231,6 @@ async def publish_pr_review(
 ):
     """Manually trigger a complete review and publish results directly to GitHub."""
     from app.models.pull_request import PullRequest
-    from app.models.review import Review
-    from app.models.review_job import ReviewJob
-    from app.services.github_review_publisher import GitHubReviewPublisher
 
     pr = await db.get(PullRequest, pull_request_id)
     if not pr:
@@ -232,27 +238,13 @@ async def publish_pr_review(
         raise NotFoundError("PullRequest", pull_request_id)
     await verify_repository_access(pr.repository_id, current_session, db)
 
-    review = Review(
+    # Idempotent: reuses the review for this commit and any job already in flight.
+    _review, job, _created = await ReviewService(db).ensure_review_and_job(
         pull_request_id=pr.id,
         repository_id=pr.repository_id,
         commit_sha=pr.head_sha,
-        status="pending",
     )
-    db.add(review)
-    await db.flush()
-
-    job = ReviewJob(
-        repository_id=pr.repository_id,
-        pull_request_id=pr.id,
-        review_id=review.id,
-        status="queued",
-    )
-    db.add(job)
-    await db.commit()
-    await db.refresh(job)
-
-    publisher = GitHubReviewPublisher(db)
-    return await publisher.execute_review_job(job.id)
+    return await _execute_inline(db, job.id)
 
 
 @router.get("/{review_id}", response_model=ReviewRead, status_code=status.HTTP_200_OK)

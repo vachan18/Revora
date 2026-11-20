@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -15,9 +16,11 @@ from app.models.github_installation import GitHubInstallation
 from app.models.organization import Organization
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository
-from app.models.review import Review
-from app.models.review_job import ReviewJob
 from app.models.webhook_delivery import WebhookDelivery
+
+
+class DuplicateDeliveryError(Exception):
+    """Another request recorded this delivery id first."""
 
 
 class WebhookService:
@@ -25,10 +28,15 @@ class WebhookService:
         self.session = session
 
     async def is_duplicate_delivery(self, delivery_id: str) -> bool:
-        """Check if delivery ID has already been recorded."""
-        stmt = select(WebhookDelivery).where(WebhookDelivery.delivery_id == delivery_id)
+        """Check if delivery ID has already been handled.
+
+        A delivery that previously ended ``failed`` is not a duplicate: GitHub redelivery must be able to
+        retry it. Downstream work (review/job creation) is idempotent, so reprocessing is safe.
+        """
+        stmt = select(WebhookDelivery.status).where(WebhookDelivery.delivery_id == delivery_id)
         res = await self.session.execute(stmt)
-        return res.scalar_one_or_none() is not None
+        status = res.scalar_one_or_none()
+        return status is not None and status != "failed"
 
     async def record_delivery(
         self,
@@ -39,7 +47,21 @@ class WebhookService:
         status: str = "processing",
         error_message: Optional[str] = None,
     ) -> WebhookDelivery:
-        """Record the initial webhook delivery for deduplication and audit."""
+        """Record the initial webhook delivery for deduplication and audit.
+
+        Raises ``DuplicateDeliveryError`` if a concurrent request recorded the same delivery first.
+        """
+        previous = (
+            await self.session.execute(select(WebhookDelivery).where(WebhookDelivery.delivery_id == delivery_id))
+        ).scalar_one_or_none()
+        if previous is not None and previous.status == "failed":
+            previous.status = status
+            previous.error_message = error_message
+            previous.payload = json.dumps(payload)
+            await self.session.commit()
+            await self.session.refresh(previous)
+            return previous
+
         delivery = WebhookDelivery(
             delivery_id=delivery_id,
             event_type=event_type,
@@ -49,7 +71,11 @@ class WebhookService:
             error_message=error_message,
         )
         self.session.add(delivery)
-        await self.session.commit()
+        try:
+            await self.session.commit()
+        except IntegrityError as exc:
+            await self.session.rollback()
+            raise DuplicateDeliveryError(delivery_id) from exc
         await self.session.refresh(delivery)
         return delivery
 
@@ -304,7 +330,11 @@ class WebhookService:
             action = payload.get("action")
 
             # 6. Record delivery as processing
-            await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
+            try:
+                await self.record_delivery(delivery_id, event_type, action, payload, status="processing")
+            except DuplicateDeliveryError:
+                logger.info("Concurrent duplicate webhook delivery ignored: %s", delivery_id)
+                return {"status": "ignored", "reason": "duplicate_delivery", "delivery_id": delivery_id}
 
             # Enforce per-repository and per-organization rate limits (Issue #108)
             repo_data = payload.get("repository")
@@ -612,35 +642,15 @@ class WebhookService:
 
             await self.session.flush()
 
-            # 3. Idempotent Review and ReviewJob creation (avoid duplicates for identical commit_sha)
-            review_stmt = select(Review).where(
-                Review.pull_request_id == pr.id,
-                Review.commit_sha == head_sha,
+            # 3. Idempotent Review and ReviewJob creation (one review per PR commit, one active job per review)
+            from app.services.review_service import ReviewService
+
+            _review, job, created_job = await ReviewService(self.session).ensure_review_and_job(
+                pull_request_id=pr.id,
+                repository_id=repo.id,
+                commit_sha=head_sha,
+                rerun_completed=False,
             )
-            review_res = await self.session.execute(review_stmt)
-            existing_review = review_res.scalar_one_or_none()
-
-            created_job = False
-            if not existing_review:
-                review = Review(
-                    pull_request_id=pr.id,
-                    repository_id=repo.id,
-                    commit_sha=head_sha,
-                    status="pending",
-                )
-                self.session.add(review)
-                await self.session.flush()
-
-                job = ReviewJob(
-                    repository_id=repo.id,
-                    pull_request_id=pr.id,
-                    review_id=review.id,
-                    status="queued",
-                )
-                self.session.add(job)
-                created_job = True
-
-            await self.session.commit()
 
             # Dispatch PR lifecycle notification
             try:
@@ -670,36 +680,12 @@ class WebhookService:
             except Exception as notif_err:
                 logger.warning("Failed to dispatch PR webhook notification: %s", notif_err)
 
-            # 4. Dispatch background review job execution to publish review to GitHub
-            if created_job and job:
-                dispatched_celery = False
-                # Attempt Celery worker dispatch if explicitly enabled or in hosted UAT/production container
-                if settings.USE_CELERY and settings.ENVIRONMENT in ("uat", "production", "prod"):
-                    try:
-                        from app.workers.tasks import process_review_job
+            # 4. Hand the durable job to a worker. A job that stays queued (broker down, redelivered webhook)
+            # is picked up by the sweeper, and claiming is atomic, so dispatching twice is harmless.
+            if job is not None and job.status == "queued":
+                from app.workers.dispatch import enqueue_review_job
 
-                        process_review_job.delay(job.id, repo.id, pr.id)
-                        dispatched_celery = True
-                        logger.info(f"Dispatched review job {job.id} to Celery background worker.")
-                    except Exception as exc:
-                        logger.warning(f"Failed to dispatch to Celery worker: {exc}. Falling back to asyncio.")
-
-                if not dispatched_celery:
-                    import asyncio
-
-                    from app.core.database import AsyncSessionLocal
-
-                    async def _run_publisher(j_id: str):
-                        try:
-                            async with AsyncSessionLocal() as bg_session:
-                                from app.services.github_review_publisher import GitHubReviewPublisher
-
-                                publisher = GitHubReviewPublisher(bg_session)
-                                await publisher.execute_review_job(j_id)
-                        except Exception as exc:
-                            logger.error(f"Background review publisher error for job {j_id}: {exc}", exc_info=True)
-
-                    asyncio.create_task(_run_publisher(job.id))
+                await enqueue_review_job(self.session, job.id, repo.id, pr.id)
 
             return {
                 "repository": repo_full_name,

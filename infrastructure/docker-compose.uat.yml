@@ -88,6 +88,7 @@ services:
     command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info"]
     environment:
       - ENVIRONMENT=uat
+      - USE_CELERY=true
       - AUTO_MIGRATE=false
       - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
       - REDIS_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
@@ -99,6 +100,33 @@ services:
       - GITHUB_APP_ID=${UAT_GITHUB_APP_ID}
       - GITHUB_PRIVATE_KEY=${UAT_GITHUB_PRIVATE_KEY}
       - GITHUB_WEBHOOK_SECRET=${UAT_GITHUB_WEBHOOK_SECRET}
+    depends_on:
+      postgres-uat:
+        condition: service_healthy
+      redis-uat:
+        condition: service_healthy
+    networks:
+      - revora-uat-net
+
+  beat-uat:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: revora-beat-uat
+    restart: unless-stopped
+    # Exactly one beat instance must run: it schedules the stale review job sweeper (Issue #113).
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+    environment:
+      - ENVIRONMENT=uat
+      - USE_CELERY=true
+      - AUTO_MIGRATE=false
+      - DATABASE_URL=postgresql+asyncpg://${UAT_POSTGRES_USER:-revora_uat_user}:${UAT_POSTGRES_PASSWORD:?UAT_POSTGRES_PASSWORD is required}@postgres-uat:5432/${UAT_POSTGRES_DB:-revora_uat_db}
+      - REDIS_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_BROKER_URL=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${UAT_REDIS_PASSWORD:?UAT_REDIS_PASSWORD is required}@redis-uat:6379/0
+      - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
     depends_on:
       postgres-uat:
         condition: service_healthy

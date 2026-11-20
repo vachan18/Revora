@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from app.api.metrics import router as metrics_router
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.database import check_db_connection
@@ -166,6 +167,7 @@ async def security_headers_middleware(request: Request, call_next):
 
 # API Routers
 app.include_router(api_v1_router, prefix=settings.API_V1_STR)
+app.include_router(metrics_router)
 
 
 @app.get("/", include_in_schema=False)
