@@ -177,6 +177,8 @@ After implementation, report:
 - Tests executed and exact results
 - Remaining limitations
 
+This report is required after every implementation, whether or not a PR follows. Head it with **✅ Implemented and verified** only when every available check passed; otherwise list what failed or could not run.
+
 After PR creation, report:
 
 - PR title and URL
