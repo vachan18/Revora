@@ -373,8 +373,6 @@ export const securityApi = {
   dismissFinding: (id: string, reason: string) =>
     apiClient.post(`/findings/${id}/dismiss`, { dismissal_reason: reason }),
   confirmFinding: (id: string) => apiClient.post(`/findings/${id}/confirm`),
-  runStaticScan: (payload: { diff_content?: string; files?: Record<string, string> }) =>
-    apiClient.post('/reviews/scan-static', payload),
 }
 
 export const settingsApi = {
