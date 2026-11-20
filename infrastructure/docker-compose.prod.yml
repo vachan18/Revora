@@ -7,8 +7,6 @@
 # This file provides the isolated service architecture, networking, and volumes.
 # ==============================================================================
 
-version: '3.8'
-
 services:
   postgres-prod:
     image: postgres:16-alpine

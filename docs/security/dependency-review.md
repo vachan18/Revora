@@ -14,7 +14,7 @@ The dependency review security engine automatically monitors and evaluates depen
 
 | Ecosystem | Manifest / Lockfile | Package Manager | Primary Database | Scanner Tooling |
 | :--- | :--- | :--- | :--- | :--- |
-| **Python** | `backend/pyproject.toml`<br>`backend/requirements.txt`<br>`backend/requirements-dev.txt` | `pip` / `hatchling` | PyPA Advisory DB<br>GitHub Advisory DB<br>OSV | `pip-audit`<br>Google OSV-Scanner<br>`actions/dependency-review-action` |
+| **Python** | `backend/pyproject.toml`<br>`backend/uv.lock` | `uv` / `hatchling` | PyPA Advisory DB<br>GitHub Advisory DB<br>OSV | `pip-audit`<br>Google OSV-Scanner<br>`actions/dependency-review-action` |
 | **JavaScript / TypeScript** | `frontend/package.json`<br>`frontend/package-lock.json` | `npm` | npm Advisory DB<br>GitHub Advisory DB<br>OSV | `npm audit`<br>Google OSV-Scanner<br>`actions/dependency-review-action` |
 
 ---
@@ -112,7 +112,7 @@ Rather than allowing the workflow to fail silently or crash the CI pipeline when
 ## 7. Operational Guidelines for Developers
 
 1. **Adding a New Dependency**:
-   - For backend: Add the package to `backend/pyproject.toml` and synchronize `backend/requirements.txt`.
+   - For backend: Add the package to `backend/pyproject.toml` and refresh the lock with `uv lock` (commit `backend/uv.lock`).
    - For frontend: Run `npm install <package>` in `frontend/` to update both `package.json` and `package-lock.json`.
 2. **Reviewing CI Check Failures**:
    - If Check 7 fails, open the **Dependency Vulnerability & License Audit** job log to see the affected package, version, CVE/GHSA identifier, and remediation recommendation.

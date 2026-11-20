@@ -58,7 +58,7 @@ jobs:
       - name: Set up Node.js 20
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: "frontend/package-lock.json"
 
@@ -88,12 +88,10 @@ jobs:
         run: |
           echo "Auditing backend Python dependencies..."
           python -m pip install --upgrade pip
-          pip install pip-audit
-          if [ -f backend/requirements.txt ]; then
-            pip-audit -r backend/requirements.txt --desc
-          elif [ -f backend/pyproject.toml ]; then
-            cd backend && pip install -e . && pip-audit --desc
-          fi
+          pip install pip-audit uv
+          cd backend
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o "$RUNNER_TEMP/backend-requirements.txt"
+          pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --desc
 
       - name: Verify License Policy Compliance
         run: |
