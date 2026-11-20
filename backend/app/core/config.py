@@ -111,6 +111,12 @@ class Settings(BaseSettings):
     MAX_SCAN_FILE_SIZE: int = 1024 * 1024  # 1 MB
     MAX_DIFF_LINES: int = 50_000
 
+    # Diff analysis request bounds (Issue #106)
+    MAX_DIFF_BYTES: int = 2 * 1024 * 1024  # 2 MB of diff_text
+    MAX_DIFF_FILES: int = 300
+    MAX_SCAN_FILE_LINES: int = 10_000
+    SCANNER_TIMEOUT_SECONDS: float = 10.0
+
     # Webhook Security & Retention (Issue #53, #109)
     WEBHOOK_MAX_AGE_SECONDS: int = 600  # 10 minutes replay defense
     WEBHOOK_MAX_FUTURE_SKEW_SECONDS: int = 60  # 60s max forward clock skew

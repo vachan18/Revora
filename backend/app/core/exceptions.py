@@ -71,6 +71,15 @@ class ValidationError(RevoraException):
         )
 
 
+class PayloadTooLargeError(RevoraException):
+    def __init__(self, message: str = "Request payload exceeds the maximum allowed size."):
+        super().__init__(
+            message=message,
+            code="PAYLOAD_TOO_LARGE",
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+        )
+
+
 class RateLimitExceededError(RevoraException):
     def __init__(
         self,

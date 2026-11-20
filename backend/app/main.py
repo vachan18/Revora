@@ -5,12 +5,12 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.database import check_db_connection
-from app.core.exceptions import register_exception_handlers
+from app.core.exceptions import PayloadTooLargeError, register_exception_handlers
 from app.core.logging import logger
 from app.core.telemetry import telemetry_manager
 
@@ -54,6 +54,74 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Shutting down REVORA backend application...")
 
 
+class DiffBodyLimitMiddleware:
+    """Reject oversized diff-analysis bodies with a structured 413 before JSON parsing (Issue #106)."""
+
+    # JSON envelope allowance on top of the diff_text byte budget
+    _ENVELOPE_BYTES = 64 * 1024
+
+    def __init__(self, app):
+        self.app = app
+        self.paths = {
+            f"{settings.API_V1_STR}/reviews/analyze-diff",
+            f"{settings.API_V1_STR}/reviews/scan-static",
+        }
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in self.paths:
+            await self.app(scope, receive, send)
+            return
+
+        limit = settings.MAX_DIFF_BYTES + self._ENVELOPE_BYTES
+        content_length = dict(scope["headers"]).get(b"content-length")
+        if content_length is not None:
+            try:
+                too_large = int(content_length) > limit
+            except ValueError:
+                too_large = False  # malformed header: fall through to the streamed count
+            if too_large:
+                await self._reject(scope, receive, send)
+                return
+
+        # Count streamed bytes too: chunked bodies or a lying Content-Length
+        chunks, total = [], 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > limit:
+                await self._reject(scope, receive, send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+
+        body = b"".join(chunks)
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if replayed:
+                return await receive()
+            replayed = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.app(scope, replay, send)
+
+    @staticmethod
+    async def _reject(scope, receive, send):
+        exc = PayloadTooLargeError(
+            f"Diff request body exceeds the maximum allowed size of {settings.MAX_DIFF_BYTES} bytes."
+        )
+        response = JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+        )
+        await response(scope, receive, send)
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Enterprise-grade AI-powered GitHub Pull Request Review and Security Intelligence Platform Backend.",
@@ -69,6 +137,9 @@ register_exception_handlers(app)
 
 # Observability and Telemetry
 telemetry_manager.setup(app)
+
+# Diff body limit runs inside CORS so 413 responses still carry CORS headers
+app.add_middleware(DiffBodyLimitMiddleware)
 
 # CORS Middleware
 app.add_middleware(
@@ -91,6 +162,7 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Content-Security-Policy"] = "default-src 'self'"
     return response
+
 
 # API Routers
 app.include_router(api_v1_router, prefix=settings.API_V1_STR)
