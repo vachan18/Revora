@@ -21,6 +21,9 @@ INSECURE_DEFAULT_ENCRYPTION_KEYS: Set[str] = {
 }
 
 
+HOSTED_ENVIRONMENTS: Set[str] = {"uat", "staging", "prod", "production"}
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -64,6 +67,17 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
     USE_CELERY: bool = False
+
+    # Durable review job execution (Issue #113)
+    REVIEW_JOB_MAX_ATTEMPTS: int = 5
+    REVIEW_JOB_LEASE_SECONDS: int = 900  # must exceed REVIEW_JOB_HARD_TIME_LIMIT_SECONDS
+    REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS: int = 600
+    REVIEW_JOB_HARD_TIME_LIMIT_SECONDS: int = 660
+    REVIEW_JOB_RETRY_BASE_SECONDS: int = 15
+    REVIEW_JOB_RETRY_MAX_SECONDS: int = 900
+    REVIEW_JOB_REDISPATCH_AFTER_SECONDS: int = 120  # re-enqueue queued jobs whose task was never sent/consumed
+    REVIEW_JOB_SWEEP_INTERVAL_SECONDS: int = 60
+    METRICS_TOKEN: Optional[str] = None  # bearer token required to scrape /metrics when set
 
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 120
@@ -149,10 +163,30 @@ class Settings(BaseSettings):
     NOTIFICATION_ARCHIVE_PRUNE_DAYS: int = 180  # Hard-prune archived non-security notifications > 180 days
     NOTIFICATION_SECURITY_RETENTION_DAYS: int = 1095  # 3 years minimum compliance retention for security findings
 
+    @property
+    def is_hosted(self) -> bool:
+        """True for environments that must run durable (Celery) background execution."""
+        return self.ENVIRONMENT.lower() in HOSTED_ENVIRONMENTS
+
+    @model_validator(mode="after")
+    def validate_durable_execution(self) -> "Settings":
+        if self.is_hosted and not self.USE_CELERY:
+            raise ValueError(
+                f"USE_CELERY must be true in the '{self.ENVIRONMENT.lower()}' environment: "
+                "process-local background tasks are lost on restart (see docs/deployment/environment-variables.md)."
+            )
+        if self.REVIEW_JOB_LEASE_SECONDS <= self.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS:
+            raise ValueError("REVIEW_JOB_LEASE_SECONDS must be greater than REVIEW_JOB_HARD_TIME_LIMIT_SECONDS.")
+        if self.REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS >= self.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS:
+            raise ValueError("REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS must be less than REVIEW_JOB_HARD_TIME_LIMIT_SECONDS.")
+        if self.REVIEW_JOB_MAX_ATTEMPTS < 1:
+            raise ValueError("REVIEW_JOB_MAX_ATTEMPTS must be at least 1.")
+        return self
+
     @model_validator(mode="after")
     def validate_environment_security(self) -> "Settings":
         env = self.ENVIRONMENT.lower()
-        if env in ("uat", "staging", "prod", "production"):
+        if env in HOSTED_ENVIRONMENTS:
             self.COOKIE_SECURE = True
             if self.SECRET_KEY in INSECURE_DEFAULT_SECRET_KEYS or len(self.SECRET_KEY) < 32:
                 raise ValueError(

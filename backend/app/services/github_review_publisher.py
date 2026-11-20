@@ -6,7 +6,7 @@ and publishes structured review results through the GitHub Pull Requests Reviews
 """
 
 import fnmatch
-from datetime import datetime, timezone
+import uuid
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select
@@ -21,11 +21,15 @@ from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_configuration import ReviewConfiguration
 from app.models.review_job import ReviewJob
+from app.models.review_publication import ReviewPublication
 from app.review_engine.github_formatter import GitHubReviewFormatter
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.re_review_tracker import ReReviewTracker
 from app.review_engine.schemas import Severity
+from app.services import review_job_runner as runner
+
+REVIEW_MARKER_PREFIX = "<!-- revora-review:"
 
 
 class GitHubReviewPublisher:
@@ -43,30 +47,93 @@ class GitHubReviewPublisher:
         self.session = session
         self.pipeline = pipeline or ReviewPipeline()
 
-    async def execute_review_job(self, job_id: str) -> Dict[str, Any]:
-        """Execute a queued review job end-to-end and publish results to GitHub."""
+    # -- publication ledger (idempotent GitHub output) -------------------------------------------
+
+    async def _get_publication(self, review_id: str, kind: str) -> Optional[ReviewPublication]:
+        return (
+            await self.session.execute(
+                select(ReviewPublication)
+                .where(ReviewPublication.review_id == review_id, ReviewPublication.kind == kind)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+
+    async def _set_publication(
+        self, review_id: str, kind: str, state: str, external_id: Optional[int] = None
+    ) -> None:
+        pub = await self._get_publication(review_id, kind)
+        if pub is None:
+            pub = ReviewPublication(review_id=review_id, kind=kind)
+            self.session.add(pub)
+        pub.state = state
+        if external_id is not None:
+            pub.external_id = external_id
+        await self.session.commit()
+
+    async def _find_published_review(
+        self, install_id: int, owner: str, repo_name: str, pr_number: int, review_id: str
+    ) -> Optional[int]:
+        """Find a review already posted for this REVORA review (crash between GitHub POST and ledger write)."""
+        marker = f"{REVIEW_MARKER_PREFIX}{review_id} -->"
+        reviews = await github_service.get_pull_request_reviews(
+            installation_id=install_id, owner=owner, repo=repo_name, pr_number=pr_number
+        )
+        if not isinstance(reviews, list):
+            return None
+        for existing in reviews:
+            if isinstance(existing, dict) and marker in (existing.get("body") or ""):
+                return existing.get("id")
+        return None
+
+    async def execute_review_job(
+        self,
+        job_id: str,
+        worker_id: Optional[str] = None,
+        ignore_backoff: bool = False,
+    ) -> Dict[str, Any]:
+        """Claim and execute a review job end-to-end, publishing results to GitHub at most once.
+
+        Safe under duplicate delivery: only one caller can claim the job, and GitHub output is
+        recorded in a per-review publication ledger so retries never re-post it.
+        """
+        worker_id = worker_id or f"inline-{uuid.uuid4().hex[:12]}"
         stmt = (
             select(ReviewJob, PullRequest, Repository, Review)
             .join(PullRequest, ReviewJob.pull_request_id == PullRequest.id)
             .join(Repository, ReviewJob.repository_id == Repository.id)
             .join(Review, ReviewJob.review_id == Review.id)
             .where(ReviewJob.id == job_id)
+            .execution_options(populate_existing=True)
         )
-        res = await self.session.execute(stmt)
-        record = res.first()
-
-        if not record:
+        if (await self.session.execute(stmt)).first() is None:
             raise RevoraException(f"ReviewJob {job_id} not found", status_code=404)
 
-        job, pr, repo, review = record
+        # 1. Atomically claim the job (queued -> processing). Duplicate deliveries lose here.
+        if not await runner.claim(self.session, job_id, worker_id, ignore_backoff=ignore_backoff):
+            current = (
+                await self.session.execute(
+                    select(ReviewJob.status).where(ReviewJob.id == job_id).execution_options(populate_existing=True)
+                )
+            ).scalar_one()
+            logger.info("review_job_skipped job_id=%s job_status=%s", job_id, current)
+            return {"status": "skipped", "job_id": job_id, "job_status": current, "reason": "not_claimable"}
 
-        # 1. Update Job Status to processing
-        now = datetime.now(timezone.utc)
-        job.status = "processing"
-        job.started_at = now
-        job.attempt_count += 1
+        job, pr, repo, review = (await self.session.execute(stmt)).first()
         review.status = "in_progress"
         await self.session.commit()
+
+        # Plain values captured now: the session is rolled back on failure, which expires ORM objects.
+        review_id = review.id
+        organization_id = repo.organization_id
+        repo_id = repo.id
+        repo_full_name = repo.full_name
+        repo_owner = repo.owner_login
+        repo_name = repo.name
+        pr_id = pr.id
+        pr_number = pr.pr_number
+        head_sha = pr.head_sha
+        install_id: Optional[int] = None
+        check_run_id: Optional[int] = None
 
         # Dispatch review started notification
         try:
@@ -92,7 +159,6 @@ class GitHubReviewPublisher:
 
         try:
             # 2. Resolve GitHub App Installation ID
-            install_id: Optional[int] = None
             if repo.installation_id:
                 i_stmt = select(GitHubInstallation).where(GitHubInstallation.id == repo.installation_id)
                 i_res = await self.session.execute(i_stmt)
@@ -100,32 +166,40 @@ class GitHubReviewPublisher:
                 if install and install.is_active:
                     install_id = install.installation_id
 
-            check_run_id: Optional[int] = None
+            # Reuse the check run from a previous attempt instead of creating a new one per retry.
             if install_id:
-                try:
-                    cr = await github_service.create_check_run(
-                        installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        name="revora/security-review",
-                        head_sha=pr.head_sha,
-                        status="in_progress",
-                        output={
-                            "title": "Review in Progress",
-                            "summary": "REVORA automated security and code intelligence review in progress.",
-                        },
-                    )
-                    check_run_id = cr.get("id")
-                    await github_service.create_commit_status(
-                        installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        commit_sha=pr.head_sha,
-                        state="pending",
-                        description="REVORA analysis in progress...",
-                    )
-                except Exception as e:
-                    logger.warning(f"Could not initialize check run or commit status: {e}")
+                check_pub = await self._get_publication(review_id, "check_run")
+                if check_pub is not None and check_pub.state == "published" and check_pub.external_id:
+                    check_run_id = check_pub.external_id
+                else:
+                    try:
+                        cr = await github_service.create_check_run(
+                            installation_id=install_id,
+                            owner=repo_owner,
+                            repo=repo_name,
+                            name="revora/security-review",
+                            head_sha=head_sha,
+                            status="in_progress",
+                            output={
+                                "title": "Review in Progress",
+                                "summary": "REVORA automated security and code intelligence review in progress.",
+                            },
+                        )
+                        check_run_id = cr.get("id")
+                        if check_run_id:
+                            await self._set_publication(review_id, "check_run", "published", check_run_id)
+                        await github_service.create_commit_status(
+                            installation_id=install_id,
+                            owner=repo_owner,
+                            repo=repo_name,
+                            commit_sha=head_sha,
+                            state="pending",
+                            description="REVORA analysis in progress...",
+                        )
+                    except Exception as e:
+                        logger.warning("Could not initialize check run or commit status: %s", type(e).__name__)
+
+            await runner.heartbeat(self.session, job_id, worker_id)
 
             # 3. Retrieve PR Diff from GitHub (or fallback to existing diff)
             diff_text = ""
@@ -141,13 +215,15 @@ class GitHubReviewPublisher:
                     logger.warning(f"Could not fetch live diff for PR #{pr.pr_number} from GitHub: {e}")
 
             if not diff_text:
-                logger.info(f"No diff available for PR #{pr.pr_number}. Marking review completed with 0 findings.")
-                job.status = "completed"
-                job.completed_at = datetime.now(timezone.utc)
+                logger.info(f"No diff available for PR #{pr_number}. Marking review completed with 0 findings.")
                 review.status = "completed"
                 review.summary = "No diff changes found to analyze."
-                await self.session.commit()
+                if not await runner.complete(self.session, job_id, worker_id):
+                    await self.session.rollback()
+                    return {"status": "lease_lost", "job_id": job_id}
                 return {"status": "completed", "total_findings": 0, "published": False}
+
+            await runner.heartbeat(self.session, job_id, worker_id)
 
             # 4. Check Repository Review Configuration & Active AI Provider
             cfg_stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo.id)
@@ -187,6 +263,8 @@ class GitHubReviewPublisher:
                 pull_request_id=pr.id,
                 db=self.session,
             )
+
+            await runner.heartbeat(self.session, job_id, worker_id)
 
             # 6. Parse Diff & Validate Comment Positions
             parsed_diff = DiffParser.parse_diff(diff_text)
@@ -285,27 +363,49 @@ class GitHubReviewPublisher:
             )
 
             if publish_allowed and install_id:
-                try:
-                    gh_res = await github_service.create_pull_request_review(
-                        installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        pr_number=pr.pr_number,
-                        commit_sha=pr.head_sha,
-                        body=summary_body,
-                        comments=comments_payload,
-                        event="COMMENT",
-                    )
-                    github_review_id = gh_res.get("id")
+                review_pub = await self._get_publication(review_id, "review")
+                if review_pub is not None and review_pub.state == "published":
+                    # A previous attempt already posted this review; never post it twice.
+                    github_review_id = review_pub.external_id
                     published = True
-                    logger.info(
-                        f"Published review to GitHub for PR #{pr.pr_number} "
-                        f"(Review ID: {github_review_id}, Comments: {len(comments_payload)})"
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to publish review to GitHub API: {e}", exc_info=True)
-                    # Don't fail the whole job if only GitHub API submission had issues; record error
-                    job.error_message = f"GitHub API error: {str(e)}"
+                    logger.info("review_publish_skipped review_id=%s reason=already_published", review_id)
+                else:
+                    try:
+                        if review_pub is not None:
+                            # A previous attempt started posting but did not record the result (crash or
+                            # lost response). Look for the review on GitHub before posting again.
+                            found_id = await self._find_published_review(
+                                install_id, repo_owner, repo_name, pr_number, review_id
+                            )
+                            if found_id:
+                                await self._set_publication(review_id, "review", "published", found_id)
+                                github_review_id = found_id
+                                published = True
+                        if not published:
+                            await self._set_publication(review_id, "review", "pending")
+                            gh_res = await github_service.create_pull_request_review(
+                                installation_id=install_id,
+                                owner=repo_owner,
+                                repo=repo_name,
+                                pr_number=pr_number,
+                                commit_sha=head_sha,
+                                body=f"{summary_body}\n\n{REVIEW_MARKER_PREFIX}{review_id} -->",
+                                comments=comments_payload,
+                                event="COMMENT",
+                            )
+                            github_review_id = gh_res.get("id")
+                            published = True
+                            await self._set_publication(review_id, "review", "published", github_review_id)
+                            logger.info(
+                                "review_published review_id=%s pr_number=%s comments=%s",
+                                review_id,
+                                pr_number,
+                                len(comments_payload),
+                            )
+                    except Exception as e:
+                        logger.error("Failed to publish review to GitHub API: %s", type(e).__name__)
+                        # Retryable: the ledger guarantees a retry cannot duplicate the review.
+                        raise runner.PublishError("publish failed") from e
 
             # 11. Finalize Check Run and Commit Status
             if install_id:
@@ -343,13 +443,14 @@ class GitHubReviewPublisher:
                 except Exception as e:
                     logger.warning(f"Failed to finalize check run or commit status: {e}")
 
-            # 12. Finalize Job and Review state in DB
-            job.status = "completed"
-            job.completed_at = datetime.now(timezone.utc)
+            # 12. Finalize Job and Review state in one transaction, only if this worker still owns the lease.
             review.status = "completed"
             if github_review_id:
                 review.github_review_id = github_review_id
-            await self.session.commit()
+            if not await runner.complete(self.session, job_id, worker_id):
+                await self.session.rollback()
+                logger.warning("review_job_lease_lost job_id=%s", job_id)
+                return {"status": "lease_lost", "job_id": job_id}
 
             # 13. Dispatch Review Lifecycle & Security Finding Notifications
             try:
@@ -490,29 +591,85 @@ class GitHubReviewPublisher:
             }
 
         except Exception as exc:
-            logger.error(f"Review job {job_id} failed: {exc}", exc_info=True)
-            job.status = "failed"
-            job.error_message = str(exc)
-            review.status = "failed"
-            await self.session.commit()
-            try:
-                if repo.organization_id:
-                    from app.services.notification_service import NotificationService
-
-                    notif_svc = NotificationService(self.session)
-                    await notif_svc.notify_organization_members(
-                        organization_id=repo.organization_id,
-                        event_type="pr.review_failed",
-                        category="pull_request",
-                        severity="high",
-                        title=f"Review Failed: PR #{pr.pr_number}",
-                        message=f"Automated review failed for PR #{pr.pr_number} in {repo.full_name}: {str(exc)[:300]}",
-                        repository_id=repo.id,
-                        pull_request_id=pr.id,
-                        source_module="review_engine",
-                        action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                        idempotency_key_prefix=f"review_failed_{review.id}_{job.attempt_count}",
-                    )
-            except Exception as notif_err:
-                logger.warning("Failed to dispatch review failed notification: %s", notif_err)
+            failure = runner.classify_failure(exc)
+            logger.error(
+                "review_job_failed job_id=%s code=%s error_type=%s", job_id, failure.code, type(exc).__name__
+            )
+            outcome = await runner.record_failure(self.session, job_id, worker_id, failure)
+            if outcome in ("failed", "dead_letter"):
+                await self._finalize_failed_github_state(install_id, repo_owner, repo_name, head_sha, check_run_id)
+                await self._notify_failure(
+                    organization_id, repo_id, repo_full_name, pr_id, pr_number, review_id, job_id, failure.message
+                )
+            elif outcome is None:
+                logger.warning("review_job_lease_lost job_id=%s during failure handling", job_id)
             raise
+
+    async def _finalize_failed_github_state(
+        self,
+        install_id: Optional[int],
+        owner: str,
+        repo_name: str,
+        head_sha: str,
+        check_run_id: Optional[int],
+    ) -> None:
+        """Do not leave a check run stuck 'in_progress' on GitHub once a job is terminally failed."""
+        if not install_id:
+            return
+        try:
+            if check_run_id:
+                await github_service.update_check_run(
+                    installation_id=install_id,
+                    owner=owner,
+                    repo=repo_name,
+                    check_run_id=check_run_id,
+                    status="completed",
+                    conclusion="neutral",
+                    output={
+                        "title": "REVORA Review: could not complete",
+                        "summary": "The automated review could not be completed. It can be re-triggered from REVORA.",
+                    },
+                )
+            await github_service.create_commit_status(
+                installation_id=install_id,
+                owner=owner,
+                repo=repo_name,
+                commit_sha=head_sha,
+                state="error",
+                description="REVORA review could not be completed.",
+            )
+        except Exception as e:
+            logger.warning("Failed to finalize GitHub state for failed review: %s", type(e).__name__)
+
+    async def _notify_failure(
+        self,
+        organization_id: Optional[str],
+        repo_id: str,
+        repo_full_name: str,
+        pr_id: str,
+        pr_number: int,
+        review_id: str,
+        job_id: str,
+        safe_message: str,
+    ) -> None:
+        try:
+            if not organization_id:
+                return
+            from app.services.notification_service import NotificationService
+
+            notif_svc = NotificationService(self.session)
+            await notif_svc.notify_organization_members(
+                organization_id=organization_id,
+                event_type="pr.review_failed",
+                category="pull_request",
+                severity="high",
+                title=f"Review Failed: PR #{pr_number}",
+                message=f"Automated review failed for PR #{pr_number} in {repo_full_name}: {safe_message}",
+                repository_id=repo_id,
+                pull_request_id=pr_id,
+                source_module="review_engine",
+                action_url=f"/repositories/{repo_id}/pulls/{pr_id}",
+                idempotency_key_prefix=f"review_failed_{review_id}_{job_id}",
+            )
+        except Exception as notif_err:
+            logger.warning("Failed to dispatch review failed notification: %s", type(notif_err).__name__)

@@ -307,6 +307,11 @@ async def test_review_pipeline_lifecycle_and_finding_notifications(db_session: A
             new_callable=AsyncMock,
             return_value="diff --git a/src/config.py b/src/config.py\n+MOCK_TOKEN_VAL=123",
         ),
+        patch(
+            "app.integrations.github.github_service.create_pull_request_review",
+            new_callable=AsyncMock,
+            return_value={"id": 4242},
+        ),
     ):
         result = await publisher.execute_review_job(job.id)
         assert result["status"] == "completed"
@@ -410,6 +415,7 @@ async def test_review_pipeline_failure_triggers_notification(db_session: AsyncSe
         pull_request_id=pr.id,
         review_id=review.id,
         status="queued",
+        max_attempts=1,  # first failure is terminal, so the failure notification is emitted
     )
     db_session.add(job)
     await db_session.commit()
@@ -435,7 +441,9 @@ async def test_review_pipeline_failure_triggers_notification(db_session: AsyncSe
     assert notif.category == "pull_request"
     assert notif.severity == "high"
     assert "Review Failed: PR #505" in notif.title
-    assert "AI Engine model connection timed out" in notif.message
+    # Raw exception text must never leak into notifications (Issue #113).
+    assert "AI Engine model connection timed out" not in notif.message
+    assert "internal error" in notif.message.lower()
 
 
 @pytest.mark.asyncio
@@ -590,6 +598,11 @@ async def test_clean_review_and_resolved_findings_notifications(db_session: Asyn
             new_callable=AsyncMock,
             return_value="diff --git a/src/clean.py b/src/clean.py\n+log('ok')",
         ),
+        patch(
+            "app.integrations.github.github_service.create_pull_request_review",
+            new_callable=AsyncMock,
+            return_value={"id": 4242},
+        ),
     ):
         result = await publisher.execute_review_job(job.id)
         assert result["status"] == "completed"
@@ -701,6 +714,11 @@ async def test_notifications_non_blocking_on_error(db_session: AsyncSession, set
                 "app.integrations.github.github_service.get_pull_request_diff",
                 new_callable=AsyncMock,
                 return_value="diff --git a/a.py b/a.py\n+x=1",
+            ),
+            patch(
+                "app.integrations.github.github_service.create_pull_request_review",
+                new_callable=AsyncMock,
+                return_value={"id": 4242},
             ),
         ):
             # execute_review_job must still succeed!

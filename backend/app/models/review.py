@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, generate_uuid
@@ -46,6 +46,7 @@ class Review(Base, TimestampMixin):
     jobs: Mapped[List["ReviewJob"]] = relationship("ReviewJob", back_populates="review", cascade="all, delete-orphan", lazy="selectin")
 
     __table_args__ = (
+        UniqueConstraint("pull_request_id", "commit_sha", name="uq_reviews_pr_commit"),
         Index("ix_reviews_pr_status", "pull_request_id", "status"),
         Index("ix_reviews_repo_status", "repository_id", "status"),
     )

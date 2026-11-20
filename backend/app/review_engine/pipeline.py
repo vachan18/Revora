@@ -3,6 +3,7 @@
 import time
 from typing import Optional
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
@@ -171,8 +172,8 @@ class ReviewPipeline:
                 db.add(review)
                 await db.flush()
             elif review:
-                # Update existing review
-                review.status = "completed"
+                # Update existing review. Status is intentionally left to the job runner, which marks the
+                # review completed only after GitHub publication succeeds (Issue #113).
                 review.conclusion = summary.conclusion
                 review.summary = summary.summary_markdown
                 review.duration_ms = duration_ms
@@ -182,6 +183,8 @@ class ReviewPipeline:
                 await db.flush()
 
             if review and repository_id:
+                # Replace (not append) so a retried or re-delivered job never duplicates findings.
+                await db.execute(delete(ReviewFinding).where(ReviewFinding.review_id == review.id))
                 for f in findings:
                     msg = f"{f.description}\n\n**Technical Evidence:**\n{f.technical_evidence}\n\n**Potential Impact:**\n{f.potential_impact}\n\n**Remediation:**\n{f.suggested_remediation}"
                     finding_row = ReviewFinding(
@@ -224,5 +227,7 @@ class ReviewPipeline:
                 except Exception as audit_exc:
                     logger.warning(f"Audit log recording skipped for review: {audit_exc}")
         except Exception as exc:
-            logger.error(f"Failed to persist review results to database: {exc}")
+            logger.error("Failed to persist review results to database: %s", type(exc).__name__)
             await db.rollback()
+            # Surface the failure: publishing comments for findings that were never stored is worse than retrying.
+            raise

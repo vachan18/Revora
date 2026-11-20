@@ -17,6 +17,7 @@ from app.models.review import Review
 from app.models.review_configuration import ReviewConfiguration
 from app.models.review_finding import ReviewFinding
 from app.models.review_job import ReviewJob
+from app.models.review_publication import ReviewPublication
 from app.models.test_suggestion import TestSuggestion
 from app.models.user import User
 from app.models.webhook_delivery import WebhookDelivery
@@ -38,6 +39,7 @@ __all__ = [
     "AIProvider",
     "ReviewConfiguration",
     "ReviewJob",
+    "ReviewPublication",
     "AuditLog",
     "WebhookDelivery",
     "FixProposal",

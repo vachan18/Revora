@@ -2,50 +2,83 @@
 
 import asyncio
 import logging
-from typing import Any, Dict
+import uuid
+from typing import Any, Dict, Optional
 
+from app.core.config import settings
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger("revora.workers")
 
 
-@celery_app.task(bind=True, max_retries=3)
-def process_review_job(self, job_id: str, repository_id: str, pull_request_id: str) -> Dict[str, Any]:
-    """Async background task that orchestrates a review job via GitHubReviewPublisher."""
-    logger.info(f"Worker processing review job {job_id} for PR {pull_request_id} (repo: {repository_id})")
+@celery_app.task(
+    bind=True,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=settings.REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS,
+    time_limit=settings.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS,
+)
+def process_review_job(
+    self,
+    job_id: str,
+    repository_id: Optional[str] = None,
+    pull_request_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Execute a review job. Safe to deliver more than once.
+
+    Retries, backoff, and dead-lettering are persisted on the job row by the runner (single source of
+    truth) and re-dispatched by the sweeper, so this task never raises for a job failure: raising would
+    make the broker redeliver on top of the database-driven retry.
+    """
+    task_id = getattr(self.request, "id", None) or uuid.uuid4().hex
+    worker_id = f"celery-{task_id}"
+    logger.info("worker_review_job_start job_id=%s task_id=%s", job_id, task_id)
 
     async def _execute() -> Dict[str, Any]:
         from app.core.database import AsyncSessionLocal
         from app.services.github_review_publisher import GitHubReviewPublisher
 
         async with AsyncSessionLocal() as session:
-            try:
-                from app.models.repository import Repository
-                repo = await session.get(Repository, repository_id)
-                org_id = repo.organization_id if repo else "unassigned"
-            except Exception:
-                org_id = "unassigned"
-
-            logger.info(
-                f"Worker task auth context verified: job_id={job_id}, repo_id={repository_id}, "
-                f"org_id={org_id}"
-            )
-
             publisher = GitHubReviewPublisher(session)
-            return await publisher.execute_review_job(job_id)
+            return await publisher.execute_review_job(job_id, worker_id=worker_id)
 
     try:
         result = asyncio.run(_execute())
-        logger.info(f"Worker successfully executed review job {job_id}: {result}")
-        return {
-            "job_id": job_id,
-            "status": "completed",
-            "result": result,
-        }
+        logger.info("worker_review_job_done job_id=%s status=%s", job_id, result.get("status"))
+        return {"job_id": job_id, "status": result.get("status", "completed"), "result": result}
     except Exception as exc:
-        logger.error(f"Worker review job execution failed for {job_id}: {exc}", exc_info=True)
-        countdown = 2 ** getattr(self.request, "retries", 0) * 5
-        raise self.retry(exc=exc, countdown=countdown)
+        # Failure state was persisted by the publisher/runner. Log only the type: no raw error text.
+        logger.error("worker_review_job_error job_id=%s error_type=%s", job_id, type(exc).__name__)
+        return {"job_id": job_id, "status": "error", "error_type": type(exc).__name__}
+
+
+@celery_app.task
+def recover_stale_review_jobs_task() -> Dict[str, int]:
+    """Periodic sweeper: reclaim expired leases and (re)dispatch queued jobs that have no live task."""
+
+    async def _execute() -> Dict[str, int]:
+        from app.core.database import AsyncSessionLocal
+        from app.services import review_job_runner as runner
+        from app.workers.dispatch import enqueue_review_job
+
+        async with AsyncSessionLocal() as session:
+            requeued, dead_lettered = await runner.recover_stale_jobs(session)
+            dispatched = 0
+            # Without Celery there is no worker to hand jobs to (a local asyncio task would die with this loop).
+            dispatchable = await runner.find_dispatchable_jobs(session) if settings.USE_CELERY else []
+            for job_id, repo_id, pr_id in dispatchable:
+                if await enqueue_review_job(session, job_id, repo_id, pr_id):
+                    dispatched += 1
+            return {"requeued": requeued, "dead_lettered": dead_lettered, "dispatched": dispatched}
+
+    try:
+        summary = asyncio.run(_execute())
+        if any(summary.values()):
+            logger.info("review_job_sweep %s", summary)
+        return summary
+    except Exception as exc:
+        logger.error("review_job_sweep_error error_type=%s", type(exc).__name__)
+        return {"requeued": 0, "dead_lettered": 0, "dispatched": 0, "error": 1}
 
 
 @celery_app.task

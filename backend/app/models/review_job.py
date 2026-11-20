@@ -28,9 +28,17 @@ class ReviewJob(Base, TimestampMixin):
         String(36), ForeignKey("reviews.id", ondelete="SET NULL"), nullable=True, index=True
     )
     celery_task_id: Mapped[Optional[str]] = mapped_column(String(100), unique=True, index=True, nullable=True)
-    status: Mapped[str] = mapped_column(String(50), default="queued", nullable=False, index=True)  # queued, processing, completed, failed, cancelled
+    status: Mapped[str] = mapped_column(String(50), default="queued", nullable=False, index=True)  # queued, processing, completed, failed, cancelled, dead_letter
     attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, server_default="5", nullable=False)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    queued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_by: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    lease_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    heartbeat_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_retry_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    dead_lettered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
