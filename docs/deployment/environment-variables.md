@@ -88,8 +88,13 @@ This document provides a comprehensive specification of all environment variable
 
 | Variable Name | Type | Default | Description |
 |---|---|---|---|
-| `MAX_DIFF_FILES_PER_PR` | integer | `100` | Maximum number of changed files analyzed in a single PR diff. |
-| `MAX_DIFF_LINES_PER_PR` | integer | `5000` | Maximum total lines of diff analyzed to avoid prompt overflow and excessive latency. |
+| `MAX_DIFF_BYTES` | integer | `2097152` | Maximum `diff_text` size (bytes) accepted by `/reviews/analyze-diff` and `/reviews/scan-static`. Larger request bodies get `413 PAYLOAD_TOO_LARGE` before JSON parsing. |
+| `MAX_DIFF_FILES` | integer | `300` | Maximum files per submitted diff (`422 VALIDATION_ERROR` above it); the static scanner also caps scanned files at this value. |
+| `MAX_DIFF_LINES` | integer | `50000` | Maximum diff lines (`422 VALIDATION_ERROR` above it); larger webhook diffs skip static analysis. |
+| `MAX_SCAN_FILE_SIZE` | integer | `1048576` | Per-file byte limit for static scanning; larger files are skipped with a finding. |
+| `MAX_SCAN_FILE_LINES` | integer | `10000` | Per-file line limit for static scanning. |
+| `SCANNER_TIMEOUT_SECONDS` | float | `10.0` | Hard deadline per scanner run; the scanner subprocess is killed on timeout or cancellation. |
+| `SCANNER_CONCURRENCY_LIMIT` | integer | `4` | Maximum scanner tasks running at once per worker event loop. |
 | `CONFIDENCE_THRESHOLD_TO_COMMENT` | float | `0.75` | Minimum AI confidence score required before publishing an inline GitHub review comment. |
 
 ---

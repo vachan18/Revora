@@ -14,11 +14,8 @@ from typing import AsyncGenerator, Dict, List, Optional, Tuple
 from app.core.config import settings
 from app.core.logging import logger
 
-# Resource Limits
-MAX_FILE_SIZE_BYTES = 1024 * 1024  # 1 MB
+# Resource Limits (file size/lines and timeout come from settings)
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024  # 2 MB
-DEFAULT_TIMEOUT_SECONDS = 10.0
-MAX_SOURCE_LINES = 10_000
 
 # Environment variables that must NEVER be leaked to scanners
 SENSITIVE_ENV_PATTERNS = [
@@ -68,13 +65,16 @@ class SafeSandbox:
     """Manages restricted execution, environment isolation, and resource bounds."""
 
     _concurrency_semaphore: Optional[asyncio.Semaphore] = None
+    _semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
 
     @classmethod
     def get_semaphore(cls) -> asyncio.Semaphore:
-        """Get or initialize the concurrency semaphore limiting simultaneous scanner execution."""
-        if cls._concurrency_semaphore is None:
-            limit = getattr(settings, "SCANNER_CONCURRENCY_LIMIT", 4)
-            cls._concurrency_semaphore = asyncio.Semaphore(limit)
+        """Get the per-event-loop semaphore limiting simultaneous scanner execution."""
+        loop = asyncio.get_running_loop()
+        # A semaphore is bound to one loop; Celery's per-task asyncio.run creates new loops
+        if cls._concurrency_semaphore is None or cls._semaphore_loop is not loop:
+            cls._concurrency_semaphore = asyncio.Semaphore(settings.SCANNER_CONCURRENCY_LIMIT)
+            cls._semaphore_loop = loop
         return cls._concurrency_semaphore
 
     @classmethod
@@ -100,15 +100,16 @@ class SafeSandbox:
     @classmethod
     def validate_content_limits(cls, content: str, file_path: str = "") -> None:
         """Enforce resource bounds on input source code to prevent algorithmic DoS."""
-        if len(content.encode("utf-8", errors="ignore")) > MAX_FILE_SIZE_BYTES:
+        max_bytes = settings.MAX_SCAN_FILE_SIZE
+        if len(content.encode("utf-8", errors="ignore")) > max_bytes:
             raise SandboxSecurityViolation(
-                f"File {file_path} exceeds maximum static scan size limit of {MAX_FILE_SIZE_BYTES} bytes."
+                f"File {file_path} exceeds maximum static scan size limit of {max_bytes} bytes."
             )
 
         line_count = content.count("\n") + 1
-        if line_count > MAX_SOURCE_LINES:
+        if line_count > settings.MAX_SCAN_FILE_LINES:
             raise SandboxSecurityViolation(
-                f"File {file_path} exceeds maximum line limit ({line_count} > {MAX_SOURCE_LINES})."
+                f"File {file_path} exceeds maximum line limit ({line_count} > {settings.MAX_SCAN_FILE_LINES})."
             )
 
     @classmethod
@@ -126,55 +127,63 @@ class SafeSandbox:
         cls,
         args: List[str],
         cwd: Optional[str] = None,
-        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        timeout: Optional[float] = None,
         input_data: Optional[str] = None,
     ) -> Tuple[int, str, str]:
         """Execute a trusted static analysis binary with strict resource and isolation constraints.
-        
+
         Guarantees:
         1. shell=False (Never invokes system command shell).
         2. Sanitized environment (Zero secrets leaked).
-        3. Hard timeout cancellation (Never hangs indefinitely).
+        3. Hard timeout and cancellation both kill the child process (never orphaned).
         4. Truncated output (Never overwhelms system memory).
-        5. Concurrency throttled via asyncio.Semaphore (Issue #52).
+        5. Concurrency is throttled by the caller (StaticAnalysisManager holds the
+           SafeSandbox semaphore per scanner task); re-acquiring here would deadlock (Issue #106).
         """
-        async with cls.get_semaphore():
-            env = cls.get_sanitized_environment()
+        if timeout is None:
+            timeout = settings.SCANNER_TIMEOUT_SECONDS
+        env = cls.get_sanitized_environment()
+
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *args,
+                cwd=cwd,
+                env=env,
+                stdin=asyncio.subprocess.PIPE if input_data is not None else None,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+
+            stdin_bytes = input_data.encode("utf-8") if input_data is not None else None
 
             try:
-                process = await asyncio.create_subprocess_exec(
-                    *args,
-                    cwd=cwd,
-                    env=env,
-                    stdin=asyncio.subprocess.PIPE if input_data is not None else None,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
+                stdout_data, stderr_data = await asyncio.wait_for(
+                    process.communicate(input=stdin_bytes),
+                    timeout=timeout,
                 )
-
-                stdin_bytes = input_data.encode("utf-8") if input_data is not None else None
-
+            except asyncio.TimeoutError:
                 try:
-                    stdout_data, stderr_data = await asyncio.wait_for(
-                        process.communicate(input=stdin_bytes),
-                        timeout=timeout,
-                    )
-                except asyncio.TimeoutError:
-                    try:
-                        process.kill()
-                        await process.wait()
-                    except Exception:
-                        pass
-                    logger.warning(f"Scanner process {args[0]} timed out after {timeout}s and was terminated.")
-                    return -1, "", f"Scan timed out after {timeout} seconds."
+                    process.kill()
+                    await process.wait()
+                except Exception:
+                    pass
+                logger.warning(f"Scanner process {args[0]} timed out after {timeout}s and was terminated.")
+                return -1, "", f"Scan timed out after {timeout} seconds."
+            except asyncio.CancelledError:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                raise
 
-                stdout_str = stdout_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
-                stderr_str = stderr_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
+            stdout_str = stdout_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
+            stderr_str = stderr_data[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace")
 
-                return process.returncode if process.returncode is not None else 0, stdout_str, stderr_str
+            return process.returncode if process.returncode is not None else 0, stdout_str, stderr_str
 
-            except FileNotFoundError:
-                return 127, "", f"Scanner binary '{args[0]}' not found on host."
-            except Exception as exc:
-                logger.error(f"Error executing scanner command {args}: {exc}")
-                return -1, "", str(exc)
+        except FileNotFoundError:
+            return 127, "", f"Scanner binary '{args[0]}' not found on host."
+        except Exception as exc:
+            logger.error(f"Error executing scanner command {args}: {exc}")
+            return -1, "", str(exc)
 

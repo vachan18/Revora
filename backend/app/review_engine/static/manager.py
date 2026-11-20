@@ -36,7 +36,6 @@ class StaticAnalysisManager:
             SecretScanner(),
             DependencyScanner(),
         ]
-        self._semaphore = SafeSandbox.get_semaphore()
         self._skipped_file_findings: List[EngineFinding] = []
 
     async def scan_diff(self, parsed_diff: ParsedDiff) -> List[EngineFinding]:
@@ -111,13 +110,14 @@ class StaticAnalysisManager:
     async def _execute_scanner_task(
         self, scanner: BaseStaticScanner, target: ScanTarget
     ) -> List[EngineFinding]:
-        """Execute a scanner with concurrency throttling and strict 10s timeout deadline."""
-        async with self._semaphore:
+        """Execute a scanner with concurrency throttling and a strict timeout deadline."""
+        timeout = settings.SCANNER_TIMEOUT_SECONDS
+        async with SafeSandbox.get_semaphore():
             try:
-                return await asyncio.wait_for(scanner.scan_target(target), timeout=10.0)
+                return await asyncio.wait_for(scanner.scan_target(target), timeout=timeout)
             except asyncio.TimeoutError:
                 logger.warning(
-                    f"Scanner '{scanner.name}' timed out after 10s scanning '{target.file_path}'. Terminating safely."
+                    f"Scanner '{scanner.name}' timed out after {timeout}s scanning '{target.file_path}'. Terminating safely."
                 )
                 return []
             except Exception as e:
@@ -155,7 +155,7 @@ class StaticAnalysisManager:
             # Pre-flight gate: file size and line count check (Issue #52)
             content_bytes = len(full_snippet.encode("utf-8", errors="ignore"))
             line_count = len(reconstructed_lines)
-            if content_bytes > max_file_bytes or line_count > 10_000:
+            if content_bytes > max_file_bytes or line_count > settings.MAX_SCAN_FILE_LINES:
                 logger.warning(
                     f"Pre-flight gate: Skipping oversized file '{f.file_path}' "
                     f"({content_bytes} bytes, {line_count} lines)."
@@ -192,6 +192,33 @@ class StaticAnalysisManager:
                     is_full_file=False,
                 )
             )
+
+        # Cap scanned files: webhook/Celery diffs bypass the API schema's file limit (Issue #106)
+        max_files = settings.MAX_DIFF_FILES
+        if len(targets) > max_files:
+            skipped = len(targets) - max_files
+            logger.warning(f"Pre-flight gate: {skipped} files beyond the {max_files}-file scan limit were skipped.")
+            self._skipped_file_findings.append(
+                EngineFinding(
+                    finding_id=f"gate-file-count-{int(time.time())}",
+                    category=ReviewCategory.CODE_QUALITY,
+                    severity=Severity.LOW,
+                    file_path=targets[max_files].file_path,
+                    line_start=1,
+                    line_end=1,
+                    title="Static Analysis Skipped: File Count Limit Exceeded",
+                    description=(
+                        f"Diff contains {len(targets)} scannable files, exceeding the limit of {max_files}. "
+                        f"Static analysis was skipped for the remaining {skipped} files."
+                    ),
+                    technical_evidence=f"Scannable files: {len(targets)} (limit: {max_files})",
+                    potential_impact="Potential security issues or bugs in the skipped files were not analyzed.",
+                    suggested_remediation="Break down large PRs into smaller, reviewable increments.",
+                    confidence_score=1.0,
+                    validation_status=ValidationStatus.VALIDATED,
+                )
+            )
+            targets = targets[:max_files]
         return targets
 
     def get_scanner_status(self) -> List[Dict[str, Any]]:

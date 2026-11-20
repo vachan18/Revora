@@ -17,8 +17,10 @@ from app.api.deps import (
     verify_repository_access,
 )
 from app.core.database import get_db
+from app.core.exceptions import NotFoundError, ValidationError
 from app.core.security import Role
 from app.core.stream_ticket_manager import stream_ticket_manager
+from app.models.pull_request import PullRequest
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.schemas import (
@@ -37,6 +39,21 @@ from app.services.review_service import ReviewService
 router = APIRouter(prefix="/reviews", tags=["Reviews"], dependencies=[Depends(check_rate_limit)])
 
 
+async def _authorize_diff_scope(
+    payload: AnalyzeDiffRequest, current_session: UserSession, db: AsyncSession
+) -> None:
+    """Enforce tenant access on the repository/PR a diff analysis targets (Issue #106)."""
+    if payload.pull_request_id and not payload.repository_id:
+        raise ValidationError("pull_request_id requires repository_id.")
+    if payload.repository_id:
+        await verify_repository_access(payload.repository_id, current_session, db)
+    if payload.pull_request_id:
+        pr = await db.get(PullRequest, payload.pull_request_id)
+        # 404 for a mismatched repository too, so PR existence is not revealed across repos
+        if not pr or pr.repository_id != payload.repository_id:
+            raise NotFoundError("PullRequest", payload.pull_request_id)
+
+
 @router.post("/analyze-diff", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
 async def analyze_diff(
     payload: AnalyzeDiffRequest,
@@ -44,6 +61,7 @@ async def analyze_diff(
     db: AsyncSession = Depends(get_db),
 ) -> ReviewEngineResult:
     """Execute REVORA AI Review Engine on arbitrary unified diff."""
+    await _authorize_diff_scope(payload, current_session, db)
     provider = get_ai_provider(provider_name=payload.provider, model_name=payload.model_name)
     pipeline = ReviewPipeline(provider=provider)
     result = await pipeline.run(
@@ -60,8 +78,10 @@ async def analyze_diff(
 async def scan_static(
     payload: AnalyzeDiffRequest,
     current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
 ) -> ReviewEngineResult:
     """Execute deterministic static analysis suite (Bandit, Ruff, ESLint, Semgrep, Secrets, Dependencies) on unified diff."""
+    await _authorize_diff_scope(payload, current_session, db)
     import time
 
     from app.review_engine.parser.diff_parser import DiffParser
