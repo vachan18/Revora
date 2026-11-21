@@ -2,10 +2,11 @@
 
 import asyncio
 import json
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -20,6 +21,7 @@ from app.core.database import get_db
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.security import Role
 from app.core.stream_ticket_manager import stream_ticket_manager
+from app.models.finding_identity import FindingIdentity
 from app.models.pull_request import PullRequest
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.providers.factory import get_ai_provider
@@ -33,6 +35,7 @@ from app.review_engine.schemas import (
 )
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
+from app.schemas.finding import FindingIdentityRead
 from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
 from app.services.review_job_runner import status_detail
 from app.services.review_service import ReviewService
@@ -257,6 +260,29 @@ async def get_review(
     review = await service.get_by_id(review_id)
     await verify_repository_access(review.repository_id, current_session, db)
     return ReviewRead.model_validate(review)
+
+
+@router.get("/{review_id}/resolved-findings", response_model=List[FindingIdentityRead], status_code=status.HTTP_200_OK)
+async def get_review_resolved_findings(
+    review_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> List[FindingIdentityRead]:
+    """Findings from earlier pushes that this review found fixed (Issue #115)."""
+    service = ReviewService(db)
+    review = await service.get_by_id(review_id)
+    await verify_repository_access(review.repository_id, current_session, db)
+    rows = (
+        await db.execute(
+            select(FindingIdentity)
+            .where(
+                FindingIdentity.pull_request_id == review.pull_request_id,
+                FindingIdentity.resolved_review_id == review.id,
+            )
+            .order_by(FindingIdentity.file_path, FindingIdentity.line_start)
+        )
+    ).scalars()
+    return [FindingIdentityRead.model_validate(r) for r in rows]
 
 
 @router.get("/{review_id}/engine-result", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
