@@ -24,7 +24,9 @@ SENSITIVE_PATTERNS = [
         r"\1[REDACTED]",
     ),
     (re.compile(r"AIza[0-9A-Za-z\-_]{35}"), "[REDACTED_GEMINI_KEY]"),
+    (re.compile(r"sk-ant-[a-zA-Z0-9_\-]{20,}"), "[REDACTED_ANTHROPIC_KEY]"),
     (re.compile(r"sk-[a-zA-Z0-9_\-]{20,}"), "[REDACTED_OPENAI_KEY]"),
+    (re.compile(r"gsk_[a-zA-Z0-9]{20,}"), "[REDACTED_GROQ_KEY]"),
     (re.compile(r"gh[pousr]_[a-zA-Z0-9]{36}"), "[REDACTED_GITHUB_TOKEN]"),
     (
         re.compile(r"-----BEGIN [A-Z ]+ PRIVATE KEY-----[\s\S]+?-----END [A-Z ]+ PRIVATE KEY-----"),

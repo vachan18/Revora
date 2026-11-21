@@ -37,7 +37,11 @@ class FindingValidator:
         try:
             data = json.loads(cleaned)
         except json.JSONDecodeError as err:
-            logger.warning(f"Failed to decode LLM response as JSON: {err}. Raw: {raw_text[:200]}")
+            # Never log model output: it can echo prompt content (source code, secrets).
+            logger.warning(
+                f"Failed to decode LLM response as JSON at position {err.pos} "
+                f"(response length {len(raw_text)})"
+            )
             return []
 
         findings_raw = []
@@ -82,7 +86,7 @@ class FindingValidator:
                 finding = EngineFinding.model_validate(item)
                 valid_findings.append(finding)
             except Exception as e:
-                logger.warning(f"Skipping malformed finding item: {item}. Error: {e}")
+                logger.warning(f"Skipping malformed finding item ({type(e).__name__})")
 
         return valid_findings
 

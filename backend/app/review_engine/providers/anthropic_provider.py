@@ -8,8 +8,12 @@ import httpx
 
 from app.core.config import settings
 from app.core.exceptions import RevoraException
-from app.core.logging import logger
-from app.review_engine.providers.base import BaseAIProvider
+from app.review_engine.providers.base import (
+    BaseAIProvider,
+    ProviderCompletion,
+    coerce_token_count,
+    raise_provider_http_error,
+)
 
 ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_API_VERSION = "2023-06-01"
@@ -34,6 +38,21 @@ class AnthropicProvider(BaseAIProvider):
         json_mode: bool = True,
         temperature: float = 0.2,
     ) -> str:
+        completion = await self.generate(
+            prompt,
+            system_prompt=system_prompt,
+            json_mode=json_mode,
+            temperature=temperature,
+        )
+        return completion.text
+
+    async def generate(
+        self,
+        prompt: str,
+        system_prompt: str = "",
+        json_mode: bool = True,
+        temperature: float = 0.2,
+    ) -> ProviderCompletion:
         if not self.api_key:
             raise RevoraException("ANTHROPIC_API_KEY is not configured.", status_code=500)
 
@@ -60,10 +79,19 @@ class AnthropicProvider(BaseAIProvider):
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(ANTHROPIC_MESSAGES_URL, headers=headers, json=body)
             if resp.status_code != 200:
-                logger.error(f"Anthropic API error ({resp.status_code}): {resp.text}")
-                raise RevoraException(f"Anthropic API returned error: {resp.text}", status_code=resp.status_code)
+                raise_provider_http_error("Anthropic", resp)
 
             data = resp.json()
+            usage = data.get("usage") or {}
+
+            def _completion(text: str) -> ProviderCompletion:
+                return ProviderCompletion(
+                    text=text,
+                    input_tokens=coerce_token_count(usage.get("input_tokens")),
+                    output_tokens=coerce_token_count(usage.get("output_tokens")),
+                    finish_reason=data.get("stop_reason"),
+                )
+
             try:
                 content_blocks = data.get("content", [])
                 if not content_blocks:
@@ -76,14 +104,14 @@ class AnthropicProvider(BaseAIProvider):
                     cleaned = re.sub(r"\s*```$", "", cleaned.strip())
                     # Validate JSON parseability
                     json.loads(cleaned)
-                    return cleaned
+                    return _completion(cleaned)
 
-                return text_content
+                return _completion(text_content)
             except json.JSONDecodeError:
                 # Return cleaned or raw text so downstream validators can attempt recovery
-                return text_content
+                return _completion(text_content)
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed Anthropic API response: {err}") from err
+                raise RevoraException(f"Malformed Anthropic API response: {type(err).__name__}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:

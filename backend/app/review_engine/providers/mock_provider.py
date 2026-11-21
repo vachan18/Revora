@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional
 
-from app.review_engine.providers.base import BaseAIProvider
+from app.review_engine.providers.base import BaseAIProvider, ProviderCompletion
 
 
 class MockAIProvider(BaseAIProvider):
@@ -20,6 +20,30 @@ class MockAIProvider(BaseAIProvider):
     @property
     def provider_name(self) -> str:
         return "mock"
+
+    async def generate(
+        self,
+        prompt: str,
+        system_prompt: str = "",
+        json_mode: bool = True,
+        temperature: float = 0.2,
+    ) -> ProviderCompletion:
+        """Deterministic usage (~4 chars per token) so telemetry can be tested offline.
+
+        Delegates to ``complete`` so test subclasses that override it keep working.
+        """
+        text = await self.complete(
+            prompt,
+            system_prompt=system_prompt,
+            json_mode=json_mode,
+            temperature=temperature,
+        )
+        return ProviderCompletion(
+            text=text,
+            input_tokens=(len(prompt) + len(system_prompt)) // 4,
+            output_tokens=len(text) // 4,
+            finish_reason="stop",
+        )
 
     async def complete(
         self,
