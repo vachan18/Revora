@@ -10,6 +10,7 @@ from app.core.logging import logger
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.review_engine.failover import FailoverProviderRouter
+from app.review_engine.finding_identity import assign_fingerprints
 from app.review_engine.orchestrator import ReviewOrchestrator
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.providers.base import BaseAIProvider
@@ -87,6 +88,9 @@ class ReviewPipeline:
                 (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).lower(), 0
             ) >= min_rank
         ]
+
+        # Stable, line-number-free identity used to track findings across pushes (Issue #115).
+        assign_fingerprints(final_findings, parsed_diff)
 
         # Stage 11: Calculate Review Summary & Statistics with failover metadata
         duration_ms = int((time.perf_counter() - start_time) * 1000)
@@ -205,6 +209,8 @@ class ReviewPipeline:
                         owasp_category=f.owasp_category if hasattr(f, "owasp_category") else None,
                         finding_status=f.finding_status.value if hasattr(f.finding_status, "value") else str(f.finding_status or "open"),
                         dismissal_reason=f.dismissal_reason if hasattr(f, "dismissal_reason") else None,
+                        fingerprint=f.fingerprint,
+                        anchor_hash=f.anchor_hash,
                     )
                     db.add(finding_row)
                 await db.commit()
