@@ -1,8 +1,9 @@
 """Review Database Model."""
 
+from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, generate_uuid
@@ -37,6 +38,21 @@ class Review(Base, TimestampMixin):
     total_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     critical_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     high_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # Incremental re-review (Issue #115)
+    review_scope: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # full, incremental
+    base_review_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("reviews.id", ondelete="SET NULL"), nullable=True
+    )
+    base_commit_sha: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    new_findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    recurring_findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resolved_findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reopened_findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Set once per review when finding identities are reconciled; a retried job reuses this
+    # snapshot instead of re-running analysis, so identity state changes exactly once.
+    reconciled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    reconciliation_snapshot: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
     # Relationships
     pull_request: Mapped["PullRequest"] = relationship("PullRequest", back_populates="reviews")
