@@ -148,7 +148,8 @@ export interface PullRequest {
 // ─── Review ─────────────────────────────────────────────────────────────────
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
-export type ReviewRunStatus = 'pending' | 'in_progress' | 'completed' | 'failed'
+export type ReviewRunStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'superseded'
+export type ReviewScope = 'full' | 'incremental'
 export type FindingCategory = 'bug' | 'security' | 'performance' | 'style' | 'maintainability' | 'documentation'
 
 export interface ReviewRun {
@@ -169,6 +170,31 @@ export interface ReviewRun {
   low_count: number
   summary: string | null
   findings: Finding[]
+  // Incremental re-review lifecycle (Issue #115). Absent/null for reviews created before #115.
+  review_scope?: ReviewScope | null
+  base_commit_sha?: string | null
+  new_findings_count?: number
+  recurring_findings_count?: number
+  resolved_findings_count?: number
+  reopened_findings_count?: number
+}
+
+/** A finding from an earlier push that a review found fixed (GET /reviews/{id}/resolved-findings). */
+export interface ResolvedFinding {
+  id: string
+  pull_request_id: string
+  status: 'open' | 'resolved' | 'suppressed'
+  file_path: string
+  line_start: number
+  line_end: number
+  category: string
+  severity: Severity
+  title: string
+  first_seen_commit_sha: string | null
+  last_seen_commit_sha: string | null
+  resolved_commit_sha: string | null
+  resolved_at: string | null
+  reopened_count: number
 }
 
 export interface StreamTicketResponse {
@@ -178,6 +204,8 @@ export interface StreamTicketResponse {
 }
 
 export type FindingStatus = 'open' | 'confirmed' | 'dismissed_false_positive' | 'resolved' | 'provisional'
+/** How a finding relates to the previous review of the same pull request (Issue #115). */
+export type OccurrenceState = 'new' | 'recurring' | 'reopened' | 'suppressed' | 'carried'
 export type FindingSource = 'bandit' | 'ruff' | 'eslint' | 'semgrep' | 'secret_scanner' | 'dependency_scanner' | 'ai-review-engine' | string
 
 export interface Finding {
@@ -201,6 +229,8 @@ export interface Finding {
   owasp_category?: string | null
   finding_status?: FindingStatus
   dismissal_reason?: string | null
+  identity_id?: string | null
+  occurrence_state?: OccurrenceState | null
 }
 
 // ─── Security ───────────────────────────────────────────────────────────────

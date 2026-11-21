@@ -17,10 +17,11 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/error-state'
 import { DiffViewer } from '@/components/shared/diff-viewer'
+import { ReviewLifecycleSummary } from '@/components/shared/review-lifecycle-summary'
 import { formatRelativeTime } from '@/lib/utils'
 import { pullRequestApi, reviewApi, findingApi } from '@/services/api'
 import { useReviewStream } from '@/hooks/useReviewStream'
-import type { Finding, ChangedFile, PullRequest, ReviewRun } from '@/types'
+import type { Finding, ChangedFile, PullRequest, ResolvedFinding, ReviewRun } from '@/types'
 
 export const PRDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -32,6 +33,8 @@ export const PRDetailPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isRerunning, setIsRerunning] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [resolvedFindings, setResolvedFindings] = useState<ResolvedFinding[]>([])
+  const [resolvedState, setResolvedState] = useState<'idle' | 'loading' | 'error' | 'loaded'>('idle')
 
   const [activeStreamId, setActiveStreamId] = useState<string | null>(null)
 
@@ -147,6 +150,12 @@ export const PRDetailPage: React.FC = () => {
           low_count: 0,
           summary: top.summary || null,
           findings: [],
+          review_scope: top.review_scope ?? null,
+          base_commit_sha: top.base_commit_sha ?? null,
+          new_findings_count: top.new_findings_count ?? 0,
+          recurring_findings_count: top.recurring_findings_count ?? 0,
+          resolved_findings_count: top.resolved_findings_count ?? 0,
+          reopened_findings_count: top.reopened_findings_count ?? 0,
         }
         setLatestReview(run)
 
@@ -172,6 +181,8 @@ export const PRDetailPage: React.FC = () => {
           rule_id: f.rule_id || null,
           finding_status: f.finding_status || 'open',
           dismissal_reason: f.dismissal_reason || null,
+          identity_id: f.identity_id ?? null,
+          occurrence_state: f.occurrence_state ?? null,
         }))
         setFindings(mappedFindings)
       }
@@ -185,6 +196,30 @@ export const PRDetailPage: React.FC = () => {
   useEffect(() => {
     loadPRDetails()
   }, [loadPRDetails])
+
+  const latestReviewId = latestReview?.id
+  const latestResolvedCount = latestReview?.resolved_findings_count ?? 0
+
+  // Findings fixed by the latest push (Issue #115); fetched only when the review resolved any.
+  const loadResolvedFindings = useCallback(async () => {
+    if (!latestReviewId || latestResolvedCount === 0) {
+      setResolvedFindings([])
+      setResolvedState('idle')
+      return
+    }
+    setResolvedState('loading')
+    try {
+      const items = await reviewApi.getResolvedFindings(latestReviewId)
+      setResolvedFindings(Array.isArray(items) ? items : [])
+      setResolvedState('loaded')
+    } catch {
+      setResolvedState('error')
+    }
+  }, [latestReviewId, latestResolvedCount])
+
+  useEffect(() => {
+    loadResolvedFindings()
+  }, [loadResolvedFindings])
 
   useEffect(() => {
     if (stream.status === 'completed' || stream.status === 'failed') {
@@ -390,6 +425,15 @@ export const PRDetailPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {!isStreaming && latestReview && (
+        <ReviewLifecycleSummary
+          review={latestReview}
+          resolved={resolvedFindings}
+          resolvedState={resolvedState}
+          onRetryResolved={loadResolvedFindings}
+        />
+      )}
 
       {/* Main Diff / Findings Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
