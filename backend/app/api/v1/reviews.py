@@ -33,6 +33,7 @@ from app.review_engine.schemas import (
     Severity,
     ValidationStatus,
 )
+from app.review_engine.telemetry import OP_ANALYZE_DIFF, ai_call_scope, persist_ai_calls
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingIdentityRead
@@ -68,13 +69,23 @@ async def analyze_diff(
     await _authorize_diff_scope(payload, current_session, db)
     provider = get_ai_provider(provider_name=payload.provider, model_name=payload.model_name)
     pipeline = ReviewPipeline(provider=provider)
-    result = await pipeline.run(
-        diff_text=payload.diff_text,
-        commit_sha=payload.commit_sha or "HEAD",
-        repository_id=payload.repository_id,
-        pull_request_id=payload.pull_request_id,
-        db=db if (payload.repository_id and payload.pull_request_id) else None,
-    )
+    ai_calls = None
+    try:
+        async with ai_call_scope(
+            OP_ANALYZE_DIFF,
+            organization_id=current_session.organization_id,
+            repository_id=payload.repository_id,
+        ) as ai_calls:
+            result = await pipeline.run(
+                diff_text=payload.diff_text,
+                commit_sha=payload.commit_sha or "HEAD",
+                repository_id=payload.repository_id,
+                pull_request_id=payload.pull_request_id,
+                db=db if (payload.repository_id and payload.pull_request_id) else None,
+            )
+    finally:
+        # The pipeline commits (or rolls back) its own writes, so this commit carries only telemetry.
+        await persist_ai_calls(db, ai_calls)
     return result
 
 

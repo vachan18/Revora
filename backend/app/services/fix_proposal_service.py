@@ -8,10 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import RevoraException
 from app.models.fix_proposal import FixProposal
+from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
+from app.review_engine.telemetry import OP_FIX_SUGGESTION, ai_call_scope, persist_ai_calls
 from app.services.audit_service import AuditService
 from app.services.fix_verifier import FixVerifier
 
@@ -53,10 +55,26 @@ class FixProposalService:
             remediation_snippet=finding.remediation_snippet,
         )
 
-        fix_data = await self.generator.generate_fix(
-            finding=engine_finding,
-            custom_instructions=custom_instructions,
-        )
+        organization_id = (
+            await self.session.execute(
+                select(Repository.organization_id).where(Repository.id == finding.repository_id)
+            )
+        ).scalar_one_or_none()
+        ai_calls = None
+        try:
+            async with ai_call_scope(
+                OP_FIX_SUGGESTION,
+                organization_id=organization_id,
+                review_id=review.id,
+                repository_id=finding.repository_id,
+            ) as ai_calls:
+                fix_data = await self.generator.generate_fix(
+                    finding=engine_finding,
+                    custom_instructions=custom_instructions,
+                )
+        finally:
+            # Only reads have happened on this session so far, so the commit carries only telemetry.
+            await persist_ai_calls(self.session, ai_calls)
 
         # Run controlled AST, test, and static re-scan verification
         verification_report = FixVerifier.verify_patch(

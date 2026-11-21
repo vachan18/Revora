@@ -13,6 +13,7 @@ from app.review_engine.failover import FailoverExecutionResult, FailoverProvider
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.repo_config import RepoConfigParser
 from app.review_engine.schemas import EngineFinding, ParsedDiff, ParsedFileDiff
+from app.review_engine.telemetry import instrumented_generate
 from app.review_engine.validator import FindingValidator
 
 MAX_REVIEW_FILES = 25
@@ -145,7 +146,8 @@ Reliability & Evidence Rules:
         system_prompt = self._build_unified_system_prompt()
 
         async def _call_llm(prov: BaseAIProvider) -> str:
-            return await prov.complete(
+            return await instrumented_generate(
+                prov,
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 json_mode=True,
@@ -189,7 +191,8 @@ Reliability & Evidence Rules:
         bounded_files: List[ParsedFileDiff],
     ) -> List[EngineFinding]:
         """Execute 4 specialized agents concurrently (when deep multi-agent evaluation is requested)."""
-        if not bounded_files:
+        provider = self.provider
+        if not bounded_files or provider is None:
             return []
 
         diff_prompts = [self.bug_agent.build_file_prompt(f) for f in bounded_files]
@@ -200,7 +203,8 @@ Reliability & Evidence Rules:
 
         async def run_single_agent(agent) -> List[EngineFinding]:
             try:
-                resp = await self.provider.complete(
+                resp = await instrumented_generate(
+                    provider,
                     prompt=user_prompt,
                     system_prompt=agent.system_prompt,
                     json_mode=True,

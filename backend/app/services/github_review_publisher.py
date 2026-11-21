@@ -43,6 +43,13 @@ from app.review_engine.re_review_tracker import (
     SupersededReviewError,
 )
 from app.review_engine.schemas import EngineFinding, ReviewEngineResult, ReviewSummary, Severity
+from app.review_engine.telemetry import (
+    OP_REVIEW,
+    AICallScope,
+    ai_call_scope,
+    persist_ai_calls,
+    record_cache_hit,
+)
 from app.services import review_job_runner as runner
 
 REVIEW_MARKER_PREFIX = "<!-- revora-review:"
@@ -615,10 +622,20 @@ class GitHubReviewPublisher:
         repo_name = repo.name
         pr_id = pr.id
         pr_number = pr.pr_number
+        job_attempt = job.attempt_count
         # Review the commit this review was created for, never whatever the PR head is now (Issue #115).
         head_sha = review.commit_sha
         install_id: Optional[int] = None
         check_run_id: Optional[int] = None
+        # AI call telemetry for this attempt (Issue #117); persisted on success and on failure.
+        ai_calls: Optional[AICallScope] = None
+        telemetry_ids = {
+            "organization_id": organization_id,
+            "review_id": review_id,
+            "repository_id": repo_id,
+            "review_job_id": job_id,
+            "job_attempt": job_attempt,
+        }
 
         # A newer push supersedes this review: do not spend analysis or post stale results.
         if pr.head_sha and pr.head_sha != head_sha:
@@ -701,6 +718,14 @@ class GitHubReviewPublisher:
                 # exactly once). Publish exactly those results instead of re-running analysis.
                 outcome = self._load_snapshot(review.reconciliation_snapshot)
                 logger.info("review_snapshot_reused review_id=%s", review_id)
+                snapshot_summary = outcome["engine_result"].summary
+                async with ai_call_scope(OP_REVIEW, **telemetry_ids) as ai_calls:
+                    record_cache_hit(
+                        snapshot_summary.provider_used or "unknown",
+                        snapshot_summary.model_used or "unknown",
+                        "review_snapshot",
+                    )
+                await persist_ai_calls(self.session, ai_calls)
             else:
                 # 3. Retrieve PR Diff from GitHub
                 diff_text = ""
@@ -735,14 +760,17 @@ class GitHubReviewPublisher:
 
                 # 5. Run the Review Engine Pipeline
                 if analysed_diff:
-                    engine_result = await self.pipeline.run(
-                        diff_text=analysed_diff,
-                        commit_sha=head_sha,
-                        review_id=review_id,
-                        repository_id=repo_id,
-                        pull_request_id=pr_id,
-                        db=self.session,
-                    )
+                    async with ai_call_scope(OP_REVIEW, **telemetry_ids) as ai_calls:
+                        engine_result = await self.pipeline.run(
+                            diff_text=analysed_diff,
+                            commit_sha=head_sha,
+                            review_id=review_id,
+                            repository_id=repo_id,
+                            pull_request_id=pr_id,
+                            db=self.session,
+                        )
+                    # The pipeline has committed its results, so this commit carries only telemetry.
+                    await persist_ai_calls(self.session, ai_calls)
                 else:
                     # Nothing left to analyse (e.g. the only changes since the last review were reverted).
                     engine_result = await self._empty_engine_result(review_id, head_sha)
@@ -1005,6 +1033,8 @@ class GitHubReviewPublisher:
                 "review_job_failed job_id=%s code=%s error_type=%s", job_id, failure.code, type(exc).__name__
             )
             outcome = await runner.record_failure(self.session, job_id, worker_id, failure)
+            # Failed attempts still spent tokens; record them after the failure state is committed.
+            await persist_ai_calls(self.session, ai_calls)
             if outcome in ("failed", "dead_letter"):
                 await self._finalize_failed_github_state(install_id, repo_owner, repo_name, head_sha, check_run_id)
                 await self._notify_failure(

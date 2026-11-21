@@ -9,6 +9,7 @@ from app.core.logging import logger
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.schemas import EngineFinding
+from app.review_engine.telemetry import instrumented_generate
 
 
 class FixProposalGenerator:
@@ -48,7 +49,8 @@ Return a JSON object with EXACTLY the following keys:
 """
 
         try:
-            raw_response = await self.provider.complete(
+            raw_response = await instrumented_generate(
+                self.provider,
                 prompt=prompt,
                 system_prompt="You generate production-quality, minimal side-effect code patches in strict JSON format.",
                 json_mode=True,

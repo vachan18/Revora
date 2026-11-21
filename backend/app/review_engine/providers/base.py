@@ -14,6 +14,9 @@ from app.core.logging import logger, scrub_sensitive_data
 # exception text flows into failover error trails and API responses.
 _ERROR_BODY_LOG_LIMIT = 200
 
+# RevoraException.code for a non-2xx provider response; telemetry classifies these by HTTP status.
+PROVIDER_HTTP_ERROR_CODE = "AI_PROVIDER_HTTP_ERROR"
+
 
 @dataclass(frozen=True)
 class ProviderCompletion:
@@ -44,6 +47,7 @@ def raise_provider_http_error(provider_label: str, resp: httpx.Response) -> None
     logger.error(f"{provider_label} API error ({resp.status_code}): {body}")
     raise RevoraException(
         f"{provider_label} API returned HTTP {resp.status_code}",
+        code=PROVIDER_HTTP_ERROR_CODE,
         status_code=resp.status_code,
     )
 

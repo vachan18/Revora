@@ -212,6 +212,8 @@ class FindingValidator:
                         cwe_id=static_f.cwe_id or ai_f.cwe_id,
                         owasp_category=static_f.owasp_category or ai_f.owasp_category,
                         finding_status=FindingStatus.CONFIRMED,
+                        ai_provider=ai_f.ai_provider,
+                        ai_model=ai_f.ai_model,
                     )
                     seen_keys[key] = merged
                 else:

@@ -8,6 +8,7 @@ from app.core.logging import logger
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
 from app.review_engine.schemas import ParsedFileDiff
+from app.review_engine.telemetry import instrumented_generate
 
 
 class TestSuiteGenerator:
@@ -54,7 +55,8 @@ Return a JSON object with:
 - "security_considerations": Detailed security regression checks included.
 """
             try:
-                raw_response = await self.provider.complete(
+                raw_response = await instrumented_generate(
+                    self.provider,
                     prompt=prompt,
                     system_prompt="You write robust, idiomatic test suites in strict JSON format.",
                     json_mode=True,

@@ -48,6 +48,9 @@ class ReviewFinding(Base, TimestampMixin):
         String(36), ForeignKey("finding_identities.id", ondelete="SET NULL"), nullable=True, index=True
     )
     occurrence_state: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # new, recurring, reopened
+    # Provider/model that produced an AI finding, for per-model quality (Issue #117). Null for static-only.
+    ai_provider: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    ai_model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
 
     # Relationships
     review: Mapped["Review"] = relationship("Review", back_populates="findings")

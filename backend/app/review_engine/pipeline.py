@@ -69,6 +69,11 @@ class ReviewPipeline:
 
         # Stage 7 & 8: Execute AI review categories and parse structured AI responses
         ai_findings = await self.orchestrator.execute_unified_review(bounded_files)
+        # Attribute AI findings to the provider/model that produced them, for per-model quality (Issue #117).
+        ai_meta = self.orchestrator.last_execution_metadata or {}
+        for finding in ai_findings:
+            finding.ai_provider = ai_meta.get("provider_used")
+            finding.ai_model = ai_meta.get("model_used")
 
         # Stage 9: Validate line references against actual changed lines in the diff
         all_raw_findings = static_findings + ai_findings
@@ -211,6 +216,8 @@ class ReviewPipeline:
                         dismissal_reason=f.dismissal_reason if hasattr(f, "dismissal_reason") else None,
                         fingerprint=f.fingerprint,
                         anchor_hash=f.anchor_hash,
+                        ai_provider=f.ai_provider,
+                        ai_model=f.ai_model,
                     )
                     db.add(finding_row)
                 await db.commit()

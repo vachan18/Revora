@@ -192,16 +192,6 @@
                 }
             }
         ],
-        "./app/review_engine/orchestrator.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 43,
-                    "endColumn": 51,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/review_engine/repo_intelligence/context_cache.py": [
             {
                 "code": "reportAttributeAccessIssue",

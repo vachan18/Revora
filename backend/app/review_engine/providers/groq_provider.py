@@ -103,7 +103,11 @@ class GroqProvider(BaseAIProvider):
         if not self.api_key:
             return False
         try:
-            res = await self.complete("Say 'healthy'", json_mode=False)
+            # Imported lazily: telemetry imports the provider package. Health checks are paid
+            # calls, so they are recorded like any other.
+            from app.review_engine.telemetry import instrumented_generate
+
+            res = await instrumented_generate(self, "Say 'healthy'", json_mode=False)
             return bool(res)
         except Exception:
             return False

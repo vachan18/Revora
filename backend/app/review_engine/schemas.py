@@ -78,6 +78,9 @@ class EngineFinding(BaseModel):
     anchor_hash: Optional[str] = None
     identity_id: Optional[str] = None
     occurrence_state: Optional[str] = None  # new, recurring, reopened, suppressed
+    # Provider/model that produced this finding when it came from the AI path (Issue #117).
+    ai_provider: Optional[str] = None
+    ai_model: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, use_enum_values=True)
 

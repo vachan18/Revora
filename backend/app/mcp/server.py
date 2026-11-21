@@ -14,6 +14,7 @@ from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.pipeline import ReviewPipeline
 from app.review_engine.repo_intelligence.analyzer import RepoIntelligenceAnalyzer
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
+from app.review_engine.telemetry import OP_MCP, ai_call_scope, persist_ai_calls
 from app.review_engine.test_generator.generator import TestSuiteGenerator
 
 
@@ -83,8 +84,15 @@ class McpServer:
 
             # Tool Execution with Duration & Audit Logging
             start_time = time.perf_counter()
+            ai_calls = None
             try:
-                result_payload = await self._execute_tool(tool_name, tool_args)
+                try:
+                    async with ai_call_scope(OP_MCP) as ai_calls:
+                        result_payload = await self._execute_tool(tool_name, tool_args)
+                finally:
+                    # Recorded before the audit-log commit; tool execution leaves no other pending writes.
+                    if self.session is not None:
+                        await persist_ai_calls(self.session, ai_calls)
                 duration_ms = int((time.perf_counter() - start_time) * 1000)
 
                 await self._log_audit(

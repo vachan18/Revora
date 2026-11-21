@@ -12,6 +12,7 @@ from app.models.pull_request import PullRequest
 from app.models.repository import Repository
 from app.models.test_suggestion import TestSuggestion
 from app.review_engine.parser.diff_parser import DiffParser
+from app.review_engine.telemetry import OP_TEST_GENERATION, ai_call_scope, persist_ai_calls
 from app.review_engine.test_generator.generator import TestSuiteGenerator
 
 
@@ -56,12 +57,22 @@ class TestSuggestionService:
             diff_text = "diff --git a/app/service.py b/app/service.py\n--- a/app/service.py\n+++ b/app/service.py\n@@ -1,2 +1,5 @@\n+def handle_request(req):\n+    return req.data\n"
 
         parsed = DiffParser.parse_diff(diff_text)
-        test_payloads = await self.generator.generate_tests_for_diff(
-            file_diffs=parsed.files,
-            framework=framework,
-            include_security=include_security,
-            include_edge_cases=include_edge_cases,
-        )
+        ai_calls = None
+        try:
+            async with ai_call_scope(
+                OP_TEST_GENERATION,
+                organization_id=repo.organization_id,
+                repository_id=repo.id,
+            ) as ai_calls:
+                test_payloads = await self.generator.generate_tests_for_diff(
+                    file_diffs=parsed.files,
+                    framework=framework,
+                    include_security=include_security,
+                    include_edge_cases=include_edge_cases,
+                )
+        finally:
+            # Only reads have happened on this session so far, so the commit carries only telemetry.
+            await persist_ai_calls(self.session, ai_calls)
 
         saved: List[TestSuggestion] = []
         for payload in test_payloads:
