@@ -2,9 +2,10 @@
 
 import re
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import inspect as sa_inspect
 
 from app.core.config import settings
 from app.schemas.finding import FindingRead
@@ -38,6 +39,53 @@ class ReviewJobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ReviewJobSummary(BaseModel):
+    """Latest job state shown alongside a review, so clients can offer a retry (Issue #182)."""
+
+    id: str
+    status: str
+    attempt_count: int
+    max_attempts: int
+    error_code: Optional[str] = None
+    status_detail: str
+    dead_lettered_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class ReviewJobRetryResponse(BaseModel):
+    job_id: str
+    previous_job_id: str
+    review_id: str
+    status: str
+    status_detail: str
+    dispatched: bool
+
+
+def _latest_job_summary(review: Any) -> Optional[ReviewJobSummary]:
+    """Summarize the newest job without triggering a lazy load (unsafe under AsyncSession)."""
+    state = sa_inspect(review, raiseerr=False)
+    if state is None or "jobs" in state.unloaded:
+        return None
+    jobs = review.jobs or []
+    if not jobs:
+        return None
+    from app.services.review_job_runner import status_detail
+
+    job = max(jobs, key=lambda j: j.created_at)
+    return ReviewJobSummary(
+        id=job.id,
+        status=job.status,
+        attempt_count=job.attempt_count,
+        max_attempts=job.max_attempts,
+        error_code=job.error_code,
+        status_detail=status_detail(job),
+        dead_lettered_at=job.dead_lettered_at,
+        completed_at=job.completed_at,
+        created_at=job.created_at,
+    )
+
+
 class ReviewRead(BaseModel):
     id: str
     pull_request_id: str
@@ -61,8 +109,17 @@ class ReviewRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     findings: Optional[List[FindingRead]] = None
+    latest_job: Optional[ReviewJobSummary] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _attach_latest_job(cls, data: Any, handler: Any) -> "ReviewRead":
+        result = handler(data)
+        if not isinstance(data, dict) and result.latest_job is None:
+            result.latest_job = _latest_job_summary(data)
+        return result
 
 
 class StreamTicketResponse(BaseModel):

@@ -123,7 +123,7 @@ Duplicate reviews merged by the upgrade are not restored.
 | Symptom | Action |
 | :--- | :--- |
 | Jobs stay `queued` | Check that `beat` and at least one `worker` are running and that Redis is reachable. |
-| `dead_letter` jobs | Read `error_code` from the status endpoint. Fix the cause, then re-trigger with `POST /api/v1/reviews` or `POST /api/v1/reviews/pr/{id}/publish`. This creates a new job; the GitHub ledger prevents re-posting anything already published. |
+| `dead_letter` jobs | Read `error_code` from the status endpoint. Fix the cause, then retry with `POST /api/v1/reviews/jobs/{job_id}/retry` (admin or member; also the **Retry review job** button on the PR page). This creates a new job for the same review; the GitHub ledger prevents re-posting anything already published. The retry returns 409 if the job is not `failed`/`dead_letter`, a newer job exists, or the PR head has moved on (trigger a review of the latest commit instead). Each retry is audit-logged as `REVIEW_JOB_RETRIED`. |
 | `publish_failed` repeats | GitHub is rejecting or unreachable. Check the installation and permissions. |
 | `lease_expired` repeats | Review runs longer than the lease or workers are being killed (OOM). Check worker memory and the time limits. |
 

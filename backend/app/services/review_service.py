@@ -2,16 +2,19 @@
 
 from typing import List, Optional, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
+from app.models.pull_request import PullRequest
 from app.models.review import Review
 from app.models.review_job import ReviewJob
 from app.repositories.review_repository import ReviewRepository
 from app.schemas.review import ReviewCreate
+
+RETRYABLE_JOB_STATUSES = ("failed", "dead_letter")
 
 
 class ReviewService:
@@ -92,6 +95,61 @@ class ReviewService:
         await self.session.refresh(job)
         await self.session.refresh(review)
         return review, job, True
+
+    async def retry_job(self, job: ReviewJob, *, triggered_by_user_id: Optional[str] = None) -> ReviewJob:
+        """Create a fresh job for the review behind a ``failed``/``dead_letter`` job (Issue #182).
+
+        The old job is left untouched as history. The new job reuses the same review, so the
+        GitHub publication ledger keyed on that review prevents re-posting published output.
+        The caller is responsible for authorization and for dispatching the returned job.
+        """
+        if job.status not in RETRYABLE_JOB_STATUSES:
+            raise ConflictError(
+                f"Review job is '{job.status}'; only failed or dead-lettered jobs can be retried."
+            )
+        if job.review_id is None:
+            raise ConflictError("The review for this job no longer exists; trigger a new review instead.")
+
+        # Row lock serializes concurrent retries of the same review (no-op on SQLite).
+        review = (
+            await self.session.execute(select(Review).where(Review.id == job.review_id).with_for_update())
+        ).scalar_one_or_none()
+        if review is None:
+            raise ConflictError("The review for this job no longer exists; trigger a new review instead.")
+
+        pr = await self.session.get(PullRequest, job.pull_request_id)
+        if review.status == "superseded" or pr is None or pr.head_sha != review.commit_sha:
+            raise ConflictError(
+                "This review is for an outdated commit; trigger a review of the latest commit instead."
+            )
+
+        newer_job = (
+            await self.session.execute(
+                select(ReviewJob.id)
+                .where(
+                    ReviewJob.review_id == review.id,
+                    ReviewJob.id != job.id,
+                    or_(
+                        ReviewJob.status.in_(("queued", "processing")),
+                        ReviewJob.created_at > job.created_at,
+                    ),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if newer_job is not None:
+            raise ConflictError("A newer job already exists for this review; retry that job instead.")
+
+        _review, new_job, created = await self.ensure_review_and_job(
+            pull_request_id=job.pull_request_id,
+            repository_id=job.repository_id,
+            commit_sha=review.commit_sha,
+            triggered_by_user_id=triggered_by_user_id,
+            rerun_completed=True,
+        )
+        if new_job is None or not created:
+            raise ConflictError("A job for this review is already queued or running.")
+        return new_job
 
     async def _get_review(self, pull_request_id: str, commit_sha: str) -> Optional[Review]:
         return (
