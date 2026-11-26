@@ -34,10 +34,12 @@ from app.review_engine.schemas import (
     ValidationStatus,
 )
 from app.review_engine.telemetry import OP_ANALYZE_DIFF, ai_call_scope, persist_ai_calls
+from app.schemas.ai_usage import ReviewAIUsage
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingIdentityRead
 from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
+from app.services.ai_usage_service import AIUsageService
 from app.services.review_job_runner import status_detail
 from app.services.review_service import ReviewService
 
@@ -294,6 +296,18 @@ async def get_review_resolved_findings(
         )
     ).scalars()
     return [FindingIdentityRead.model_validate(r) for r in rows]
+
+
+@router.get("/{review_id}/ai-usage", response_model=ReviewAIUsage, status_code=status.HTTP_200_OK)
+async def get_review_ai_usage(
+    review_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewAIUsage:
+    """AI calls made for this review: provider, model, tokens, estimated cost, latency, outcome (Issue #117)."""
+    review = await ReviewService(db).get_by_id(review_id)
+    repo = await verify_repository_access(review.repository_id, current_session, db)
+    return await AIUsageService(db).review_usage(review.id, repo.organization_id)
 
 
 @router.get("/{review_id}/engine-result", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)
