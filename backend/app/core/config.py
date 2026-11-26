@@ -166,6 +166,12 @@ class Settings(BaseSettings):
     NOTIFICATION_ARCHIVE_PRUNE_DAYS: int = 180  # Hard-prune archived non-security notifications > 180 days
     NOTIFICATION_SECURITY_RETENTION_DAYS: int = 1095  # 3 years minimum compliance retention for security findings
 
+    # Periodic maintenance on Celery beat (Issue #181). Hours are UTC; beat reads them at start-up.
+    WEBHOOK_PRUNE_HOUR_UTC: int = 2
+    NOTIFICATION_PRUNE_HOUR_UTC: int = 3
+    DIGEST_DISPATCH_HOUR_UTC: int = 8
+    DIGEST_DISPATCH_ENABLED: bool = False  # sends email to subscribed users: enable explicitly, UAT before prod
+
     @property
     def is_hosted(self) -> bool:
         """True for environments that must run durable (Celery) background execution."""
@@ -184,6 +190,18 @@ class Settings(BaseSettings):
             raise ValueError("REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS must be less than REVIEW_JOB_HARD_TIME_LIMIT_SECONDS.")
         if self.REVIEW_JOB_MAX_ATTEMPTS < 1:
             raise ValueError("REVIEW_JOB_MAX_ATTEMPTS must be at least 1.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_periodic_maintenance(self) -> "Settings":
+        for name in ("WEBHOOK_PRUNE_HOUR_UTC", "NOTIFICATION_PRUNE_HOUR_UTC", "DIGEST_DISPATCH_HOUR_UTC"):
+            if not 0 <= getattr(self, name) <= 23:
+                raise ValueError(f"{name} must be between 0 and 23.")
+        for name in ("WEBHOOK_RETENTION_DAYS", "NOTIFICATION_RETENTION_DAYS", "NOTIFICATION_ARCHIVE_PRUNE_DAYS"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{name} must be at least 1.")
+        if self.NOTIFICATION_ARCHIVE_PRUNE_DAYS < self.NOTIFICATION_RETENTION_DAYS:
+            raise ValueError("NOTIFICATION_ARCHIVE_PRUNE_DAYS must not be less than NOTIFICATION_RETENTION_DAYS.")
         return self
 
     @model_validator(mode="after")

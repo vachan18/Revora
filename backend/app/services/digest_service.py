@@ -2,9 +2,10 @@
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -212,3 +213,97 @@ class DigestService:
                 organization_id=user.organization_id,
             )
             return {"status": "failed", "error": delivery_res.error_message}
+
+    # ── Scheduled daily dispatch (Issue #181) ──
+
+    async def _claim_daily_digest(self, user_id: str, now: datetime) -> bool:
+        """Atomically mark the user's digest as sent for the current UTC day.
+
+        Only one caller can win the conditional UPDATE, so concurrent or repeated runs on the same day
+        (beat restart, manual run, duplicate beat) send at most one digest per user.
+        """
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        stmt = (
+            update(NotificationPreference)
+            .where(
+                NotificationPreference.user_id == user_id,
+                or_(
+                    NotificationPreference.last_digest_sent_at.is_(None),
+                    NotificationPreference.last_digest_sent_at < start_of_day,
+                ),
+            )
+            .values(last_digest_sent_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        result = cast(CursorResult[Any], await self.session.execute(stmt))
+        await self.session.commit()
+        return result.rowcount == 1
+
+    async def _release_daily_digest_claim(
+        self, user_id: str, claimed_at: datetime, previous: Optional[datetime]
+    ) -> None:
+        """Undo our own claim after a failed send so the next run retries this user.
+
+        Matches on ``claimed_at`` so a concurrent claim from another run is never overwritten.
+        """
+        stmt = (
+            update(NotificationPreference)
+            .where(
+                NotificationPreference.user_id == user_id,
+                NotificationPreference.last_digest_sent_at == claimed_at,
+            )
+            .values(last_digest_sent_at=previous)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.execute(stmt)
+        await self.session.commit()
+
+    async def dispatch_daily_digests(self) -> Dict[str, int]:
+        """Send the daily digest once per UTC day to every active, subscribed, daily-frequency user.
+
+        Delivery is at-most-once: the claim is committed before sending, so a crash or an exception mid-send
+        skips that user for the day rather than risking a duplicate email. Only a failure the provider reports
+        cleanly (nothing was sent) releases the claim for a retry on the next run.
+        """
+        stmt = (
+            select(User.id, NotificationPreference.last_digest_sent_at)
+            .join(NotificationPreference, User.id == NotificationPreference.user_id)
+            .where(
+                NotificationPreference.email_notifications_enabled.is_(True),
+                NotificationPreference.email_daily_digest.is_(True),
+                NotificationPreference.digest_frequency == "daily",
+                User.is_active.is_(True),
+            )
+            .order_by(User.id)
+        )
+        # Plain ids, not ORM objects: a rollback after one user's failure must not expire the others.
+        candidates = (await self.session.execute(stmt)).all()
+        summary = {"total_users": len(candidates), "sent": 0, "failed": 0, "skipped_already_sent": 0}
+
+        for user_id, previous in candidates:
+            now = utc_now()
+            if not await self._claim_daily_digest(user_id, now):
+                summary["skipped_already_sent"] += 1
+                continue
+            try:
+                user = await self.session.get(User, user_id)
+                if user is None:
+                    result: Dict[str, Any] = {"status": "skipped"}
+                else:
+                    result = await self.send_user_digest(user, period_label="Daily Summary", days_window=1)
+            except Exception as exc:
+                # The email may already have gone out (e.g. the audit write after sending failed), so keep
+                # the claim: at-most-once means this user is skipped for today rather than emailed twice.
+                logger.error("digest_send_error user_id=%s error_type=%s", user_id, type(exc).__name__)
+                await self.session.rollback()
+                summary["failed"] += 1
+                continue
+            status = result.get("status")
+            if status == "delivered":
+                summary["sent"] += 1
+            else:
+                # A reported failure (or a skip) means nothing was sent: release so the next run retries.
+                await self._release_daily_digest_claim(user_id, now, previous)
+                if status == "failed":
+                    summary["failed"] += 1
+        return summary

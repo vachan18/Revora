@@ -470,7 +470,9 @@ def test_celery_retention_and_digest_worker_tasks(db_session: AsyncSession):
         async def __aexit__(self, exc_type, exc_val, exc_tb):
             pass
 
-    with patch("app.core.database.AsyncSessionLocal", return_value=MockAsyncSessionContext()):
+    with patch("app.core.database.AsyncSessionLocal", side_effect=lambda: MockAsyncSessionContext()), patch.object(
+        settings, "DIGEST_DISPATCH_ENABLED", True
+    ):
         retention_res = prune_expired_notifications_task(retention_days=90, prune_days=180)
         assert isinstance(retention_res, dict)
         assert "soft_archived_count" in retention_res
