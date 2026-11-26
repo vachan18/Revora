@@ -73,6 +73,11 @@ class EngineFinding(BaseModel):
     dismissal_reason: Optional[str] = None
     is_false_positive: bool = False
     context_details: Optional[dict] = None
+    # Stable identity across pushes (Issue #115); populated by the pipeline and reconciler.
+    fingerprint: Optional[str] = None
+    anchor_hash: Optional[str] = None
+    identity_id: Optional[str] = None
+    occurrence_state: Optional[str] = None  # new, recurring, reopened, suppressed
 
     model_config = ConfigDict(from_attributes=True, use_enum_values=True)
 

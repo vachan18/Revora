@@ -41,6 +41,13 @@ class ReviewFinding(Base, TimestampMixin):
     finding_status: Mapped[str] = mapped_column(String(50), default="open", nullable=False, index=True)  # open, confirmed, dismissed_false_positive, resolved, provisional
     dismissal_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     github_comment_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, index=True)
+    # Stable identity across pushes (Issue #115)
+    fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    anchor_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    identity_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("finding_identities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    occurrence_state: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # new, recurring, reopened
 
     # Relationships
     review: Mapped["Review"] = relationship("Review", back_populates="findings")

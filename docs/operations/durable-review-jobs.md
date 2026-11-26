@@ -20,6 +20,8 @@ queued ──claim──▶ processing ──complete──▶ completed
   its lease cannot overwrite the new owner's state.
 - A retryable failure returns the job to `queued` with `next_retry_at = now + min(max, base * 2^(attempt-1))`
   plus up to 10% jitter. After `max_attempts` the job becomes `dead_letter`.
+- A job whose commit is no longer the pull request head is moved to `cancelled` (`error_code=superseded`) and
+  publishes nothing (Issue #115).
 - The database row is the single source of truth for retries. The Celery task never raises for a job
   failure, so the broker does not redeliver on top of the database-driven retry.
 
@@ -29,7 +31,8 @@ queued ──claim──▶ processing ──complete──▶ completed
 | :--- | :--- |
 | Check run | `review_publications` ledger (`kind=check_run`). Retries reuse and update the same check run. |
 | PR review (summary + inline comments) | Ledger row (`kind=review`) is set to `pending` before the POST and `published` after. A `published` row is never re-posted. A `pending` row means a previous attempt may have posted without recording it, so the publisher looks for the `<!-- revora-review:{review_id} -->` marker on the PR first. If GitHub cannot be asked, it retries later instead of risking a duplicate. |
-| Inline comments | Existing fingerprint de-duplication is kept as a second layer. |
+| Inline comments | Only new or reopened finding identities are commented on, and comment ids are stored per identity ([Incremental Re-Review](incremental-re-review.md)). |
+| Finding identity changes | Applied once per review in the same transaction as `reviews.reconciliation_snapshot`. A retry publishes the snapshot instead of re-analysing. |
 | Commit status | Set by context, so repeating it has no visible effect. |
 | Findings in the database | Replaced (not appended) in one transaction per attempt. |
 | Reviews | Unique `(pull_request_id, commit_sha)`. Webhook, `POST /reviews` and `/reviews/pr/{id}/publish` all reuse the review and any job already in flight. |
@@ -54,6 +57,8 @@ the job still ended `completed`.
    `REVIEW_JOB_REDISPATCH_AFTER_SECONDS` ago) are enqueued again.
 
 **Run exactly one beat instance.** Redispatching twice is harmless (the claim is atomic) but wasteful.
+Beat also runs daily retention pruning and the daily digest; see
+[Periodic Maintenance](./periodic-maintenance.md) for the full schedule and how a single beat is enforced.
 
 ## Configuration
 
@@ -125,7 +130,5 @@ Duplicate reviews merged by the upgrade are not restored.
 ## Known limitations
 
 - The sweeper recovers a dead worker only after its lease expires (default 15 minutes).
-- The existing periodic tasks `prune_expired_webhook_deliveries_task`, `prune_expired_notifications_task` and
-  `dispatch_daily_review_digests_task` were never scheduled and still are not. Beat currently schedules only the sweeper.
 - A review that cannot be verified on GitHub after an ambiguous earlier attempt is retried instead of re-posted,
   so a permanently failing GitHub list-reviews call keeps such a job retrying until it dead-letters.
