@@ -30,9 +30,8 @@ async def generate_tests(
     """Generate unit and security test fixtures for changed functions in a Pull Request."""
     pr_service = PullRequestService(db)
     pr = await pr_service.get_by_id(pull_request_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(pr.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(pr.repository_id, session, db)
 
     service = TestSuggestionService(db)
     framework = body.framework if body and body.framework else "pytest"
@@ -56,9 +55,8 @@ async def list_tests_for_pr(
     """List all generated test fixtures for a Pull Request."""
     pr_service = PullRequestService(db)
     pr = await pr_service.get_by_id(pull_request_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(pr.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(pr.repository_id, session, db)
 
     service = TestSuggestionService(db)
     return await service.get_tests_for_pr(pull_request_id)
@@ -74,9 +72,8 @@ async def review_test_suggestion(
     """Review and accept or reject a generated test suggestion."""
     service = TestSuggestionService(db)
     suggestion = await service.get_test_by_id(test_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(suggestion.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(suggestion.repository_id, session, db)
 
     return await service.review_test_suggestion(
         suggestion_id=test_id,

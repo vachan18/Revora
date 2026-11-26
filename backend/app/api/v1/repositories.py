@@ -13,6 +13,7 @@ from app.api.deps import (
     verify_repository_access,
 )
 from app.core.database import get_db
+from app.core.exceptions import PermissionDeniedError
 from app.core.security import Role
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
@@ -35,6 +36,9 @@ async def list_repositories(
     current_session: UserSession = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[RepositoryRead]:
+    # A caller without an organization has no tenant; never fall through to an unscoped listing.
+    if not current_session.organization_id:
+        return PaginatedResponse(items=[], total=0, page=pagination.page, page_size=pagination.page_size, total_pages=1)
     service = RepositoryService(db)
     items, total = await service.list_repositories(
         organization_id=current_session.organization_id,
@@ -58,8 +62,9 @@ async def create_repository(
     current_session: UserSession = Depends(require_role([Role.ADMIN])),
     db: AsyncSession = Depends(get_db),
 ) -> RepositoryRead:
-    if current_session.organization_id:
-        payload.organization_id = current_session.organization_id
+    if not current_session.organization_id:
+        raise PermissionDeniedError("Creating repositories requires an organization admin.")
+    payload.organization_id = current_session.organization_id
     service = RepositoryService(db)
     repo = await service.create_repository(payload)
     return RepositoryRead.model_validate(repo)

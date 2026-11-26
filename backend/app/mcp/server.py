@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import logger
 from app.mcp.schemas import REVORA_MCP_TOOLS, McpRequest, McpResponse, McpToolDefinition
 from app.models.mcp_audit_log import McpAuditLog
+from app.models.repository import Repository
 from app.models.review_finding import ReviewFinding
 from app.review_engine.fix_suggestions.fix_generator import FixProposalGenerator
 from app.review_engine.pipeline import ReviewPipeline
@@ -16,6 +17,9 @@ from app.review_engine.repo_intelligence.analyzer import RepoIntelligenceAnalyze
 from app.review_engine.schemas import EngineFinding, ReviewCategory, Severity
 from app.review_engine.telemetry import OP_MCP, ai_call_scope, persist_ai_calls
 from app.review_engine.test_generator.generator import TestSuiteGenerator
+
+# Label used as the repository root for client-described repositories; it is never a real directory.
+MCP_VIRTUAL_ROOT = "mcp-client-repository"
 
 
 class McpServer:
@@ -32,8 +36,13 @@ class McpServer:
         request: McpRequest,
         caller_id: str,
         caller_scopes: List[str],
+        organization_id: Optional[str] = None,
     ) -> McpResponse:
-        """Route and execute an incoming MCP JSON-RPC 2.0 request."""
+        """Route and execute an incoming MCP JSON-RPC 2.0 request.
+
+        ``organization_id`` is the authenticated caller's tenant. Tenant data (findings) is only ever read within it,
+        and AI spend is attributed to it.
+        """
         req_id = request.id or "1"
 
         if request.method == "tools/list":
@@ -87,8 +96,8 @@ class McpServer:
             ai_calls = None
             try:
                 try:
-                    async with ai_call_scope(OP_MCP) as ai_calls:
-                        result_payload = await self._execute_tool(tool_name, tool_args)
+                    async with ai_call_scope(OP_MCP, organization_id=organization_id) as ai_calls:
+                        result_payload = await self._execute_tool(tool_name, tool_args, organization_id)
                 finally:
                     # Recorded before the audit-log commit; tool execution leaves no other pending writes.
                     if self.session is not None:
@@ -122,9 +131,10 @@ class McpServer:
                     error=str(e),
                 )
 
+                # Internal error text stays in the server log and audit record; clients get a stable message.
                 return McpResponse(
                     id=req_id,
-                    error={"code": -32000, "message": f"Tool execution failed: {str(e)}"},
+                    error={"code": -32000, "message": f"Tool execution failed: {type(e).__name__}"},
                 )
 
         else:
@@ -133,7 +143,7 @@ class McpServer:
                 error={"code": -32601, "message": f"Unsupported MCP method: '{request.method}'"},
             )
 
-    async def _execute_tool(self, name: str, args: Dict[str, Any]) -> Any:
+    async def _execute_tool(self, name: str, args: Dict[str, Any], organization_id: Optional[str] = None) -> Any:
         """Dispatch tool implementation."""
         if name == "review_diff":
             diff = args.get("diff_text", "")
@@ -148,9 +158,15 @@ class McpServer:
             }
 
         elif name == "get_repository_context":
-            root = args.get("root_path", ".")
             changed = args.get("changed_files", [])
-            intel = RepoIntelligenceAnalyzer.analyze_repository(root_path=root, changed_files=changed)
+            # Remote callers describe their repository through file_contents. The server's filesystem is never
+            # read on their behalf: client data never becomes a path (fixed virtual root) and disk reads are off.
+            contents = args.get("file_contents") or {}
+            if not isinstance(contents, dict):
+                raise ValueError("file_contents must be an object mapping file paths to text.")
+            intel = RepoIntelligenceAnalyzer.analyze_repository(
+                root_path=MCP_VIRTUAL_ROOT, changed_files=changed, file_contents=contents, read_disk=False
+            )
             return {
                 "languages": intel.primary_languages,
                 "frameworks": [f.name for f in intel.detected_frameworks],
@@ -193,11 +209,17 @@ class McpServer:
 
         elif name == "get_security_findings":
             repo_id = args.get("repository_id", "")
-            if not self.session:
-                return {"findings": []}
-            stmt = select(ReviewFinding).where(
-                ReviewFinding.repository_id == repo_id,
-                ReviewFinding.category == "security",
+            if not self.session or not organization_id:
+                return {"count": 0, "findings": []}
+            # Tenant isolation: another organization's repository yields no findings, same as an unknown id.
+            stmt = (
+                select(ReviewFinding)
+                .join(Repository, Repository.id == ReviewFinding.repository_id)
+                .where(
+                    ReviewFinding.repository_id == repo_id,
+                    ReviewFinding.category == "security",
+                    Repository.organization_id == organization_id,
+                )
             )
             res = await self.session.execute(stmt)
             findings = res.scalars().all()

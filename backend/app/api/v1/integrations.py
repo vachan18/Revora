@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import check_rate_limit, get_current_session, require_role
+from app.api.deps import check_rate_limit, get_current_session, require_role, verify_repository_access
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
@@ -50,9 +50,13 @@ async def list_installations(
     db: AsyncSession = Depends(get_db),
 ) -> List[InstallationRead]:
     """List active GitHub App installations for the organization."""
-    query = select(GitHubInstallation).where(GitHubInstallation.is_active.is_(True))
-    if current_session.organization_id:
-        query = query.where(GitHubInstallation.organization_id == current_session.organization_id)
+    # Tenant isolation: a caller without an organization owns no installations.
+    if not current_session.organization_id:
+        return []
+    query = select(GitHubInstallation).where(
+        GitHubInstallation.is_active.is_(True),
+        GitHubInstallation.organization_id == current_session.organization_id,
+    )
 
     res = await db.execute(query)
     installations = res.scalars().all()
@@ -71,7 +75,12 @@ async def sync_installation_repositories(
     res = await db.execute(stmt)
     installation = res.scalar_one_or_none()
 
-    if not installation:
+    # Another tenant's installation is reported exactly like a missing one, so ids cannot be probed.
+    if (
+        not installation
+        or not current_session.organization_id
+        or installation.organization_id != current_session.organization_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Installation ID {payload.installation_id} not registered in REVORA",
@@ -136,12 +145,7 @@ async def fetch_and_sync_repository_prs(
     db: AsyncSession = Depends(get_db),
 ) -> List[PullRequestRead]:
     """Retrieve pull requests from GitHub and synchronize to local database."""
-    r_stmt = select(Repository).where(Repository.id == repo_id)
-    r_res = await db.execute(r_stmt)
-    repo = r_res.scalar_one_or_none()
-
-    if not repo:
-        raise NotFoundError("Repository", repo_id)
+    repo = await verify_repository_access(repo_id, current_session, db)
 
     if not repo.installation_id:
         # Fall back to local DB PRs
@@ -219,12 +223,7 @@ async def get_pull_request_diff(
     db: AsyncSession = Depends(get_db),
 ) -> PullRequestDiffResponse:
     """Fetch the raw unified git diff for a pull request."""
-    r_stmt = select(Repository).where(Repository.id == repo_id)
-    r_res = await db.execute(r_stmt)
-    repo = r_res.scalar_one_or_none()
-    if not repo:
-        raise NotFoundError("Repository", repo_id)
-
+    repo = await verify_repository_access(repo_id, current_session, db)
     if not repo.installation_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -255,12 +254,7 @@ async def get_pull_request_files(
     db: AsyncSession = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     """Fetch changed files list for a pull request."""
-    r_stmt = select(Repository).where(Repository.id == repo_id)
-    r_res = await db.execute(r_stmt)
-    repo = r_res.scalar_one_or_none()
-    if not repo:
-        raise NotFoundError("Repository", repo_id)
-
+    repo = await verify_repository_access(repo_id, current_session, db)
     if not repo.installation_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

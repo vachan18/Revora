@@ -38,11 +38,15 @@ class AuthService:
             slug = data.organization_name.lower().replace(" ", "-")
             existing_org = await self.org_repo.get_by_slug(slug)
             if existing_org:
-                org_id = existing_org.id
-            else:
-                new_org = Organization(name=data.organization_name, slug=slug)
-                created_org = await self.org_repo.create(new_org)
-                org_id = created_org.id
+                # Joining an existing organization requires an invitation from one of its admins.
+                # Self-registration must never grant membership (let alone admin) in someone else's tenant.
+                raise ConflictError(
+                    f"Organization '{data.organization_name}' already exists. "
+                    "Ask one of its admins to invite you, or choose a different organization name."
+                )
+            new_org = Organization(name=data.organization_name, slug=slug)
+            created_org = await self.org_repo.create(new_org)
+            org_id = created_org.id
 
         user = User(
             email=data.email.lower(),

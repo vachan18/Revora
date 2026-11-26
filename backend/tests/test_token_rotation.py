@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import (
     create_refresh_token,
-    decode_access_token,
+    decode_refresh_token,
 )
 from app.core.token_manager import TokenManager, token_manager
 
@@ -58,7 +58,7 @@ def test_token_manager_logout_revocation():
     tm.reset()
 
     token = create_refresh_token(subject="user-123", email="user@revora.ai")
-    payload = decode_access_token(token)
+    payload = decode_refresh_token(token)
     family_id = payload["family_id"]
     jti = payload["jti"]
 

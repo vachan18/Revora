@@ -219,6 +219,9 @@ def decode_access_token(token: str) -> Dict[str, Any]:
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
         )
+        # Refresh tokens are long-lived and carry the same identity claims; they must never authorize API calls.
+        if payload.get("token_type") != "access":
+            raise AuthenticationError("Invalid token type. Expected access token.")
         if is_token_revoked(payload):
             raise AuthenticationError("Token has been revoked.")
         return payload

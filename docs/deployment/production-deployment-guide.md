@@ -44,8 +44,8 @@ DATABASE_ECHO=false
 AUTO_MIGRATE=false
 
 # Security & Secrets (Must exceed 32 random characters)
-SECRET_KEY=prod_super_secret_key_minimum_32_characters_with_high_entropy
-ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+SECRET_KEY=<generate: python -c "import secrets; print(secrets.token_urlsafe(48))">
+ENCRYPTION_KEY=<generate: python -c "import secrets; print(secrets.token_urlsafe(48))">
 ACCESS_TOKEN_EXPIRE_MINUTES=1440
 
 # Redis & Celery

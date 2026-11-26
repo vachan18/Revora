@@ -153,7 +153,8 @@ async def verify_repository_access(
     repo = await RepoRepository(db).get_by_id(repo_id)
     if not repo:
         raise NotFoundError("Repository", repo_id)
-    if current_session.organization_id and repo.organization_id != current_session.organization_id:
+    # Fail closed: a session without an organization has no tenant and may not read any tenant's data.
+    if not current_session.organization_id or repo.organization_id != current_session.organization_id:
         raise PermissionDeniedError(f"Access to repository '{repo_id}' in another organization is denied.")
     return repo
 

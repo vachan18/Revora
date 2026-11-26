@@ -326,7 +326,8 @@ async def test_integration_status_endpoint(client: AsyncClient, auth_headers: di
 async def test_integration_sync_endpoint(client: AsyncClient, db_session: AsyncSession, auth_headers: dict):
     """Test /api/v1/integrations/github/sync endpoint with mocked GitHub API."""
     # Pre-populate organization and installation
-    org = Organization(name="Test Sync Org", slug="test-sync-org", billing_plan="free")
+    # Same tenant as auth_headers; cross-tenant sync is covered in test_audit_security_regressions.py
+    org = Organization(id="test-org-id", name="Test Sync Org", slug="test-sync-org", billing_plan="free")
     db_session.add(org)
     await db_session.flush()
 
@@ -376,7 +377,8 @@ async def test_integration_sync_endpoint(client: AsyncClient, db_session: AsyncS
 @pytest.mark.asyncio
 async def test_integration_pull_requests_and_diff(client: AsyncClient, db_session: AsyncSession, auth_headers: dict):
     """Test fetching PRs and unified diff via integrations API."""
-    org = Organization(name="Diff Org", slug="diff-org", billing_plan="free")
+    # Same tenant as auth_headers; cross-tenant access is covered in test_audit_security_regressions.py
+    org = Organization(id="test-org-id", name="Diff Org", slug="diff-org", billing_plan="free")
     db_session.add(org)
     await db_session.flush()
 

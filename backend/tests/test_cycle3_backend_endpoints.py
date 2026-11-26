@@ -10,14 +10,28 @@ from app.models.review import Review
 
 
 @pytest.mark.asyncio
-async def test_get_current_user_me(client: AsyncClient, auth_headers: dict):
-    """Verify GET /api/v1/users/me returns authenticated user details."""
+async def test_get_current_user_me(client: AsyncClient, auth_headers: dict, db_session):
+    """Verify GET /api/v1/users/me returns the stored profile of the authenticated user."""
+    from app.models.user import User
+
+    db_session.add(
+        User(
+            id="test-admin-user-id",
+            email="admin@test-org.dev",
+            hashed_password="x",
+            full_name="Test Admin",
+            role="admin",
+            organization_id="test-org-id",
+        )
+    )
+    await db_session.commit()
+
     response = await client.get("/api/v1/users/me", headers=auth_headers)
     assert response.status_code == 200
     data = response.json()
-    assert "id" in data
-    assert "email" in data
-    assert data["role"] in ["admin", "owner", "member"]
+    assert data["id"] == "test-admin-user-id"
+    assert data["email"] == "admin@test-org.dev"
+    assert data["role"] == "admin"
 
 
 @pytest.mark.asyncio

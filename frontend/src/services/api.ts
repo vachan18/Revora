@@ -290,11 +290,12 @@ export const apiClient = new ApiClient(API_BASE_URL)
 export const authApi = {
   login: (email: string, password: string) =>
     apiClient.post<AuthTokenResponse>('/auth/login', { email, password }),
-  register: (email: string, password: string, fullName?: string) =>
+  register: (email: string, password: string, fullName?: string, organizationName?: string) =>
     apiClient.post<AuthTokenResponse>('/auth/register', {
       email,
       password,
-      full_name: fullName || undefined,
+      full_name: fullName?.trim() || undefined,
+      organization_name: organizationName?.trim() || undefined,
     }),
   refresh: (refreshToken?: string) =>
     apiClient.post<AuthTokenResponse>('/auth/refresh', refreshToken ? { refresh_token: refreshToken } : {}),

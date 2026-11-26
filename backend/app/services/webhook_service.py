@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
 from app.core.logging import logger
+from app.core.sanitizer import sanitize_log_value
 from app.integrations.github import github_service
 from app.models.github_installation import GitHubInstallation
 from app.models.organization import Organization
@@ -94,15 +95,16 @@ class WebhookService:
         org = res.scalar_one_or_none()
         if not org:
             try:
-                org = Organization(
-                    name=org_name or login,
-                    slug=slug,
-                    billing_plan="free",
-                    is_active=True,
-                )
-                self.session.add(org)
-                await self.session.flush()
-            except Exception:
+                # Savepoint: losing a concurrent insert race must not poison the surrounding transaction.
+                async with self.session.begin_nested():
+                    org = Organization(
+                        name=org_name or login,
+                        slug=slug,
+                        billing_plan="free",
+                        is_active=True,
+                    )
+                    self.session.add(org)
+            except IntegrityError:
                 res = await self.session.execute(stmt)
                 org = res.scalar_one_or_none()
                 if not org:
@@ -371,7 +373,17 @@ class WebhookService:
                 e,
                 exc_info=True,
             )
-            await self.update_delivery_status(delivery_id, "failed", error_message=str(e))
+            # The failure may have left the transaction unusable (e.g. an IntegrityError mid-flush). Discard the
+            # partial work first; otherwise recording "failed" raises too and the delivery stays "processing",
+            # which is_duplicate_delivery treats as handled, so GitHub redeliveries would be ignored forever.
+            await self.session.rollback()
+            try:
+                await self.update_delivery_status(delivery_id, "failed", error_message=str(e)[:2000])
+            except Exception as status_err:
+                logger.error(
+                    "Could not mark webhook delivery %s as failed: %s", sanitize_log_value(delivery_id), status_err
+                )
+                await self.session.rollback()
             # Dispatch webhook.delivery_failed notification if organization is discoverable
             try:
                 org_candidate = None
@@ -599,9 +611,9 @@ class WebhookService:
                 is_active=True,
             )
             try:
-                self.session.add(repo)
-                await self.session.flush()
-            except Exception:
+                async with self.session.begin_nested():
+                    self.session.add(repo)
+            except IntegrityError:
                 res = await self.session.execute(stmt)
                 repo = res.scalar_one_or_none()
                 if not repo:

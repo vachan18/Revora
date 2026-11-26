@@ -102,12 +102,14 @@ The core design tenets of Phase 7:
   - `tools/call`: Executes authorized tools with argument validation.
 - **Available MCP Tools:**
   1. `review_diff`: Triggers automated code analysis on a git diff.
-  2. `get_repository_context`: Retrieves bounded repository metadata, conventions, and AST symbols.
+  2. `get_repository_context`: Retrieves bounded repository metadata, conventions, and AST symbols from the manifests and files the client sends in `file_contents` (keyed by repository-relative path). The server's own filesystem is never read.
   3. `generate_fix_proposal`: Generates a unified diff patch and side-effects explanation for a finding.
   4. `generate_tests`: Generates targeted test suites for modified code.
-  5. `get_security_findings`: Queries confirmed and open security vulnerabilities for a repository.
+  5. `get_security_findings`: Queries security findings for a repository in the caller's organization (another organization's repository returns no findings).
 - **Security & Auditability:**
-  - Token-based authentication with role-based scopes (`review:read`, `review:write`, `context:read`, `fix:propose`).
+  - Authentication: a REVORA access token, sent as `Authorization: Bearer <token>` or `X-API-Key: <token>`. Missing, invalid, expired or refresh tokens get `401`; a user without an organization gets `403`.
+  - Scopes come from the caller's role: `viewer` → `reviews:read`; `member` → `reviews:read`, `fixes:propose`, `tests:generate`; `admin` → those plus `reviews:write`.
+  - Tools run inside the caller's organization, and AI spend from MCP calls is attributed to it.
   - Every MCP RPC invocation writes an immutable record to `mcp_audit_logs` with caller identity, tool name, execution status, and duration.
 
 ---
