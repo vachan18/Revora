@@ -25,6 +25,15 @@ PROMPT_INJECTION_PATTERN = re.compile(
 )
 
 
+def sanitize_log_value(value: object, max_length: int = 200) -> str:
+    """Neutralize an untrusted value before it is written to a log line.
+
+    Strips CR/LF so the value cannot forge additional log entries (CWE-117), and bounds its length.
+    """
+    text = str(value).replace("\r", "").replace("\n", "")
+    return text[:max_length]
+
+
 def sanitize_notification_text(
     text: Optional[str],
     max_length: int = 255,

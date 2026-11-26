@@ -3,6 +3,7 @@
 from app.models.ai_provider import AIProvider
 from app.models.audit_log import AuditLog
 from app.models.base import Base, TimestampMixin, generate_uuid, utc_now
+from app.models.finding_identity import FindingIdentity
 from app.models.fix_proposal import FixProposal
 from app.models.github_installation import GitHubInstallation
 from app.models.mcp_audit_log import McpAuditLog
@@ -36,6 +37,7 @@ __all__ = [
     "PullRequestFile",
     "Review",
     "ReviewFinding",
+    "FindingIdentity",
     "AIProvider",
     "ReviewConfiguration",
     "ReviewJob",

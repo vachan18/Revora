@@ -41,12 +41,14 @@ sequenceDiagram
 4. Dispatches the background review publisher to analyze the PR diff and post the initial review.
 
 ### 2.2. New Commits Pushed (`pull_request.synchronize`)
-1. Detects new `head_sha` on the pull request.
-2. Creates an idempotent review revision for the new commit.
-3. Retrieves existing review comments from GitHub and extracts embedded fingerprints.
-4. Suppresses duplicate comments for issues already raised in earlier iterations.
-5. Re-evaluates previous findings: if an issue reported in commit $N$ is no longer present in commit $N+1$, it is automatically marked as **Resolved** (`is_resolved=True`, `finding_status="resolved"`).
-6. Publishes a focused re-review highlighting new findings and acknowledging resolved issues.
+1. Detects the new `head_sha` and creates an idempotent review for that commit. A queued job for an older commit is cancelled as superseded.
+2. Compares the new head with the last reviewed commit and re-analyses only the files changed since then. It falls back to a full review on the first review, after a force-push, or when the comparison fails.
+3. Matches each finding to its stable, line-number-free identity, so a finding is never reported twice just because lines moved, the file was renamed, or the AI reworded its title. Each finding is classified as **new**, **recurring**, **reopened** or **suppressed** (dismissed earlier).
+4. Comments only on new and reopened findings.
+5. Marks findings that are gone from a re-analysed file **Resolved**, replies on their GitHub thread and resolves it.
+6. Publishes a summary with new, reopened, recurring, resolved and suppressed counts.
+
+See [Incremental Re-Review](operations/incremental-re-review.md) for the full behaviour.
 
 ---
 
@@ -66,7 +68,7 @@ REVORA guarantees 100% submission reliability via **Diff Position Validation**:
 Inline comments provide actionable remediation with GitHub markdown suggestion blocks:
 
 ```markdown
-<!-- revora-fingerprint: app/auth.py:45:bandit:B608 -->
+<!-- revora-fingerprint: 3f9c…e1a7 (sha256 identity fingerprint) -->
 ### SQL Injection in user lookup query
 🔴 **CRITICAL** | **Category:** Security | `CWE-89` | `bandit:B608` | *(via bandit)*
 
@@ -93,7 +95,7 @@ Every review submitted to GitHub features an executive summary:
 - **Commit Details**: Commit SHA, duration in milliseconds, AI provider/model used.
 - **Severity Breakdown Table**: Critical, High, Medium, Low, Info counts.
 - **Category Distribution**: Breakdown across Security, Bug, Performance, Code Quality.
-- **Re-Review Resolved Issues**: Explicit acknowledgment of fixed items.
+- **Changes Since Last Review**: New, reopened, recurring, resolved and suppressed counts, the list of resolved items, and a collapsed list of findings still open from earlier pushes.
 - **Scope & Limitations Disclaimer**: Clarifies review boundaries and testing constraints.
 
 ---
@@ -120,7 +122,7 @@ Every review submitted to GitHub features an executive summary:
 | **API Rate-Limit Handling** | Detects HTTP 403/429 responses with "rate limit" keywords. Reads `Retry-After` or `X-RateLimit-Reset` headers and performs exponential backoff. |
 | **Transient Error Retry** | Network timeouts and 5xx errors are retried up to 3 times with exponential backoff (1s, 2s, 4s). |
 | **Idempotency** | Webhook deliveries are deduplicated by `X-GitHub-Delivery` (a concurrent duplicate is ignored, a previously `failed` delivery may be redelivered). Reviews are unique per `(pull_request_id, commit_sha)`. GitHub output is recorded in the `review_publications` ledger so retries and redelivery never re-post a review or create a second check run. See [Durable Review Jobs](operations/durable-review-jobs.md). |
-| **Comment Deduplication** | Deterministic fingerprints (`<!-- revora-fingerprint: path:line:rule -->`) prevent duplicate comments across multiple push events. |
+| **Comment Deduplication** | Each issue has one PR-scoped identity (`finding_identities`) with a stable fingerprint. Comments are posted only for new or reopened identities, and their GitHub comment ids are stored, so later pushes never re-comment. Legacy `path:line:rule` markers are still recognised. See [Incremental Re-Review](operations/incremental-re-review.md). |
 | **Background Job Monitoring** | `ReviewJob` persists status (`queued` -> `processing` -> `completed` / `failed` / `dead_letter`), attempts, lease, retry schedule, sanitized `error_code`, and timestamps. Jobs are claimed atomically, retried with exponential backoff, recovered by a periodic sweeper, and exported at `/metrics`. |
 
 ---

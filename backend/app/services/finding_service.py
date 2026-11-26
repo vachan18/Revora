@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
+from app.models.finding_identity import FindingIdentity
 from app.models.review_finding import ReviewFinding
 from app.repositories.review_repository import FindingRepository
 from app.schemas.finding import FindingCreate, FindingUpdate
@@ -22,6 +23,22 @@ class FindingService:
         if not finding:
             raise NotFoundError("Finding", finding_id)
         return finding
+
+    async def _sync_identity(self, finding: ReviewFinding) -> None:
+        """Carry a triage decision to the finding's PR-scoped identity so it survives later pushes (#115).
+
+        Dismissing suppresses the identity (no further comments, not blocking); confirming or
+        re-opening a dismissed finding makes the identity open again.
+        """
+        if not finding.identity_id:
+            return
+        identity = await self.session.get(FindingIdentity, finding.identity_id)
+        if identity is None:
+            return
+        if finding.finding_status == "dismissed_false_positive":
+            identity.status = "suppressed"
+        elif finding.finding_status in ("open", "confirmed") and identity.status == "suppressed":
+            identity.status = "open"
 
     async def create_finding(self, data: FindingCreate) -> ReviewFinding:
         finding = ReviewFinding(
@@ -55,6 +72,7 @@ class FindingService:
             finding.finding_status = data.finding_status
         if data.dismissal_reason is not None:
             finding.dismissal_reason = data.dismissal_reason
+        await self._sync_identity(finding)
         updated = await self.finding_repo.update(finding)
         audit_service = AuditService(self.session)
         await audit_service.record_event(
@@ -77,6 +95,7 @@ class FindingService:
         finding.dismissal_reason = dismissal_reason
         finding.is_resolved = True
         finding.resolved_at = datetime.now(timezone.utc)
+        await self._sync_identity(finding)
         updated = await self.finding_repo.update(finding)
         audit_service = AuditService(self.session)
         await audit_service.record_event(
@@ -96,6 +115,7 @@ class FindingService:
         """Confirm a finding as an active security flaw requiring developer fix."""
         finding = await self.get_by_id(finding_id)
         finding.finding_status = "confirmed"
+        await self._sync_identity(finding)
         updated = await self.finding_repo.update(finding)
         audit_service = AuditService(self.session)
         await audit_service.record_event(

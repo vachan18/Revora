@@ -24,7 +24,18 @@ class GitHubReviewFormatter:
 
     @classmethod
     def generate_fingerprint(cls, finding: EngineFinding) -> str:
-        """Create a deterministic fingerprint for comment deduplication across re-reviews."""
+        """Fingerprint embedded in the comment marker.
+
+        Uses the stable, line-number-free identity fingerprint when the pipeline set one
+        (Issue #115); otherwise falls back to the legacy format.
+        """
+        if finding.fingerprint:
+            return finding.fingerprint
+        return cls.legacy_fingerprint(finding)
+
+    @classmethod
+    def legacy_fingerprint(cls, finding: EngineFinding) -> str:
+        """Pre-#115 marker format, still recognised so old comments are not duplicated."""
         rule_or_title = finding.rule_id or finding.cwe_id or hashlib.sha256(finding.title.encode("utf-8")).hexdigest()[:12]
         return f"{finding.file_path}:{finding.line_end}:{rule_or_title}"
 
@@ -165,6 +176,12 @@ class GitHubReviewFormatter:
         pr_number: Optional[int] = None,
         commit_sha: str = "HEAD",
         repo_name: Optional[str] = None,
+        recurring_findings: Optional[List[Dict[str, Any]]] = None,
+        new_count: Optional[int] = None,
+        reopened_count: int = 0,
+        suppressed_count: int = 0,
+        carried_count: int = 0,
+        scope_note: Optional[str] = None,
     ) -> str:
         """Build the overarching GitHub PR Review Summary comment."""
         status_icon = "🟢" if summary.critical_count == 0 and summary.high_count == 0 else "🔴"
@@ -175,6 +192,7 @@ class GitHubReviewFormatter:
             f"# {status_icon} REVORA Automated Review{title_repo}",
             f"**Commit:** `{short_sha}` · **Engine Status:** Completed in `{summary.duration_ms}ms` · **Provider:** `{summary.provider_used}`",
             "",
+            *([f"**Scope:** {scope_note}", ""] if scope_note else []),
             "## Summary of Findings",
             f"Total Issues Identified: **{total_findings}** (Inline Comments: **{inline_count}**, File/Global: **{len(summary_only_findings)}**)",
             "",
@@ -201,16 +219,36 @@ class GitHubReviewFormatter:
                 sections.append(f"| `{cat_display}` | {count} |")
             sections.append("")
 
-        # Re-Review Resolved Findings Section
+        # Re-Review Lifecycle (Issue #115)
+        if new_count is not None or resolved_findings or recurring_findings or reopened_count or suppressed_count:
+            sections.extend([
+                "## 🔄 Changes Since Last Review",
+                "| New | Reopened | Recurring | Resolved | Suppressed |",
+                "| :---: | :---: | :---: | :---: | :---: |",
+                f"| {new_count or 0} | {reopened_count} | {len(recurring_findings or []) + carried_count} "
+                f"| {len(resolved_findings or [])} | {suppressed_count} |",
+                "",
+            ])
+
         if resolved_findings:
             sections.extend([
-                "## 🔄 Re-Review Resolved Issues",
+                f"### ✅ Resolved ({len(resolved_findings)})",
                 f"**{len(resolved_findings)} previously reported issue(s) were resolved in this commit:**",
                 "",
             ])
             for rf in resolved_findings:
                 sections.append(f"- ✅ **{rf.get('title', 'Issue')}** (`{rf.get('file_path')}:{rf.get('line_start')}`)")
             sections.append("")
+
+        if recurring_findings:
+            sections.extend([
+                "<details>",
+                f"<summary>🔁 Still open from earlier reviews ({len(recurring_findings)}, not re-commented)</summary>",
+                "",
+            ])
+            for rf in recurring_findings:
+                sections.append(f"- **{rf.get('title', 'Issue')}** (`{rf.get('file_path')}:{rf.get('line_start')}`)")
+            sections.extend(["", "</details>", ""])
 
         # Summary-Only / Global Findings Section
         if summary_only_findings:

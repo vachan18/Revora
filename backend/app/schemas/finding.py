@@ -53,5 +53,32 @@ class FindingRead(FindingBase):
     resolved_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+    # Incremental re-review lifecycle (Issue #115)
+    identity_id: Optional[str] = None
+    fingerprint: Optional[str] = None
+    occurrence_state: Optional[str] = Field(
+        default=None, description="new, recurring, reopened, suppressed, carried (null for legacy reviews)"
+    )
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FindingIdentityRead(BaseModel):
+    """A finding tracked across pushes of one pull request."""
+
+    id: str
+    pull_request_id: str
+    status: str = Field(..., description="open, resolved, suppressed")
+    file_path: str
+    line_start: int
+    line_end: int
+    category: str
+    severity: str
+    title: str
+    first_seen_commit_sha: Optional[str] = None
+    last_seen_commit_sha: Optional[str] = None
+    resolved_commit_sha: Optional[str] = None
+    resolved_at: Optional[datetime] = None
+    reopened_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)

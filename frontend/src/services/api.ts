@@ -10,6 +10,7 @@ import type {
   Repository,
   PullRequest,
   ReviewRun,
+  ResolvedFinding,
   Finding,
   DashboardMetrics,
   AIProvider,
@@ -340,6 +341,7 @@ export const reviewApi = {
     apiClient.get<PaginatedResponse<ReviewRun>>('/reviews', params),
   get: (id: string) => apiClient.get<ReviewRun>(`/reviews/${id}`),
   getEngineResult: (id: string) => apiClient.get<Record<string, unknown>>(`/reviews/${id}/engine-result`),
+  getResolvedFindings: (id: string) => apiClient.get<ResolvedFinding[]>(`/reviews/${id}/resolved-findings`),
   trigger: (payload: { repository_id: string; pull_request_id: string; commit_sha?: string }) =>
     apiClient.post<ReviewRun>('/reviews', payload),
   createStreamTicket: (reviewId: string) =>
@@ -373,8 +375,6 @@ export const securityApi = {
   dismissFinding: (id: string, reason: string) =>
     apiClient.post(`/findings/${id}/dismiss`, { dismissal_reason: reason }),
   confirmFinding: (id: string) => apiClient.post(`/findings/${id}/confirm`),
-  runStaticScan: (payload: { diff_content?: string; files?: Record<string, string> }) =>
-    apiClient.post('/reviews/scan-static', payload),
 }
 
 export const settingsApi = {

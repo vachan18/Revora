@@ -59,4 +59,102 @@ test.describe('Flow 3: Pull Request Review Workspace', () => {
     const mainArea = page.locator('main, #root')
     await expect(mainArea.first()).toBeVisible()
   })
+
+  test('PR detail shows incremental re-review lifecycle: scope, counts, badges and resolved findings (#115)', async ({
+    page,
+  }) => {
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    const now = new Date().toISOString()
+    const patch = '@@ -0,0 +1,3 @@\n+import os\n+def run(cmd):\n+    os.system(cmd)'
+
+    // Any other API call (notifications, streams, ...) gets an empty 200 so no real backend 401 can end the
+    // session. Session endpoints fall through to the beforeEach stubs. Routes registered later win, so the
+    // specific stubs below take precedence over this catch-all.
+    await page.route('**/api/v1/**', (route) => {
+      const url = route.request().url()
+      if (url.includes('/auth/me') || url.includes('/users/me')) return route.fallback()
+      return route.fulfill(json({ items: [], total: 0 }))
+    })
+
+    // Registered after beforeEach, so these take precedence over the generic pull-requests stub.
+    await page.route('**/api/v1/pull-requests/pr-1', (route) =>
+      route.fulfill(
+        json({
+          id: 'pr-1',
+          pr_number: 42,
+          repository_id: 'repo-1',
+          repository: { name: 'web', full_name: 'acme/web', owner_login: 'acme' },
+          title: 'Harden command runner',
+          state: 'open',
+          author_login: 'dev',
+          source_branch: 'feature/run',
+          target_branch: 'main',
+          created_at: now,
+          updated_at: now,
+        })
+      )
+    )
+    await page.route('**/api/v1/pull-requests/pr-1/diff', (route) =>
+      route.fulfill(json([{ filename: 'app/run.py', status: 'modified', additions: 3, deletions: 0, changes: 3, language: 'python', patch }]))
+    )
+    await page.route('**/api/v1/reviews?**', (route) =>
+      route.fulfill(
+        json({
+          items: [
+            {
+              id: 'rev-2',
+              status: 'completed',
+              created_at: now,
+              updated_at: now,
+              total_findings: 2,
+              critical_findings: 0,
+              high_findings: 1,
+              review_scope: 'incremental',
+              base_commit_sha: 'abcdef1234567890',
+              new_findings_count: 1,
+              recurring_findings_count: 1,
+              resolved_findings_count: 1,
+              reopened_findings_count: 0,
+            },
+          ],
+          total: 1,
+        })
+      )
+    )
+    await page.route('**/api/v1/findings?**', (route) =>
+      route.fulfill(
+        json({
+          items: [
+            { id: 'f-new', file_path: 'app/run.py', line_start: 3, line_end: 3, severity: 'high', category: 'security', title: 'Command injection', message: 'Shell call with user input', confidence_score: 0.9, is_resolved: false, occurrence_state: 'new' },
+            { id: 'f-rec', file_path: 'app/run.py', line_start: 1, line_end: 1, severity: 'low', category: 'style', title: 'Unused import', message: 'os is unused', confidence_score: 0.9, is_resolved: false, occurrence_state: 'recurring' },
+          ],
+          total: 2,
+        })
+      )
+    )
+    await page.route('**/api/v1/reviews/rev-2/resolved-findings', (route) =>
+      route.fulfill(
+        json([
+          { id: 'ident-1', pull_request_id: 'pr-1', status: 'resolved', file_path: 'app/db.py', line_start: 12, line_end: 12, category: 'security', severity: 'high', title: 'SQL injection', first_seen_commit_sha: 'abc', last_seen_commit_sha: 'abc', resolved_commit_sha: 'def', resolved_at: now, reopened_count: 0 },
+        ])
+      )
+    )
+
+    await page.goto('/pull-requests/pr-1')
+
+    const summary = page.getByTestId('review-lifecycle-summary')
+    await expect(summary).toBeVisible()
+    await expect(summary).toContainText('Incremental review of files changed since abcdef12')
+    await expect(summary.getByText('Resolved since last review (1)')).toBeVisible()
+
+    // The resolved list is collapsed by default and keyboard/click expandable.
+    await summary.getByText('Resolved since last review (1)').click()
+    await expect(summary).toContainText('SQL injection')
+    await expect(summary).toContainText('app/db.py:12')
+
+    // Inline finding cards in the diff carry a text lifecycle badge.
+    const badges = page.getByTestId('finding-lifecycle-badge')
+    await expect(badges.filter({ hasText: 'New' }).first()).toBeVisible()
+    await expect(badges.filter({ hasText: 'Recurring' }).first()).toBeVisible()
+  })
 })

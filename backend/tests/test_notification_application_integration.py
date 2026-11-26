@@ -578,21 +578,27 @@ async def test_clean_review_and_resolved_findings_notifications(db_session: Asyn
 
     publisher = GitHubReviewPublisher(db_session)
 
-    # Mock resolved findings
-    from unittest.mock import MagicMock
+    # An open finding from an earlier push that the clean review no longer detects (Issue #115).
+    from app.models.finding_identity import FindingIdentity
 
-    mock_rf = MagicMock()
-    mock_rf.id = "rf-res-99"
-    mock_rf.file_path = "src/old_bug.py"
-    mock_rf.line_number = 10
+    db_session.add(
+        FindingIdentity(
+            pull_request_id=pr.id,
+            repository_id=pr.repository_id,
+            fingerprint="f" * 64,
+            status="open",
+            file_path="src/old_bug.py",
+            line_start=10,
+            line_end=10,
+            category="security",
+            severity="medium",
+            title="Old bug",
+        )
+    )
+    await db_session.commit()
 
     with (
         patch.object(publisher.pipeline, "run", new_callable=AsyncMock, return_value=mock_engine_result),
-        patch(
-            "app.review_engine.re_review_tracker.ReReviewTracker.track_resolved_findings",
-            new_callable=AsyncMock,
-            return_value=[mock_rf],
-        ),
         patch(
             "app.integrations.github.github_service.get_pull_request_diff",
             new_callable=AsyncMock,
