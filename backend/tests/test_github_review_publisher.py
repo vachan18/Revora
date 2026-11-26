@@ -1,5 +1,6 @@
 """Integration tests for GitHubReviewPublisher and GitHub review automation."""
 
+import re
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -134,7 +135,8 @@ async def test_execute_review_job_success_publishes_to_github(db_session):
         assert first_comment["path"] == "app/auth.py"
         assert first_comment["side"] == "RIGHT"
         assert len(first_comment["body"]) > 0
-        assert "app/auth.py" in first_comment["body"] or "Ruff" in first_comment["body"] or "SQL" in first_comment["body"]
+        # Every inline comment carries the stable (line-number-free) identity fingerprint marker (Issue #115).
+        assert re.search(r"<!-- revora-fingerprint: [0-9a-f]{64} -->", first_comment["body"])
 
         # Verify database was updated
         await db_session.refresh(job)

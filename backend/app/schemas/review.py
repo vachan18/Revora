@@ -52,6 +52,12 @@ class ReviewRead(BaseModel):
     total_findings: int
     critical_findings: int
     high_findings: int
+    review_scope: Optional[str] = None  # full, incremental (null for reviews before #115)
+    base_commit_sha: Optional[str] = None
+    new_findings_count: int = 0
+    recurring_findings_count: int = 0
+    resolved_findings_count: int = 0
+    reopened_findings_count: int = 0
     created_at: datetime
     updated_at: datetime
     findings: Optional[List[FindingRead]] = None

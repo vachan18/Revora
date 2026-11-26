@@ -14,6 +14,27 @@ from app.core.exceptions import AuthenticationError, RevoraException
 from app.core.logging import logger
 
 GITHUB_API_BASE = "https://api.github.com"
+# Upper bound on pages fetched from a GitHub list endpoint (100 items per page).
+MAX_LIST_PAGES = 30
+
+REVIEW_THREADS_QUERY = """
+query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved comments(first: 1) { nodes { databaseId } } }
+      }
+    }
+  }
+}
+"""
+
+RESOLVE_THREAD_MUTATION = """
+mutation($threadId: ID!) {
+  resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } }
+}
+"""
 
 
 class GitHubService:
@@ -249,6 +270,33 @@ class GitHubService:
 
         raise RevoraException(f"Failed to publish review after {max_retries} attempts: {last_error}")
 
+    async def _get_paginated(
+        self,
+        installation_id: int,
+        url: str,
+        error_message: str,
+        max_pages: int = MAX_LIST_PAGES,
+    ) -> List[Dict[str, Any]]:
+        """GET every page of a GitHub list endpoint (follows ``Link: rel="next"``). Raises on any error."""
+        headers = await self._get_auth_headers(installation_id)
+        items: List[Dict[str, Any]] = []
+        next_url: Optional[str] = url
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            for _ in range(max_pages):
+                if not next_url:
+                    break
+                resp = await client.get(next_url, headers=headers)
+                if resp.status_code != 200:
+                    raise RevoraException(f"{error_message}: HTTP {resp.status_code}", status_code=502)
+                page = resp.json()
+                if not isinstance(page, list):
+                    raise RevoraException(f"{error_message}: unexpected response", status_code=502)
+                items.extend(page)
+                next_url = resp.links.get("next", {}).get("url")
+            if next_url:
+                raise RevoraException(f"{error_message}: more than {max_pages} pages", status_code=502)
+        return items
+
     async def get_pull_request_comments(
         self,
         installation_id: int,
@@ -256,16 +304,137 @@ class GitHubService:
         repo: str,
         pr_number: int,
     ) -> List[Dict[str, Any]]:
-        """Fetch all existing inline review comments on a pull request to avoid duplicate postings."""
-        headers = await self._get_auth_headers(installation_id)
-        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments?per_page=100"
+        """Fetch all inline review comments on a pull request (every page).
 
+        Raises instead of returning an empty list on failure: callers use this to avoid
+        duplicate comments, and "no comments" must never be confused with "could not check".
+        """
+        return await self._get_paginated(
+            installation_id,
+            f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments?per_page=100",
+            f"Could not fetch review comments for PR #{pr_number}",
+        )
+
+    async def list_review_comments(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        review_id: int,
+    ) -> List[Dict[str, Any]]:
+        """List the inline comments belonging to one submitted review."""
+        return await self._get_paginated(
+            installation_id,
+            f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/reviews/{review_id}/comments?per_page=100",
+            f"Could not fetch comments of review {review_id}",
+        )
+
+    async def compare_commits(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        base_sha: str,
+        head_sha: str,
+    ) -> Dict[str, Any]:
+        """Compare two commits (GET /repos/{owner}/{repo}/compare/{base}...{head}).
+
+        Returns ``{"status": ..., "files": [{"filename", "previous_filename", "status"}, ...]}``
+        with files from every page. Raises on failure.
+        """
+        headers = await self._get_auth_headers(installation_id)
+        files: List[Dict[str, Any]] = []
+        status: Optional[str] = None
+        next_url: Optional[str] = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/compare/{base_sha}...{head_sha}?per_page=100"
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            for _ in range(MAX_LIST_PAGES):
+                if not next_url:
+                    break
+                resp = await client.get(next_url, headers=headers)
+                if resp.status_code != 200:
+                    raise RevoraException(f"Could not compare commits: HTTP {resp.status_code}", status_code=502)
+                data = resp.json()
+                status = status or data.get("status")
+                for f in data.get("files") or []:
+                    files.append(
+                        {
+                            "filename": f.get("filename"),
+                            "previous_filename": f.get("previous_filename"),
+                            "status": f.get("status"),
+                        }
+                    )
+                next_url = resp.links.get("next", {}).get("url")
+            if next_url:
+                raise RevoraException("Commit comparison has too many pages", status_code=502)
+        return {"status": status, "files": files}
+
+    async def reply_to_review_comment(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        comment_id: int,
+        body: str,
+    ) -> Dict[str, Any]:
+        """Reply in the thread of an inline review comment."""
+        headers = await self._get_auth_headers(installation_id)
+        url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments/{comment_id}/replies"
         async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.get(url, headers=headers)
-            if resp.status_code != 200:
-                logger.warning(f"Could not fetch PR comments for #{pr_number}: {resp.text}")
-                return []
+            resp = await client.post(url, headers=headers, json={"body": body})
+            if resp.status_code not in (200, 201):
+                raise RevoraException(
+                    f"Could not reply to review comment {comment_id}: HTTP {resp.status_code}", status_code=502
+                )
             return resp.json()
+
+    async def graphql(self, installation_id: int, query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+        """Run a GitHub GraphQL query with the installation token. Raises on HTTP or GraphQL errors."""
+        headers = await self._get_auth_headers(installation_id, custom_accept="application/vnd.github+json")
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                f"{GITHUB_API_BASE}/graphql", headers=headers, json={"query": query, "variables": variables}
+            )
+            if resp.status_code != 200:
+                raise RevoraException(f"GitHub GraphQL request failed: HTTP {resp.status_code}", status_code=502)
+            data = resp.json()
+            if data.get("errors"):
+                raise RevoraException("GitHub GraphQL request returned errors", status_code=502)
+            return data.get("data") or {}
+
+    async def find_review_thread_id(
+        self,
+        installation_id: int,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        comment_id: int,
+    ) -> Optional[str]:
+        """Return the GraphQL node id of the review thread whose first comment has ``comment_id``."""
+        cursor: Optional[str] = None
+        for _ in range(MAX_LIST_PAGES):
+            data = await self.graphql(
+                installation_id,
+                REVIEW_THREADS_QUERY,
+                {"owner": owner, "repo": repo, "number": pr_number, "cursor": cursor},
+            )
+            threads = (((data.get("repository") or {}).get("pullRequest") or {}).get("reviewThreads")) or {}
+            for thread in threads.get("nodes") or []:
+                for comment in (thread.get("comments") or {}).get("nodes") or []:
+                    if comment.get("databaseId") == comment_id:
+                        return thread.get("id")
+            page_info = threads.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                return None
+            cursor = page_info.get("endCursor")
+        return None
+
+    async def resolve_review_thread(self, installation_id: int, thread_id: str) -> bool:
+        """Resolve a review thread (GraphQL ``resolveReviewThread``). Returns True when resolved."""
+        data = await self.graphql(installation_id, RESOLVE_THREAD_MUTATION, {"threadId": thread_id})
+        thread = ((data.get("resolveReviewThread") or {}).get("thread")) or {}
+        return bool(thread.get("isResolved"))
 
     async def get_pull_request_reviews(
         self,

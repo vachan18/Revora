@@ -82,31 +82,39 @@ def recover_stale_review_jobs_task() -> Dict[str, int]:
 
 
 @celery_app.task
-def prune_expired_webhook_deliveries_task(days: int = 30) -> int:
-    """Periodic maintenance task deleting webhook delivery logs older than retention period (Issue #53)."""
-    logger.info(f"Running automated webhook delivery retention pruning (retention: {days} days)...")
+def prune_expired_webhook_deliveries_task(days: Optional[int] = None) -> Dict[str, int]:
+    """Daily maintenance: delete webhook delivery logs older than WEBHOOK_RETENTION_DAYS (Issues #53, #181).
+
+    Idempotent: a second run on the same day deletes nothing.
+    """
+    retention_days = days if days is not None else settings.WEBHOOK_RETENTION_DAYS
 
     async def _execute() -> int:
         from app.core.database import AsyncSessionLocal
         from app.repositories.webhook_repository import WebhookRepository
 
         async with AsyncSessionLocal() as session:
-            repo = WebhookRepository(session)
-            return await repo.prune_expired_webhook_deliveries(days=days)
+            return await WebhookRepository(session).prune_expired_webhook_deliveries(days=retention_days)
 
     try:
-        deleted_count = asyncio.run(_execute())
-        logger.info(f"Webhook retention cleanup completed. Deleted {deleted_count} expired deliveries.")
-        return deleted_count
+        deleted = asyncio.run(_execute())
+        logger.info("webhook_retention_prune deleted=%d days=%d", deleted, retention_days)
+        return {"deleted": deleted, "days": retention_days}
     except Exception as exc:
-        logger.error(f"Failed to prune expired webhook deliveries: {exc}", exc_info=True)
-        return 0
+        logger.error("webhook_retention_prune_error error_type=%s", type(exc).__name__)
+        return {"deleted": 0, "days": retention_days, "error": 1}
 
 
 @celery_app.task
-def prune_expired_notifications_task(retention_days: int = 90, prune_days: int = 180) -> Dict[str, Any]:
-    """Periodic maintenance task enforcing notification retention & soft-archival policy (Issue #96)."""
-    logger.info(f"Running automated notification retention pruning (retention: {retention_days}d, prune: {prune_days}d)...")
+def prune_expired_notifications_task(
+    retention_days: Optional[int] = None, prune_days: Optional[int] = None
+) -> Dict[str, Any]:
+    """Daily maintenance: archive, then prune, old non-security notifications (Issues #96, #181).
+
+    Idempotent: a second run on the same day archives and prunes nothing.
+    """
+    retention = retention_days if retention_days is not None else settings.NOTIFICATION_RETENTION_DAYS
+    prune = prune_days if prune_days is not None else settings.NOTIFICATION_ARCHIVE_PRUNE_DAYS
 
     async def _execute() -> Dict[str, Any]:
         from app.core.database import AsyncSessionLocal
@@ -114,58 +122,59 @@ def prune_expired_notifications_task(retention_days: int = 90, prune_days: int =
 
         async with AsyncSessionLocal() as session:
             manager = NotificationRetentionManager(session)
-            return await manager.execute_retention_cycle(retention_days=retention_days, prune_days=prune_days)
+            return await manager.execute_retention_cycle(retention_days=retention, prune_days=prune)
 
     try:
         results = asyncio.run(_execute())
-        logger.info(f"Notification retention completed: {results}")
+        logger.info(
+            "notification_retention_prune archived=%d pruned=%d retention_days=%d prune_days=%d",
+            results["soft_archived_count"],
+            results["hard_pruned_count"],
+            retention,
+            prune,
+        )
         return results
     except Exception as exc:
-        logger.error(f"Failed to execute notification retention cycle: {exc}", exc_info=True)
-        return {"error": str(exc)}
+        logger.error("notification_retention_prune_error error_type=%s", type(exc).__name__)
+        return {"soft_archived_count": 0, "hard_pruned_count": 0, "error": 1}
 
 
 @celery_app.task
 def dispatch_daily_review_digests_task() -> Dict[str, Any]:
-    """Periodic task dispatching daily review summary digests to subscribed users (Issue #96)."""
-    logger.info("Executing daily review summary digest dispatch...")
+    """Daily digest email to subscribed users (Issues #96, #181).
 
-    async def _execute() -> Dict[str, Any]:
-        from sqlalchemy import select
+    A no-op unless DIGEST_DISPATCH_ENABLED is true. Idempotent per UTC day: each user is claimed atomically
+    before sending, so a second run (restart, manual call, duplicate beat) sends nothing more.
+    """
+    if not settings.DIGEST_DISPATCH_ENABLED:
+        logger.info("digest_dispatch_disabled")
+        return {"skipped": "disabled"}
 
+    async def _execute() -> Dict[str, int]:
         from app.core.database import AsyncSessionLocal
-        from app.models.notification_preference import NotificationPreference
-        from app.models.user import User
         from app.services.digest_service import DigestService
 
         async with AsyncSessionLocal() as session:
-            service = DigestService(session)
-            # Find users with daily digest enabled
-            stmt = (
-                select(User)
-                .join(NotificationPreference, User.id == NotificationPreference.user_id)
-                .where(
-                    NotificationPreference.email_notifications_enabled.is_(True),
-                    NotificationPreference.email_daily_digest.is_(True),
-                    User.is_active.is_(True),
-                )
-            )
-            users = (await session.execute(stmt)).scalars().all()
-            sent = 0
-            failed = 0
-            for user in users:
-                res = await service.send_user_digest(user, period_label="Daily Summary", days_window=1)
-                if res.get("status") == "delivered":
-                    sent += 1
-                elif res.get("status") == "failed":
-                    failed += 1
-
-            return {"total_users": len(users), "sent": sent, "failed": failed}
+            return await DigestService(session, email_provider=email_provider).dispatch_daily_digests()
 
     try:
+        from app.services.email.factory import get_email_provider
+
+        email_provider = get_email_provider()
+        if settings.is_hosted and email_provider.provider_name == "mock":
+            # The factory silently falls back to the in-memory mock when SMTP is unconfigured. Sending would mark
+            # every user as served for the day while nobody receives anything, so refuse instead.
+            logger.error("digest_dispatch_no_email_provider environment=%s", settings.ENVIRONMENT.lower())
+            return {"skipped": "no_email_provider"}
         summary = asyncio.run(_execute())
-        logger.info(f"Digest dispatch completed: {summary}")
+        logger.info(
+            "digest_dispatch total_users=%d sent=%d failed=%d skipped_already_sent=%d",
+            summary["total_users"],
+            summary["sent"],
+            summary["failed"],
+            summary["skipped_already_sent"],
+        )
         return summary
     except Exception as exc:
-        logger.error(f"Daily digest dispatch failed: {exc}", exc_info=True)
-        return {"error": str(exc)}
+        logger.error("digest_dispatch_error error_type=%s", type(exc).__name__)
+        return {"total_users": 0, "sent": 0, "failed": 0, "skipped_already_sent": 0, "error": 1}
