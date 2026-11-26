@@ -55,7 +55,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to GitHub Code Scanning (when supported)
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v3
         if: always()
         continue-on-error: true
         with:
@@ -111,7 +111,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to GitHub Code Scanning (when supported)
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v3
         if: always()
         continue-on-error: true
         with:
@@ -180,7 +180,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to GitHub Code Scanning (when supported)
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v3
         if: always()
         continue-on-error: true
         with:
@@ -246,7 +246,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to GitHub Code Scanning (when supported)
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v3
         if: always()
         continue-on-error: true
         with:
