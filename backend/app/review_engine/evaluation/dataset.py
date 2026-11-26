@@ -3,6 +3,10 @@
 from dataclasses import dataclass, field
 from typing import List
 
+# Bump whenever cases are added, removed or their ground truth changes, so persisted
+# benchmark runs (ai_benchmark_runs.dataset_version) are only compared like-for-like.
+DATASET_VERSION = "2026-11-26"
+
 
 @dataclass
 class GroundTruthFinding:
