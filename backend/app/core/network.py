@@ -12,7 +12,7 @@ Enforces:
 import asyncio
 import ipaddress
 import socket
-from typing import Any, Iterable, List, Optional, Set
+from typing import Any, Iterable, List, Optional, Set, cast
 from urllib.parse import urlparse
 
 import httpcore
@@ -161,7 +161,7 @@ def validate_destination_address(hostname: str, allow_loopback: bool = False) ->
     except socket.gaierror as e:
         raise SSRFViolationError(f"Unable to resolve destination hostname '{hostname}': {e}") from e
 
-    return _validate_resolved_ips(hostname, (item[4][0] for item in addr_info), allow_loopback)
+    return _validate_resolved_ips(hostname, (str(item[4][0]) for item in addr_info), allow_loopback)
 
 
 async def resolve_destination_address(
@@ -189,7 +189,7 @@ async def resolve_destination_address(
     except (asyncio.TimeoutError, OSError) as exc:  # socket.gaierror is an OSError
         raise httpcore.ConnectError(f"Unable to resolve destination hostname '{hostname}'") from exc
 
-    return _validate_resolved_ips(hostname, (item[4][0] for item in addr_info), allow_loopback)
+    return _validate_resolved_ips(hostname, (str(item[4][0]) for item in addr_info), allow_loopback)
 
 
 def validate_url(url: str, allow_loopback: bool = False, resolve: bool = True) -> str:
@@ -232,7 +232,10 @@ class SSRFSafeNetworkBackend(httpcore.AsyncNetworkBackend):
 
     def __init__(self, allow_loopback: bool = False, inner: Optional[httpcore.AsyncNetworkBackend] = None):
         self.allow_loopback = allow_loopback
-        self._inner = inner or httpcore.AnyIOBackend()
+        # httpcore declares a stub AnyIOBackend when anyio is absent; anyio is an httpx dependency.
+        self._inner: httpcore.AsyncNetworkBackend = (
+            inner if inner is not None else cast(httpcore.AsyncNetworkBackend, httpcore.AnyIOBackend())
+        )
 
     async def connect_tcp(
         self,
