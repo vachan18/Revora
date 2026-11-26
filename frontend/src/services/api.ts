@@ -25,6 +25,12 @@ import type {
   NotificationPreference,
   NotificationPreferenceUpdatePayload,
   NotificationItem,
+  AIUsageSummary,
+  AIReviewCost,
+  AIModelQualityReport,
+  AIBudget,
+  AIBudgetStatus,
+  ReviewAIUsage,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -395,6 +401,15 @@ export const settingsApi = {
   getRepoConfig: (repoId: string) => apiClient.get<Record<string, unknown>>(`/settings/repositories/${repoId}/config`),
   updateRepoConfig: (repoId: string, payload: Record<string, unknown>) =>
     apiClient.patch<Record<string, unknown>>(`/settings/repositories/${repoId}/config`, payload),
+}
+
+export const aiUsageApi = {
+  getSummary: (days = 30) => apiClient.get<AIUsageSummary>('/ai-usage/summary', { days }),
+  getTopReviews: (days = 30, limit = 10) => apiClient.get<AIReviewCost[]>('/ai-usage/reviews', { days, limit }),
+  getModels: (days = 30) => apiClient.get<AIModelQualityReport>('/ai-usage/models', { days }),
+  getBudget: () => apiClient.get<AIBudgetStatus>('/ai-usage/budget'),
+  updateBudget: (payload: AIBudget) => apiClient.put<AIBudgetStatus>('/ai-usage/budget', payload),
+  getReviewUsage: (reviewId: string) => apiClient.get<ReviewAIUsage>(`/reviews/${reviewId}/ai-usage`),
 }
 
 export const fixProposalApi = {
