@@ -9,9 +9,10 @@ never stored, only a category and HTTP status.
 """
 
 from datetime import date, datetime
-from typing import List, Optional
+from decimal import Decimal
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AIUsageTotals(BaseModel):
@@ -148,3 +149,38 @@ class AIModelQuality(BaseModel):
 class AIModelQualityReport(BaseModel):
     window_days: int
     models: List[AIModelQuality]
+
+
+# ── budgets ─────────────────────────────────────────────────────────────────────────
+
+
+class AIBudgetUpdate(BaseModel):
+    """Monthly (UTC calendar month) AI spend budget. Alert-only: never blocks reviews."""
+
+    monthly_budget_usd: Decimal = Field(gt=0, le=Decimal("1000000"), max_digits=12, decimal_places=2)
+    warning_threshold_pct: int = Field(default=80, ge=1, le=100)
+    critical_threshold_pct: int = Field(default=100, ge=1, le=200)
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def _thresholds_ordered(self) -> "AIBudgetUpdate":
+        if self.critical_threshold_pct <= self.warning_threshold_pct:
+            raise ValueError("critical_threshold_pct must be greater than warning_threshold_pct.")
+        return self
+
+
+class AIBudgetRead(BaseModel):
+    monthly_budget_usd: float
+    warning_threshold_pct: int
+    critical_threshold_pct: int
+    enabled: bool
+    updated_at: Optional[datetime] = None
+
+
+class AIBudgetStatus(BaseModel):
+    budget: Optional[AIBudgetRead] = None
+    month_start: datetime
+    spend_usd: float
+    unpriced_calls: int
+    utilization_pct: Optional[float] = None
+    level: Literal["unconfigured", "disabled", "ok", "warning", "critical"]

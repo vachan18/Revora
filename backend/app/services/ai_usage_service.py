@@ -491,7 +491,9 @@ class AIUsageService:
                     review_calls=data.get("calls", 0),
                     reviews=reviews,
                     cost_usd=to_usd(cost),
-                    avg_cost_per_review_usd=to_usd(Decimal(str(cost)) / reviews) if cost is not None and reviews else None,
+                    avg_cost_per_review_usd=to_usd(Decimal(str(cost)) / reviews)
+                    if cost is not None and reviews
+                    else None,
                     p95_latency_ms=percentile(latencies.get((provider, model), []), 95),
                     benchmark=benchmarks.get((provider, model)),
                 )

@@ -345,9 +345,22 @@ async def persist_ai_calls(session: AsyncSession, scope: Optional[AICallScope]) 
             )
         await session.commit()
         scope.persisted = True
-        return True
     except Exception as exc:
         logger.error("ai_call_persist_failed error_type=%s records=%s", type(exc).__name__, len(scope.records))
         with contextlib.suppress(Exception):
             await session.rollback()
         return False
+
+    # New spend may have crossed an organization's budget threshold. Alert-only and
+    # never raises: a budget problem must not fail the review that spent the money.
+    spending_orgs = {
+        r.context.organization_id for r in scope.records if r.context.organization_id and r.cost_usd
+    }
+    if spending_orgs:
+        try:
+            from app.services.ai_budget_service import check_budgets_after_persist
+
+            await check_budgets_after_persist(session, spending_orgs)
+        except Exception as exc:
+            logger.error("ai_budget_check_failed error_type=%s", type(exc).__name__)
+    return True
