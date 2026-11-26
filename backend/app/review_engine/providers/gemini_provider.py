@@ -1,8 +1,8 @@
 """Google Gemini API Provider for REVORA Review Engine."""
 
 import re
+import string
 from typing import Optional
-from urllib.parse import quote
 
 import httpx
 
@@ -21,13 +21,17 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 # becomes a URL path segment, so anything else (slashes, "..", "?", "#", "%", whitespace) is
 # rejected rather than allowed to change which endpoint on the API host is called.
 _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+_MODEL_NAME_ALPHABET = {ch: ch for ch in string.ascii_letters + string.digits + "._-"}
 
 
 def gemini_model_url(model_name: str) -> str:
     """Build the generateContent URL for a validated model id."""
-    if not _MODEL_NAME_RE.fullmatch(model_name or "") or ".." in model_name:
+    if not isinstance(model_name, str) or not _MODEL_NAME_RE.fullmatch(model_name) or ".." in model_name:
         raise RevoraException("Invalid Gemini model name.", status_code=400)
-    return f"{GEMINI_BASE_URL}/{quote(model_name, safe='')}:generateContent"
+    # Rebuild the segment from the fixed alphabet, so the path can only ever contain these
+    # characters (defence in depth on top of the check above).
+    segment = "".join(_MODEL_NAME_ALPHABET[ch] for ch in model_name)
+    return f"{GEMINI_BASE_URL}/{segment}:generateContent"
 
 
 class GeminiProvider(BaseAIProvider):
