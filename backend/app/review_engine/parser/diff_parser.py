@@ -2,7 +2,7 @@
 
 import os
 import re
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 from app.review_engine.schemas import DiffHunk, ParsedDiff, ParsedFileDiff
 
@@ -75,6 +75,24 @@ class DiffParser:
             total_additions=total_adds,
             total_deletions=total_dels,
         )
+
+    @classmethod
+    def filter_diff_to_files(cls, diff_text: str, paths: Iterable[str]) -> str:
+        """Return only the per-file sections of a unified diff whose (new or old) path is in ``paths``.
+
+        Sections are kept verbatim, so line numbers stay relative to the original diff base.
+        """
+        wanted = set(paths)
+        if not diff_text or not wanted:
+            return ""
+        kept: List[str] = []
+        for chunk in re.split(r"(?=^diff --git )", diff_text, flags=re.MULTILINE):
+            if not chunk.startswith("diff --git "):
+                continue
+            parsed = cls._parse_file_chunk(chunk)
+            if parsed and (parsed.file_path in wanted or (parsed.old_path and parsed.old_path in wanted)):
+                kept.append(chunk)
+        return "".join(kept)
 
     @classmethod
     def _parse_file_chunk(cls, chunk: str) -> Optional[ParsedFileDiff]:

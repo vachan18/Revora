@@ -27,6 +27,7 @@ export interface StatusBadgeProps {
  *    - In Progress -> Purple/Violet
  *    - Pending -> Amber
  *    - Failed -> Red
+ *    - Superseded (a newer push replaced this review) -> Neutral
  */
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, showIcon = true }) => {
   switch (status) {
@@ -77,6 +78,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, showIcon = tru
         <Badge variant="error" className="gap-1 font-medium">
           {showIcon && <XCircle className="w-3 h-3" />}
           <span>Failed</span>
+        </Badge>
+      )
+    case 'superseded':
+      return (
+        <Badge variant="secondary" className="gap-1 font-medium">
+          {showIcon && <Clock className="w-3 h-3" />}
+          <span>Superseded</span>
         </Badge>
       )
     default:

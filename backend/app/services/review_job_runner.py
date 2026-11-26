@@ -66,6 +66,7 @@ _MESSAGES = {
     "not_found": "A resource required by this review no longer exists.",
     "invalid_job": "The review job is invalid and cannot be processed.",
     "internal_error": "An internal error occurred while processing the review.",
+    "superseded": "A newer commit was pushed; this review was superseded.",
 }
 
 
@@ -121,6 +122,8 @@ def status_detail(job: ReviewJob, now: Optional[datetime] = None) -> str:
         return "Completed."
     if job.status == "dead_letter":
         return f"Dead-lettered after {job.attempt_count} attempts: {_MESSAGES.get(job.error_code or '', 'unknown error')} Re-trigger the review to retry."
+    if job.status == "cancelled":
+        return f"Cancelled: {_MESSAGES.get(job.error_code or '', 'no reason recorded')}"
     if job.status == "failed":
         return f"Failed: {_MESSAGES.get(job.error_code or '', 'unknown error')}"
     return job.status.capitalize() + "."
@@ -206,6 +209,29 @@ async def complete(session: AsyncSession, job_id: str, worker_id: str) -> bool:
     await session.commit()
     await _refresh_loaded_job(session, job_id)
     return result.rowcount == 1
+
+
+async def cancel(session: AsyncSession, job_id: str, worker_id: str, code: str = "superseded") -> bool:
+    """Mark a processing job cancelled (terminal, not retried) iff this worker still owns it."""
+    now = utcnow()
+    stmt = (
+        update(ReviewJob)
+        .where(ReviewJob.id == job_id, ReviewJob.locked_by == worker_id, ReviewJob.status == "processing")
+        .values(
+            status="cancelled",
+            completed_at=now,
+            locked_by=None,
+            lease_expires_at=None,
+            next_retry_at=None,
+            error_code=code,
+            error_message=_MESSAGES.get(code, _MESSAGES["internal_error"]),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    result = await session.execute(stmt)
+    await session.commit()
+    await _refresh_loaded_job(session, job_id)
+    return getattr(result, "rowcount", 0) == 1
 
 
 async def record_failure(

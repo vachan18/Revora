@@ -7,26 +7,42 @@ and publishes structured review results through the GitHub Pull Requests Reviews
 
 import fnmatch
 import uuid
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.exceptions import RevoraException
 from app.core.logging import logger
+from app.core.sanitizer import sanitize_log_value
 from app.integrations.github import github_service
+from app.models.finding_identity import FindingIdentity
 from app.models.github_installation import GitHubInstallation
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository
 from app.models.review import Review
 from app.models.review_configuration import ReviewConfiguration
+from app.models.review_finding import ReviewFinding
 from app.models.review_job import ReviewJob
 from app.models.review_publication import ReviewPublication
+from app.review_engine.finding_identity import assign_fingerprints
 from app.review_engine.github_formatter import GitHubReviewFormatter
 from app.review_engine.parser.diff_parser import DiffParser
 from app.review_engine.pipeline import ReviewPipeline
-from app.review_engine.re_review_tracker import ReReviewTracker
-from app.review_engine.schemas import Severity
+from app.review_engine.re_review_tracker import (
+    SCOPE_FULL,
+    SCOPE_INCREMENTAL,
+    STATE_NEW,
+    STATE_REOPENED,
+    FindingReconciler,
+    ReconciliationResult,
+    ReReviewTracker,
+    ReviewScope,
+    SupersededReviewError,
+)
+from app.review_engine.schemas import EngineFinding, ReviewEngineResult, ReviewSummary, Severity
 from app.services import review_job_runner as runner
 
 REVIEW_MARKER_PREFIX = "<!-- revora-review:"
@@ -85,6 +101,476 @@ class GitHubReviewPublisher:
                 return existing.get("id")
         return None
 
+    # -- incremental re-review helpers (Issue #115) ------------------------------------------------
+
+    async def _reload_review(self, review_id: str) -> Review:
+        review = await self.session.get(Review, review_id, populate_existing=True)
+        if review is None:
+            raise RevoraException(f"Review {review_id} not found", status_code=404)
+        return review
+
+    async def _cancel_superseded(self, job_id: str, worker_id: str, review: Review) -> Dict[str, Any]:
+        review.status = "superseded"
+        if not await runner.cancel(self.session, job_id, worker_id, code="superseded"):
+            await self.session.rollback()
+            return {"status": "lease_lost", "job_id": job_id}
+        logger.info("review_job_superseded job_id=%s review_id=%s", sanitize_log_value(job_id), review.id)
+        return {"status": "superseded", "job_id": job_id, "review_id": review.id}
+
+    async def _register_providers(self, organization_id: Optional[str]) -> None:
+        """Register the organization's configured AI providers with the pipeline's failover router."""
+        from app.models.ai_provider import AIProvider
+        from app.review_engine.providers.factory import get_ai_provider
+
+        ai_prov_stmt = select(AIProvider).where(AIProvider.is_active.is_(True))
+        if organization_id:
+            ai_prov_stmt = ai_prov_stmt.where(AIProvider.organization_id == organization_id)
+        ai_prov_stmt = ai_prov_stmt.order_by(AIProvider.is_default.desc())
+        prov_records = (await self.session.execute(ai_prov_stmt)).scalars().all()
+
+        for p_rec in prov_records:
+            try:
+                custom_prov = get_ai_provider(
+                    provider_name=p_rec.provider_name,
+                    model_name=p_rec.model_name,
+                    api_key=p_rec.encrypted_api_key,
+                )
+                self.pipeline.router.register_provider(custom_prov)
+                if p_rec.is_default:
+                    self.pipeline.provider = custom_prov
+                    self.pipeline.orchestrator.provider = custom_prov
+            except Exception as p_err:
+                logger.warning("Could not register DB AI provider %s: %s", p_rec.provider_name, type(p_err).__name__)
+
+    async def _determine_scope(
+        self, install_id: Optional[int], owner: str, repo_name: str, review: Review
+    ) -> ReviewScope:
+        """Incremental scope = files changed since the last reconciled review; full review otherwise.
+
+        Falls back to a full review on the first review, without GitHub access, when history was
+        rewritten (force-push: the base is no longer an ancestor), when the comparison fails, or when
+        the change set exceeds the diff bounds.
+        """
+        base = (
+            await self.session.execute(
+                select(Review)
+                .where(
+                    Review.pull_request_id == review.pull_request_id,
+                    Review.id != review.id,
+                    Review.commit_sha != review.commit_sha,
+                    Review.reconciled_at.is_not(None),
+                )
+                .order_by(Review.reconciled_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if base is None or not install_id:
+            return ReviewScope(mode=SCOPE_FULL)
+
+        base_review_id, base_sha = base.id, base.commit_sha
+        try:
+            comparison = await github_service.compare_commits(
+                installation_id=install_id, owner=owner, repo=repo_name, base_sha=base_sha, head_sha=review.commit_sha
+            )
+        except Exception as exc:
+            logger.warning("compare_commits_failed review_id=%s error=%s; full review", review.id, type(exc).__name__)
+            return ReviewScope(mode=SCOPE_FULL, base_review_id=base_review_id, base_commit_sha=base_sha)
+
+        if comparison.get("status") not in ("ahead", "identical"):
+            logger.info(
+                "history_rewritten review_id=%s compare_status=%s; full review", review.id, comparison.get("status")
+            )
+            return ReviewScope(mode=SCOPE_FULL, base_review_id=base_review_id, base_commit_sha=base_sha)
+
+        files = comparison.get("files") or []
+        if len(files) > settings.MAX_DIFF_FILES:
+            return ReviewScope(mode=SCOPE_FULL, base_review_id=base_review_id, base_commit_sha=base_sha)
+
+        reviewed: set = set()
+        removed: set = set()
+        renames: Dict[str, str] = {}
+        for f in files:
+            name = f.get("filename")
+            if not name:
+                continue
+            if f.get("status") == "removed":
+                removed.add(name)
+                continue
+            reviewed.add(name)
+            previous = f.get("previous_filename")
+            if previous and previous != name:
+                renames[name] = previous
+                removed.add(previous)
+        return ReviewScope(
+            mode=SCOPE_INCREMENTAL,
+            reviewed_paths=reviewed,
+            removed_paths=removed,
+            renames=renames,
+            base_review_id=base_review_id,
+            base_commit_sha=base_sha,
+        )
+
+    async def _empty_engine_result(self, review_id: str, commit_sha: str) -> ReviewEngineResult:
+        """Result for an incremental review with nothing to analyse; clears this review's own findings."""
+        await self.session.execute(delete(ReviewFinding).where(ReviewFinding.review_id == review_id))
+        await self.session.commit()
+        return ReviewEngineResult(
+            review_id=review_id,
+            commit_sha=commit_sha,
+            findings=[],
+            summary=ReviewSummary(summary_markdown="No files changed since the last review needed analysis."),
+        )
+
+    @staticmethod
+    def _dump_snapshot(outcome: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "version": 1,
+            "engine_result": outcome["engine_result"].model_dump(mode="json"),
+            "reconciliation": outcome["reconciliation"].to_dict(),
+            "inline_lines": outcome["inline_lines"],
+            "summary_only": outcome["summary_only"],
+            "scope": outcome["scope"],
+        }
+
+    @staticmethod
+    def _load_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "engine_result": ReviewEngineResult.model_validate(snapshot["engine_result"]),
+            "reconciliation": ReconciliationResult.from_dict(snapshot.get("reconciliation") or {}),
+            "inline_lines": {k: int(v) for k, v in (snapshot.get("inline_lines") or {}).items()},
+            "summary_only": list(snapshot.get("summary_only") or []),
+            "scope": dict(snapshot.get("scope") or {}),
+        }
+
+    def _apply_config_filters(
+        self, inline_candidates: List[Tuple[EngineFinding, int]], config: Optional[ReviewConfiguration]
+    ) -> List[Tuple[EngineFinding, int]]:
+        """Apply repository path, category, severity, and strictness filters to inline comments."""
+        ignore_patterns = [p.strip() for p in (config.ignore_paths or "").split(",") if p.strip()] if config else []
+        enabled_cats = (
+            [c.strip().lower() for c in (config.enabled_categories or "").split(",") if c.strip()]
+            if config and config.enabled_categories
+            else None
+        )
+        min_sev = config.min_severity_to_comment if config else "low"
+        min_rank = self.SEVERITY_ORDER.get(Severity(min_sev.lower()), 1)
+        strictness = (config.strictness_level if config else "balanced").lower()
+        min_confidence = 0.50 if strictness == "strict" else (0.85 if strictness == "lenient" else 0.70)
+
+        filtered: List[Tuple[EngineFinding, int]] = []
+        for f, line in inline_candidates:
+            if any(fnmatch.fnmatch(f.file_path, pat) for pat in ignore_patterns):
+                continue
+            f_cat = f.category.value if hasattr(f.category, "value") else str(f.category)
+            if enabled_cats and f_cat.lower() not in enabled_cats:
+                continue
+            if self.SEVERITY_ORDER.get(Severity(f.severity), 3) < min_rank:
+                continue
+            if f.confidence_score < min_confidence:
+                continue
+            filtered.append((f, line))
+        return filtered
+
+    async def _has_legacy_reviews(self, pr_id: str, review_id: str) -> bool:
+        """True when the PR has reviews published to GitHub before finding identities existed.
+
+        Only a review that actually posted (``github_review_id`` set) can have left legacy comment markers;
+        a completed-but-unreconciled review that published nothing (e.g. no diff) does not count.
+        """
+        legacy = (
+            await self.session.execute(
+                select(Review.id)
+                .where(
+                    Review.pull_request_id == pr_id,
+                    Review.id != review_id,
+                    Review.reconciled_at.is_(None),
+                    Review.github_review_id.is_not(None),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        return legacy is not None
+
+    async def _drop_legacy_duplicates(
+        self,
+        install_id: int,
+        owner: str,
+        repo_name: str,
+        pr_number: int,
+        candidates: List[Tuple[EngineFinding, int]],
+    ) -> Tuple[List[Tuple[EngineFinding, int]], int]:
+        """Skip findings already commented on by a pre-#115 review.
+
+        If existing comments cannot be listed, post no inline comments for this run (the summary still
+        lists them) rather than risk duplicating comments.
+        """
+        try:
+            existing = await github_service.get_pull_request_comments(
+                installation_id=install_id, owner=owner, repo=repo_name, pr_number=pr_number
+            )
+        except Exception as exc:
+            logger.warning("legacy_comment_scan_failed pr_number=%s error=%s", pr_number, type(exc).__name__)
+            return [], len(candidates)
+        markers = ReReviewTracker.extract_existing_fingerprints(existing)
+        kept = [
+            (f, line)
+            for f, line in candidates
+            if GitHubReviewFormatter.legacy_fingerprint(f) not in markers and (f.fingerprint or "") not in markers
+        ]
+        return kept, len(candidates) - len(kept)
+
+    async def _capture_comment_ids(
+        self, install_id: int, owner: str, repo_name: str, pr_number: int, pr_id: str, github_review_id: int
+    ) -> None:
+        """Record the GitHub comment id of each identity commented on by this review (dedupe + resolution)."""
+        try:
+            comments = await github_service.list_review_comments(
+                installation_id=install_id, owner=owner, repo=repo_name, pr_number=pr_number, review_id=github_review_id
+            )
+        except Exception as exc:
+            logger.warning("comment_id_capture_failed review=%s error=%s", github_review_id, type(exc).__name__)
+            return
+        ids_by_fp: Dict[str, int] = {}
+        for c in comments:
+            match = ReReviewTracker.FINGERPRINT_REGEX.search(c.get("body") or "")
+            if match and c.get("id"):
+                ids_by_fp[match.group(1).strip()] = int(c["id"])
+        if not ids_by_fp:
+            return
+        identities = (
+            await self.session.execute(
+                select(FindingIdentity).where(
+                    FindingIdentity.pull_request_id == pr_id,
+                    FindingIdentity.fingerprint.in_(list(ids_by_fp)),
+                    FindingIdentity.github_comment_id.is_(None),
+                )
+            )
+        ).scalars()
+        for ident in identities:
+            ident.github_comment_id = ids_by_fp[ident.fingerprint]
+            await self.session.execute(
+                update(ReviewFinding)
+                .where(ReviewFinding.identity_id == ident.id, ReviewFinding.github_comment_id.is_(None))
+                .values(github_comment_id=ident.github_comment_id)
+            )
+        await self.session.commit()
+
+    async def _resolve_fixed_threads(
+        self,
+        install_id: int,
+        owner: str,
+        repo_name: str,
+        pr_number: int,
+        commit_sha: str,
+        resolved: List[Dict[str, Any]],
+    ) -> None:
+        """Reply "resolved" on each fixed finding's comment thread and resolve the thread (best-effort).
+
+        Progress is stored per identity (``github_resolution_state``) so a retry never replies twice.
+        Failures are logged and never fail the review.
+        """
+        identity_ids = [r["identity_id"] for r in resolved if r.get("identity_id")]
+        if not identity_ids:
+            return
+        identities = (
+            await self.session.execute(
+                select(FindingIdentity).where(
+                    FindingIdentity.id.in_(identity_ids),
+                    FindingIdentity.status == "resolved",
+                    FindingIdentity.github_comment_id.is_not(None),
+                    FindingIdentity.github_resolution_state.in_(("none", "replied")),
+                )
+            )
+        ).scalars().all()
+        short_sha = commit_sha[:8]
+        for ident in identities:
+            comment_id = ident.github_comment_id
+            if comment_id is None:
+                continue
+            try:
+                if ident.github_resolution_state == "none":
+                    await github_service.reply_to_review_comment(
+                        installation_id=install_id,
+                        owner=owner,
+                        repo=repo_name,
+                        pr_number=pr_number,
+                        comment_id=comment_id,
+                        body=f"✅ Resolved in `{short_sha}`. REVORA no longer detects this issue.",
+                    )
+                    ident.github_resolution_state = "replied"
+                    await self.session.commit()
+                thread_id = ident.github_thread_node_id or await github_service.find_review_thread_id(
+                    installation_id=install_id, owner=owner, repo=repo_name, pr_number=pr_number, comment_id=comment_id
+                )
+                if thread_id:
+                    ident.github_thread_node_id = thread_id
+                    if await github_service.resolve_review_thread(installation_id=install_id, thread_id=thread_id):
+                        ident.github_resolution_state = "resolved"
+                await self.session.commit()
+            except Exception as exc:
+                logger.warning(
+                    "thread_resolution_failed identity_id=%s error=%s", ident.id, type(exc).__name__
+                )
+                ident.github_resolution_state = "failed" if ident.github_resolution_state == "none" else ident.github_resolution_state
+                await self.session.commit()
+
+    async def _count_open_blocking(self, pr_id: str) -> int:
+        return int(
+            (
+                await self.session.execute(
+                    select(func.count(FindingIdentity.id)).where(
+                        FindingIdentity.pull_request_id == pr_id,
+                        FindingIdentity.status == "open",
+                        FindingIdentity.severity.in_(("critical", "high")),
+                    )
+                )
+            ).scalar_one()
+        )
+
+    async def _count_open(self, pr_id: str) -> int:
+        return int(
+            (
+                await self.session.execute(
+                    select(func.count(FindingIdentity.id)).where(
+                        FindingIdentity.pull_request_id == pr_id, FindingIdentity.status == "open"
+                    )
+                )
+            ).scalar_one()
+        )
+
+    async def _notify_review_outcome(
+        self,
+        *,
+        organization_id: Optional[str],
+        repo_id: str,
+        repo_full_name: str,
+        pr_id: str,
+        pr_number: int,
+        review_id: str,
+        has_blocking: bool,
+        open_blocking: int,
+        findings: List[EngineFinding],
+        resolved: List[Dict[str, Any]],
+        total_findings: int,
+    ) -> None:
+        """Review outcome, new-finding, and resolved-finding notifications. Never fails the review."""
+        if not organization_id:
+            return
+        try:
+            from app.services.notification_service import NotificationService
+
+            notif_svc = NotificationService(self.session)
+            action_url = f"/repositories/{repo_id}/pulls/{pr_id}"
+
+            # A. Review Gate Outcome Notification
+            if has_blocking:
+                await notif_svc.notify_organization_members(
+                    organization_id=organization_id,
+                    event_type="security.gate_blocked",
+                    category="security",
+                    severity="critical",
+                    title=f"Security Gate Blocked: PR #{pr_number}",
+                    message=f"Automated review blocked PR #{pr_number} in {repo_full_name}: {open_blocking} open finding(s) with Critical/High severity.",
+                    repository_id=repo_id,
+                    pull_request_id=pr_id,
+                    source_module="review_engine",
+                    action_url=action_url,
+                    idempotency_key_prefix=f"review_gate_blocked_{review_id}",
+                )
+            else:
+                await notif_svc.notify_organization_members(
+                    organization_id=organization_id,
+                    event_type="pr.review_completed",
+                    category="pull_request",
+                    severity="low",
+                    title=f"Review Completed: PR #{pr_number}",
+                    message=f"Automated review passed for PR #{pr_number} in {repo_full_name} with {total_findings} finding(s). All quality gates passed.",
+                    repository_id=repo_id,
+                    pull_request_id=pr_id,
+                    source_module="review_engine",
+                    action_url=action_url,
+                    idempotency_key_prefix=f"review_completed_{review_id}",
+                )
+
+            # B. Security Findings Notifications (Secrets, Critical, High) for new or reopened findings only.
+            emitted_findings = 0
+            for f in findings:
+                if emitted_findings >= 10:
+                    break
+                f_title = f.title or "Security Issue"
+                f_path = f.file_path or "unknown"
+                f_line = f.line_start or 1
+                is_secret = (
+                    getattr(f, "security_category", None) == "sensitive_data"
+                    or "secret" in f_title.lower()
+                    or "secret" in (getattr(f, "rule_id", None) or "").lower()
+                    or "credential" in f_title.lower()
+                    or "token" in f_title.lower()
+                    or "api_key" in f_title.lower()
+                )
+                if is_secret:
+                    event_type, severity, title, prefix = (
+                        "security.secret_exposed",
+                        "critical",
+                        f"Secret Exposed: {f_path}:{f_line}",
+                        "finding_secret",
+                    )
+                    message = f"Secret or credential detected in {f_path}:{f_line} in PR #{pr_number}: {f_title}"
+                elif f.severity == Severity.CRITICAL:
+                    event_type, severity, title, prefix = (
+                        "security.critical_finding",
+                        "critical",
+                        f"Critical Security Finding: {f_path}:{f_line}",
+                        "finding_critical",
+                    )
+                    message = f"Critical security finding in {f_path}:{f_line} in PR #{pr_number}: {f_title}"
+                elif f.severity == Severity.HIGH:
+                    event_type, severity, title, prefix = (
+                        "security.high_finding",
+                        "high",
+                        f"High Security Finding: {f_path}:{f_line}",
+                        "finding_high",
+                    )
+                    message = f"High severity issue in {f_path}:{f_line} in PR #{pr_number}: {f_title}"
+                else:
+                    continue
+                await notif_svc.notify_organization_members(
+                    organization_id=organization_id,
+                    event_type=event_type,
+                    category="security",
+                    severity=severity,
+                    title=title,
+                    message=message,
+                    repository_id=repo_id,
+                    pull_request_id=pr_id,
+                    finding_id=getattr(f, "finding_id", None),
+                    source_module="security_scanner",
+                    action_url=action_url,
+                    idempotency_key_prefix=f"{prefix}_{review_id}_{f_path}_{f_line}",
+                )
+                emitted_findings += 1
+
+            # C. Resolved Findings Notifications
+            for rf in resolved[:5]:
+                rf_path = rf.get("file_path") or "unknown"
+                rf_line = rf.get("line_start") or 1
+                rf_id = rf.get("identity_id")
+                await notif_svc.notify_organization_members(
+                    organization_id=organization_id,
+                    event_type="security.finding_resolved",
+                    category="security",
+                    severity="low",
+                    title=f"Finding Resolved: {rf_path}:{rf_line}",
+                    message=f"Previous finding '{rf.get('title', 'Issue')}' in {rf_path}:{rf_line} was resolved on re-review of PR #{pr_number}.",
+                    repository_id=repo_id,
+                    pull_request_id=pr_id,
+                    source_module="security_scanner",
+                    action_url=action_url,
+                    idempotency_key_prefix=f"finding_resolved_{review_id}_{rf_id}",
+                )
+        except Exception as notif_err:
+            logger.warning("Failed to dispatch review completion/findings notifications: %s", type(notif_err).__name__)
+
     async def execute_review_job(
         self,
         job_id: str,
@@ -115,12 +601,10 @@ class GitHubReviewPublisher:
                     select(ReviewJob.status).where(ReviewJob.id == job_id).execution_options(populate_existing=True)
                 )
             ).scalar_one()
-            logger.info("review_job_skipped job_id=%s job_status=%s", job_id, current)
+            logger.info("review_job_skipped job_id=%s job_status=%s", sanitize_log_value(job_id), current)
             return {"status": "skipped", "job_id": job_id, "job_status": current, "reason": "not_claimable"}
 
         job, pr, repo, review = (await self.session.execute(stmt)).first()
-        review.status = "in_progress"
-        await self.session.commit()
 
         # Plain values captured now: the session is rolled back on failure, which expires ORM objects.
         review_id = review.id
@@ -131,31 +615,39 @@ class GitHubReviewPublisher:
         repo_name = repo.name
         pr_id = pr.id
         pr_number = pr.pr_number
-        head_sha = pr.head_sha
+        # Review the commit this review was created for, never whatever the PR head is now (Issue #115).
+        head_sha = review.commit_sha
         install_id: Optional[int] = None
         check_run_id: Optional[int] = None
 
+        # A newer push supersedes this review: do not spend analysis or post stale results.
+        if pr.head_sha and pr.head_sha != head_sha:
+            return await self._cancel_superseded(job_id, worker_id, review)
+
+        review.status = "in_progress"
+        await self.session.commit()
+
         # Dispatch review started notification
         try:
-            if repo.organization_id:
+            if organization_id:
                 from app.services.notification_service import NotificationService
 
                 notif_svc = NotificationService(self.session)
                 await notif_svc.notify_organization_members(
-                    organization_id=repo.organization_id,
+                    organization_id=organization_id,
                     event_type="pr.review_started",
                     category="pull_request",
                     severity="low",
-                    title=f"Review Started: PR #{pr.pr_number}",
-                    message=f"Automated security and code intelligence review started for PR #{pr.pr_number} in {repo.full_name}.",
-                    repository_id=repo.id,
-                    pull_request_id=pr.id,
+                    title=f"Review Started: PR #{pr_number}",
+                    message=f"Automated security and code intelligence review started for PR #{pr_number} in {repo_full_name}.",
+                    repository_id=repo_id,
+                    pull_request_id=pr_id,
                     source_module="review_engine",
-                    action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                    idempotency_key_prefix=f"review_started_{review.id}",
+                    action_url=f"/repositories/{repo_id}/pulls/{pr_id}",
+                    idempotency_key_prefix=f"review_started_{review_id}",
                 )
         except Exception as notif_err:
-            logger.warning("Failed to dispatch review started notification: %s", notif_err)
+            logger.warning("Failed to dispatch review started notification: %s", type(notif_err).__name__)
 
         try:
             # 2. Resolve GitHub App Installation ID
@@ -201,135 +693,141 @@ class GitHubReviewPublisher:
 
             await runner.heartbeat(self.session, job_id, worker_id)
 
-            # 3. Retrieve PR Diff from GitHub (or fallback to existing diff)
-            diff_text = ""
-            if install_id:
-                try:
-                    diff_text = await github_service.get_pull_request_diff(
-                        installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        pr_number=pr.pr_number,
-                    )
-                except Exception as e:
-                    logger.warning(f"Could not fetch live diff for PR #{pr.pr_number} from GitHub: {e}")
+            cfg_stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo_id)
+            config = (await self.session.execute(cfg_stmt)).scalar_one_or_none()
 
-            if not diff_text:
-                logger.info(f"No diff available for PR #{pr_number}. Marking review completed with 0 findings.")
-                review.status = "completed"
-                review.summary = "No diff changes found to analyze."
-                if not await runner.complete(self.session, job_id, worker_id):
+            if review.reconciled_at is not None and review.reconciliation_snapshot:
+                # A previous attempt already analysed and reconciled this review (identity state changed
+                # exactly once). Publish exactly those results instead of re-running analysis.
+                outcome = self._load_snapshot(review.reconciliation_snapshot)
+                logger.info("review_snapshot_reused review_id=%s", review_id)
+            else:
+                # 3. Retrieve PR Diff from GitHub
+                diff_text = ""
+                if install_id:
+                    try:
+                        diff_text = await github_service.get_pull_request_diff(
+                            installation_id=install_id,
+                            owner=repo_owner,
+                            repo=repo_name,
+                            pr_number=pr_number,
+                        )
+                    except Exception as e:
+                        logger.warning("Could not fetch live diff for PR #%s: %s", pr_number, type(e).__name__)
+
+                if not diff_text:
+                    logger.info("No diff available for PR #%s. Marking review completed with 0 findings.", pr_number)
+                    review.status = "completed"
+                    review.summary = "No diff changes found to analyze."
+                    if not await runner.complete(self.session, job_id, worker_id):
+                        await self.session.rollback()
+                        return {"status": "lease_lost", "job_id": job_id}
+                    return {"status": "completed", "total_findings": 0, "published": False}
+
+                await runner.heartbeat(self.session, job_id, worker_id)
+                await self._register_providers(organization_id)
+
+                # 4. Decide what to analyse: only files changed since the last reconciled review when possible.
+                scope = await self._determine_scope(install_id, repo_owner, repo_name, review)
+                analysed_diff = diff_text
+                if scope.mode == SCOPE_INCREMENTAL:
+                    analysed_diff = DiffParser.filter_diff_to_files(diff_text, scope.reviewed_paths)
+
+                # 5. Run the Review Engine Pipeline
+                if analysed_diff:
+                    engine_result = await self.pipeline.run(
+                        diff_text=analysed_diff,
+                        commit_sha=head_sha,
+                        review_id=review_id,
+                        repository_id=repo_id,
+                        pull_request_id=pr_id,
+                        db=self.session,
+                    )
+                else:
+                    # Nothing left to analyse (e.g. the only changes since the last review were reverted).
+                    engine_result = await self._empty_engine_result(review_id, head_sha)
+
+                await runner.heartbeat(self.session, job_id, worker_id)
+
+                # 6. Validate comment positions against the full PR diff (GitHub anchors comments to it).
+                parsed_full_diff = DiffParser.parse_diff(diff_text)
+                missing_fp = [f for f in engine_result.findings if not f.fingerprint]
+                if missing_fp:
+                    # Identity requires a fingerprint; the pipeline sets one, but never trust that blindly.
+                    assign_fingerprints(missing_fp, parsed_full_diff)
+                inline_candidates, summary_only = GitHubReviewFormatter.validate_comment_positions(
+                    findings=engine_result.findings,
+                    parsed_diff=parsed_full_diff,
+                )
+
+                # 7. Reconcile finding identities exactly once, then snapshot the outcome in the same transaction.
+                review = await self._reload_review(review_id)
+                try:
+                    reconciliation = await FindingReconciler(self.session).reconcile(
+                        review=review, findings=engine_result.findings, scope=scope
+                    )
+                except SupersededReviewError:
                     await self.session.rollback()
-                    return {"status": "lease_lost", "job_id": job_id}
-                return {"status": "completed", "total_findings": 0, "published": False}
+                    review = await self._reload_review(review_id)
+                    return await self._cancel_superseded(job_id, worker_id, review)
 
-            await runner.heartbeat(self.session, job_id, worker_id)
+                outcome = {
+                    "engine_result": engine_result,
+                    "reconciliation": reconciliation,
+                    "inline_lines": {f.fingerprint: line for f, line in inline_candidates if f.fingerprint},
+                    "summary_only": [f.fingerprint for f in summary_only if f.fingerprint],
+                    "scope": {
+                        "mode": scope.mode,
+                        "base_commit_sha": scope.base_commit_sha,
+                        "reviewed_files": len(scope.reviewed_paths),
+                    },
+                }
+                review.reconciled_at = datetime.now(timezone.utc)
+                review.reconciliation_snapshot = self._dump_snapshot(outcome)
+                await self.session.commit()
 
-            # 4. Check Repository Review Configuration & Active AI Provider
-            cfg_stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo.id)
-            cfg_res = await self.session.execute(cfg_stmt)
-            config = cfg_res.scalar_one_or_none()
+            engine_result = outcome["engine_result"]
+            reconciliation = outcome["reconciliation"]
+            scope_info = outcome["scope"]
+            inline_lines: Dict[str, int] = outcome["inline_lines"]
+            summary_only_fps = set(outcome["summary_only"])
+            by_fp = {f.fingerprint: f for f in engine_result.findings if f.fingerprint}
 
-            # Dynamically resolve configured AI Provider from Organization settings
-            from app.models.ai_provider import AIProvider
-            from app.review_engine.providers.factory import get_ai_provider
+            # 8. Only new and reopened findings are commented; recurring ones already have a thread.
+            postable_states = (STATE_NEW, STATE_REOPENED)
+            inline_candidates = [
+                (by_fp[fp], line) for fp, line in inline_lines.items() if fp in by_fp
+            ]
+            filtered_inline = self._apply_config_filters(inline_candidates, config)
+            new_inline_comments = [
+                (f, line) for f, line in filtered_inline if f.occurrence_state in postable_states
+            ]
+            suppressed_count = len(filtered_inline) - len(new_inline_comments)
 
-            ai_prov_stmt = select(AIProvider).where(AIProvider.is_active.is_(True))
-            if repo.organization_id:
-                ai_prov_stmt = ai_prov_stmt.where(AIProvider.organization_id == repo.organization_id)
-            ai_prov_stmt = ai_prov_stmt.order_by(AIProvider.is_default.desc())
-            prov_records = (await self.session.execute(ai_prov_stmt)).scalars().all()
-
-            for p_rec in prov_records:
-                try:
-                    custom_prov = get_ai_provider(
-                        provider_name=p_rec.provider_name,
-                        model_name=p_rec.model_name,
-                        api_key=p_rec.encrypted_api_key,
-                    )
-                    self.pipeline.router.register_provider(custom_prov)
-                    if p_rec.is_default:
-                        self.pipeline.provider = custom_prov
-                        self.pipeline.orchestrator.provider = custom_prov
-                except Exception as p_err:
-                    logger.warning(f"Could not register DB AI provider {p_rec.provider_name}: {p_err}")
-
-            # 5. Run the 12-Stage Review Engine Pipeline
-            engine_result = await self.pipeline.run(
-                diff_text=diff_text,
-                commit_sha=pr.head_sha,
-                review_id=review.id,
-                repository_id=repo.id,
-                pull_request_id=pr.id,
-                db=self.session,
+            publish_allowed = (
+                install_id is not None
+                and (config is None or config.publish_comments_enabled)
+                and (config is None or config.auto_review_enabled)
             )
 
-            await runner.heartbeat(self.session, job_id, worker_id)
+            # Pull requests reviewed before finding identities existed have comments with legacy markers.
+            if (
+                publish_allowed
+                and install_id is not None
+                and new_inline_comments
+                and await self._has_legacy_reviews(pr_id, review_id)
+            ):
+                new_inline_comments, legacy_skipped = await self._drop_legacy_duplicates(
+                    install_id, repo_owner, repo_name, pr_number, new_inline_comments
+                )
+                suppressed_count += legacy_skipped
 
-            # 6. Parse Diff & Validate Comment Positions
-            parsed_diff = DiffParser.parse_diff(diff_text)
-            inline_candidates, summary_only = GitHubReviewFormatter.validate_comment_positions(
-                findings=engine_result.findings,
-                parsed_diff=parsed_diff,
-            )
-
-            # 7. Apply Granular Repository Review Configuration Filters (Phase 7.5)
-            # A. Path Exclusions
-            ignore_patterns = [p.strip() for p in (config.ignore_paths or "").split(",") if p.strip()] if config else []
-            # B. Category Filter
-            enabled_cats = (
-                [c.strip().lower() for c in (config.enabled_categories or "").split(",") if c.strip()]
-                if config and config.enabled_categories
-                else None
-            )
-            # C. Minimum Severity Filter
-            min_sev = config.min_severity_to_comment if config else "low"
-            min_rank = self.SEVERITY_ORDER.get(Severity(min_sev.lower()), 1)
-            # D. Review Strictness Threshold
-            strictness = (config.strictness_level if config else "balanced").lower()
-            min_confidence = 0.50 if strictness == "strict" else (0.85 if strictness == "lenient" else 0.70)
-
-            filtered_inline = []
-            for f, line in inline_candidates:
-                # Check path exclusions
-                if any(fnmatch.fnmatch(f.file_path, pat) for pat in ignore_patterns):
-                    continue
-                # Check category enablement
-                f_cat = f.category.value if hasattr(f.category, "value") else str(f.category)
-                if enabled_cats and f_cat.lower() not in enabled_cats:
-                    continue
-                # Check minimum severity
-                if self.SEVERITY_ORDER.get(f.severity, 3) < min_rank:
-                    continue
-                # Check strictness confidence threshold
-                if f.confidence_score < min_confidence:
-                    continue
-                filtered_inline.append((f, line))
-
-            # 8. Re-Review Deduplication & Resolved Issue Tracking
-            existing_comments: List[Dict[str, Any]] = []
-            if install_id:
-                try:
-                    existing_comments = await github_service.get_pull_request_comments(
-                        installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        pr_number=pr.pr_number,
-                    )
-                except Exception as e:
-                    logger.warning(f"Failed to fetch existing PR comments: {e}")
-
-            existing_fingerprints = ReReviewTracker.extract_existing_fingerprints(existing_comments)
-            new_inline_comments, suppressed_count = ReReviewTracker.filter_duplicate_inline_comments(
-                candidate_comments=filtered_inline,
-                existing_fingerprints=existing_fingerprints,
-            )
-
-            resolved_findings = await ReReviewTracker.track_resolved_findings(
-                session=self.session,
-                pull_request_id=pr.id,
-                current_findings=engine_result.findings,
-            )
+            summary_only_new = [
+                by_fp[fp]
+                for fp in summary_only_fps
+                if fp in by_fp and by_fp[fp].occurrence_state in postable_states
+            ]
+            summary_only_new.sort(key=lambda f: (f.file_path, f.line_start))
 
             # 9. Format Comments and Review Summary
             comments_payload = [
@@ -342,25 +840,32 @@ class GitHubReviewPublisher:
                 for f, line in new_inline_comments
             ]
 
+            scope_note = None
+            if scope_info.get("mode") == SCOPE_INCREMENTAL:
+                base_short = (scope_info.get("base_commit_sha") or "")[:8]
+                scope_note = (
+                    f"Incremental review of {scope_info.get('reviewed_files', 0)} file(s) changed since `{base_short}`."
+                )
             summary_body = GitHubReviewFormatter.format_review_summary(
                 summary=engine_result.summary,
                 total_findings=len(engine_result.findings),
                 inline_count=len(comments_payload),
-                summary_only_findings=summary_only,
-                resolved_findings=resolved_findings,
-                pr_number=pr.pr_number,
-                commit_sha=pr.head_sha,
-                repo_name=repo.full_name,
+                summary_only_findings=summary_only_new,
+                resolved_findings=reconciliation.resolved,
+                pr_number=pr_number,
+                commit_sha=head_sha,
+                repo_name=repo_full_name,
+                recurring_findings=reconciliation.recurring,
+                new_count=reconciliation.new_count,
+                reopened_count=reconciliation.reopened_count,
+                suppressed_count=reconciliation.suppressed_count,
+                carried_count=reconciliation.carried_count,
+                scope_note=scope_note,
             )
 
             # 10. Publish to GitHub (if authorized and enabled)
             published = False
             github_review_id: Optional[int] = None
-            publish_allowed = (
-                install_id is not None
-                and (config is None or config.publish_comments_enabled)
-                and (config is None or config.auto_review_enabled)
-            )
 
             if publish_allowed and install_id:
                 review_pub = await self._get_publication(review_id, "review")
@@ -407,23 +912,32 @@ class GitHubReviewPublisher:
                         # Retryable: the ledger guarantees a retry cannot duplicate the review.
                         raise runner.PublishError("publish failed") from e
 
-            # 11. Finalize Check Run and Commit Status
+                if published and github_review_id:
+                    await self._capture_comment_ids(install_id, repo_owner, repo_name, pr_number, pr_id, github_review_id)
+                await self._resolve_fixed_threads(
+                    install_id, repo_owner, repo_name, pr_number, head_sha, reconciliation.resolved
+                )
+
+            # 11. Finalize Check Run and Commit Status, based on every open (unsuppressed) finding on the PR,
+            # including ones carried over from files this incremental review did not re-analyse.
+            open_blocking = await self._count_open_blocking(pr_id)
+            open_total = await self._count_open(pr_id)
+            has_blocking = open_blocking > 0
             if install_id:
                 try:
-                    has_blocking = any(f.severity in (Severity.CRITICAL, Severity.HIGH) for f in engine_result.findings)
                     conclusion = "failure" if has_blocking else "success"
                     state = "failure" if has_blocking else "success"
                     desc = (
-                        f"REVORA detected {len(engine_result.findings)} issue(s) (Blocking Critical/High findings)."
+                        f"REVORA detected {open_total} open issue(s) ({open_blocking} Blocking Critical/High findings)."
                         if has_blocking
-                        else f"REVORA checks passed ({len(engine_result.findings)} non-blocking issue(s))."
+                        else f"REVORA checks passed ({open_total} open non-blocking issue(s))."
                     )
 
                     if check_run_id:
                         await github_service.update_check_run(
                             installation_id=install_id,
-                            owner=repo.owner_login,
-                            repo=repo.name,
+                            owner=repo_owner,
+                            repo=repo_name,
                             check_run_id=check_run_id,
                             status="completed",
                             conclusion=conclusion,
@@ -434,159 +948,54 @@ class GitHubReviewPublisher:
                         )
                     await github_service.create_commit_status(
                         installation_id=install_id,
-                        owner=repo.owner_login,
-                        repo=repo.name,
-                        commit_sha=pr.head_sha,
+                        owner=repo_owner,
+                        repo=repo_name,
+                        commit_sha=head_sha,
                         state=state,
                         description=desc,
                     )
                 except Exception as e:
-                    logger.warning(f"Failed to finalize check run or commit status: {e}")
+                    logger.warning("Failed to finalize check run or commit status: %s", type(e).__name__)
 
             # 12. Finalize Job and Review state in one transaction, only if this worker still owns the lease.
+            review = await self._reload_review(review_id)
             review.status = "completed"
             if github_review_id:
                 review.github_review_id = github_review_id
             if not await runner.complete(self.session, job_id, worker_id):
                 await self.session.rollback()
-                logger.warning("review_job_lease_lost job_id=%s", job_id)
+                logger.warning("review_job_lease_lost job_id=%s", sanitize_log_value(job_id))
                 return {"status": "lease_lost", "job_id": job_id}
 
             # 13. Dispatch Review Lifecycle & Security Finding Notifications
-            try:
-                if repo.organization_id:
-                    from app.services.notification_service import NotificationService
-
-                    notif_svc = NotificationService(self.session)
-                    has_blocking = any(f.severity in (Severity.CRITICAL, Severity.HIGH) for f in engine_result.findings)
-
-                    # A. Review Gate Outcome Notification
-                    if has_blocking:
-                        await notif_svc.notify_organization_members(
-                            organization_id=repo.organization_id,
-                            event_type="security.gate_blocked",
-                            category="security",
-                            severity="critical",
-                            title=f"Security Gate Blocked: PR #{pr.pr_number}",
-                            message=f"Automated review blocked PR #{pr.pr_number} in {repo.full_name} due to {len(engine_result.findings)} finding(s) with Critical/High severity.",
-                            repository_id=repo.id,
-                            pull_request_id=pr.id,
-                            source_module="review_engine",
-                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                            idempotency_key_prefix=f"review_gate_blocked_{review.id}",
-                        )
-                    else:
-                        await notif_svc.notify_organization_members(
-                            organization_id=repo.organization_id,
-                            event_type="pr.review_completed",
-                            category="pull_request",
-                            severity="low",
-                            title=f"Review Completed: PR #{pr.pr_number}",
-                            message=f"Automated review passed for PR #{pr.pr_number} in {repo.full_name} with {len(engine_result.findings)} finding(s). All quality gates passed.",
-                            repository_id=repo.id,
-                            pull_request_id=pr.id,
-                            source_module="review_engine",
-                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                            idempotency_key_prefix=f"review_completed_{review.id}",
-                        )
-
-                    # B. Security Findings Notifications (Secrets, Critical, High)
-                    emitted_findings = 0
-                    for f in engine_result.findings:
-                        if emitted_findings >= 10:
-                            break
-                        f_title = f.title or "Security Issue"
-                        f_path = f.file_path or "unknown"
-                        f_line = f.line_start or 1
-                        is_secret = (
-                            getattr(f, "security_category", None) == "sensitive_data"
-                            or "secret" in f_title.lower()
-                            or "secret" in (getattr(f, "rule_id", None) or "").lower()
-                            or "credential" in f_title.lower()
-                            or "token" in f_title.lower()
-                            or "api_key" in f_title.lower()
-                        )
-
-                        if is_secret:
-                            await notif_svc.notify_organization_members(
-                                organization_id=repo.organization_id,
-                                event_type="security.secret_exposed",
-                                category="security",
-                                severity="critical",
-                                title=f"Secret Exposed: {f_path}:{f_line}",
-                                message=f"Secret or credential detected in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
-                                repository_id=repo.id,
-                                pull_request_id=pr.id,
-                                finding_id=getattr(f, "finding_id", None),
-                                source_module="security_scanner",
-                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                                idempotency_key_prefix=f"finding_secret_{review.id}_{f_path}_{f_line}",
-                            )
-                            emitted_findings += 1
-                        elif f.severity == Severity.CRITICAL:
-                            await notif_svc.notify_organization_members(
-                                organization_id=repo.organization_id,
-                                event_type="security.critical_finding",
-                                category="security",
-                                severity="critical",
-                                title=f"Critical Security Finding: {f_path}:{f_line}",
-                                message=f"Critical security finding in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
-                                repository_id=repo.id,
-                                pull_request_id=pr.id,
-                                finding_id=getattr(f, "finding_id", None),
-                                source_module="security_scanner",
-                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                                idempotency_key_prefix=f"finding_critical_{review.id}_{f_path}_{f_line}",
-                            )
-                            emitted_findings += 1
-                        elif f.severity == Severity.HIGH:
-                            await notif_svc.notify_organization_members(
-                                organization_id=repo.organization_id,
-                                event_type="security.high_finding",
-                                category="security",
-                                severity="high",
-                                title=f"High Security Finding: {f_path}:{f_line}",
-                                message=f"High severity issue in {f_path}:{f_line} in PR #{pr.pr_number}: {f_title}",
-                                repository_id=repo.id,
-                                pull_request_id=pr.id,
-                                finding_id=getattr(f, "finding_id", None),
-                                source_module="security_scanner",
-                                action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                                idempotency_key_prefix=f"finding_high_{review.id}_{f_path}_{f_line}",
-                            )
-                            emitted_findings += 1
-
-                    # C. Resolved Findings Notifications
-                    for rf in resolved_findings[:5]:
-                        rf_path = getattr(rf, "file_path", "unknown")
-                        rf_line = getattr(rf, "line_number", 1)
-                        rf_id = getattr(rf, "id", None)
-                        await notif_svc.notify_organization_members(
-                            organization_id=repo.organization_id,
-                            event_type="security.finding_resolved",
-                            category="security",
-                            severity="low",
-                            title=f"Finding Resolved: {rf_path}:{rf_line}",
-                            message=f"Previous security finding in {rf_path}:{rf_line} was resolved on re-review of PR #{pr.pr_number}.",
-                            repository_id=repo.id,
-                            pull_request_id=pr.id,
-                            finding_id=rf_id,
-                            source_module="security_scanner",
-                            action_url=f"/repositories/{repo.id}/pulls/{pr.id}",
-                            idempotency_key_prefix=f"finding_resolved_{review.id}_{rf_id}",
-                        )
-            except Exception as notif_err:
-                logger.warning("Failed to dispatch review completion/findings notifications: %s", notif_err)
+            await self._notify_review_outcome(
+                organization_id=organization_id,
+                repo_id=repo_id,
+                repo_full_name=repo_full_name,
+                pr_id=pr_id,
+                pr_number=pr_number,
+                review_id=review_id,
+                has_blocking=has_blocking,
+                open_blocking=open_blocking,
+                findings=[f for f in engine_result.findings if f.occurrence_state in postable_states],
+                resolved=reconciliation.resolved,
+                total_findings=len(engine_result.findings),
+            )
 
             return {
                 "status": "completed",
-                "job_id": job.id,
-                "review_id": review.id,
+                "job_id": job_id,
+                "review_id": review_id,
                 "github_review_id": github_review_id,
+                "review_scope": scope_info.get("mode"),
                 "total_findings": len(engine_result.findings),
                 "inline_published": len(comments_payload),
                 "duplicates_suppressed": suppressed_count,
-                "resolved_findings_count": len(resolved_findings),
+                "new_findings_count": reconciliation.new_count,
+                "recurring_findings_count": reconciliation.recurring_count + reconciliation.carried_count,
+                "reopened_findings_count": reconciliation.reopened_count,
+                "suppressed_findings_count": reconciliation.suppressed_count,
+                "resolved_findings_count": len(reconciliation.resolved),
                 "published_to_github": published,
             }
 
@@ -602,7 +1011,7 @@ class GitHubReviewPublisher:
                     organization_id, repo_id, repo_full_name, pr_id, pr_number, review_id, job_id, failure.message
                 )
             elif outcome is None:
-                logger.warning("review_job_lease_lost job_id=%s during failure handling", job_id)
+                logger.warning("review_job_lease_lost job_id=%s during failure handling", sanitize_log_value(job_id))
             raise
 
     async def _finalize_failed_github_state(

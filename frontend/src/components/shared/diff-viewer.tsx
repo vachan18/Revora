@@ -7,6 +7,7 @@
 import React, { useState } from 'react'
 import { FileCode, Sparkles, ExternalLink, AlertCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { FindingLifecycleBadge } from '@/components/shared/finding-lifecycle-badge'
 import { Button } from '@/components/ui/button'
 import { SeverityIndicator } from '@/components/shared/severity-indicator'
 import { FixProposalModal } from '@/components/shared/fix-proposal-modal'
@@ -215,6 +216,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                             <div className="flex items-center gap-2">
                               <SeverityIndicator severity={finding.severity} />
                               <span className="font-bold text-ink text-sm">{finding.title}</span>
+                              <FindingLifecycleBadge state={finding.occurrence_state} />
                               {finding.rule_id && (
                                 <Badge variant="outline" className="font-mono text-[10px]">
                                   {finding.rule_id}

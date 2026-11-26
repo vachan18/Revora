@@ -148,7 +148,8 @@ def test_format_review_summary_complete():
     assert "🔴 REVORA Automated Review for `acme/revora-test#42`" in summary_text
     assert "`a1b2c3d4`" in summary_text
     assert "🔴 Critical | 1" in summary_text
-    assert "🔄 Re-Review Resolved Issues" in summary_text
+    assert "🔄 Changes Since Last Review" in summary_text
+    assert "✅ Resolved (1)" in summary_text
     assert "Unclosed database session" in summary_text
     assert "Review Scope & Limitations" in summary_text
     assert "Approval Policy" in summary_text

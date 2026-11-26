@@ -1,6 +1,6 @@
 """Unit tests for Notification & Metadata Sanitization (Issue #94)."""
 
-from app.core.sanitizer import sanitize_notification_text
+from app.core.sanitizer import sanitize_log_value, sanitize_notification_text
 
 
 def test_sanitize_xss_tags() -> None:
@@ -66,3 +66,11 @@ def test_sanitize_max_length_truncation() -> None:
 def test_sanitize_empty_and_none() -> None:
     assert sanitize_notification_text(None) == ""
     assert sanitize_notification_text("") == ""
+
+
+def test_sanitize_log_value_strips_line_breaks_and_bounds_length() -> None:
+    forged = "job-1\r\nINFO review_job_completed job_id=fake"
+    assert sanitize_log_value(forged) == "job-1INFO review_job_completed job_id=fake"
+    assert "\n" not in sanitize_log_value("a\nb") and "\r" not in sanitize_log_value("a\rb")
+    assert sanitize_log_value("x" * 500) == "x" * 200
+    assert sanitize_log_value(None) == "None"
