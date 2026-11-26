@@ -38,8 +38,13 @@ class RepoIntelligenceAnalyzer:
         root_path: str,
         changed_files: Optional[List[str]] = None,
         file_contents: Optional[Dict[str, str]] = None,
+        read_disk: bool = True,
     ) -> RepositoryIntelligence:
-        """Perform lightweight, bounded inspection of project structure and dependencies."""
+        """Perform lightweight, bounded inspection of project structure and dependencies.
+
+        With ``read_disk=False`` only ``file_contents`` is inspected; nothing under ``root_path`` is touched. Callers
+        acting for an untrusted client (MCP) must use it so a client cannot probe the server filesystem.
+        """
         contents = file_contents or {}
         changed = changed_files or []
 
@@ -51,7 +56,7 @@ class RepoIntelligenceAnalyzer:
         symbols: List[RelatedSymbol] = []
 
         # 1. Inspect on-disk repository root if available
-        if os.path.exists(root_path) and os.path.isdir(root_path):
+        if read_disk and os.path.exists(root_path) and os.path.isdir(root_path):
             try:
                 for entry in os.scandir(root_path):
                     if entry.is_dir() and not entry.name.startswith((".", "node_modules", "venv", "__pycache__", "dist")):
@@ -69,9 +74,9 @@ class RepoIntelligenceAnalyzer:
         for mf in manifest_files:
             file_text = contents.get(mf)
             full_path = os.path.abspath(os.path.join(root_path, mf))
-            if not full_path.startswith(abs_root):
+            if not full_path.startswith(os.path.join(abs_root, "")):
                 continue
-            if file_text is None and os.path.exists(full_path):
+            if read_disk and file_text is None and os.path.exists(full_path):
                 try:
                     with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
                         file_text = f.read()
@@ -92,7 +97,7 @@ class RepoIntelligenceAnalyzer:
         ]
         for tool, cfg in config_candidates:
             cfg_path = os.path.join(root_path, cfg)
-            has_cfg = cfg in contents or os.path.exists(cfg_path)
+            has_cfg = cfg in contents or (read_disk and os.path.exists(cfg_path))
             if has_cfg and not any(c.tool == tool for c in conventions):
                 conventions.append(CodingConvention(tool=tool, config_file=cfg, key_rules=["standard-ruleset"]))
 
@@ -100,9 +105,9 @@ class RepoIntelligenceAnalyzer:
         for fpath in changed[:5]:
             code = contents.get(fpath)
             full_code_path = os.path.abspath(os.path.join(root_path, fpath))
-            if not full_code_path.startswith(abs_root):
+            if not full_code_path.startswith(os.path.join(abs_root, "")):  # separator-aware: /repo must not match /repo-x
                 continue
-            if code is None and os.path.exists(full_code_path):
+            if read_disk and code is None and os.path.exists(full_code_path):
                 try:
                     with open(full_code_path, "r", encoding="utf-8", errors="ignore") as f:
                         code = f.read()
@@ -162,7 +167,7 @@ class RepoIntelligenceAnalyzer:
                 for fpath in changed[:5]:
                     code = contents.get(fpath)
                     full_code_path = os.path.abspath(os.path.join(root_path, fpath))  # noqa: ASYNC240
-                    if not full_code_path.startswith(abs_root):
+                    if not full_code_path.startswith(os.path.join(abs_root, "")):  # separator-aware: /repo must not match /repo-x
                         continue
                     if code is None and os.path.exists(full_code_path):  # noqa: ASYNC240
                         try:

@@ -56,10 +56,14 @@ REVORA_MCP_TOOLS: List[McpToolDefinition] = [
         inputSchema={
             "type": "object",
             "properties": {
-                "root_path": {"type": "string", "description": "Repository root path"},
                 "changed_files": {"type": "array", "items": {"type": "string"}, "description": "List of modified files"},
+                "file_contents": {
+                    "type": "object",
+                    "additionalProperties": {"type": "string"},
+                    "description": "Manifest and changed-file contents keyed by repository-relative path",
+                },
             },
-            "required": ["root_path"],
+            "required": [],
         },
     ),
     McpToolDefinition(

@@ -1,6 +1,49 @@
 import { test, expect } from './fixtures'
 
 test.describe('Flow 1: Authentication & Session Persistence', () => {
+  test('Sign-up starts blank, sends the organization, and surfaces a taken organization name', async ({ page }) => {
+    // Generated per run so no credential-shaped literal is committed (secret scanners flag those).
+    const password = crypto.randomUUID()
+    let registerBody: Record<string, unknown> | null = null
+    await page.route('**/api/v1/auth/register', async (route) => {
+      registerBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'CONFLICT',
+            message: "Organization 'Acme Corp' already exists. Ask one of its admins to invite you, or choose a different organization name.",
+          },
+        }),
+      })
+    })
+
+    await page.goto('/login')
+    // No credentials are pre-filled on a production login form.
+    await expect(page.locator('#auth-email')).toHaveValue('')
+    await expect(page.locator('#auth-password')).toHaveValue('')
+
+    await page.getByRole('button', { name: 'Sign up' }).click()
+    await expect(page.locator('#auth-fullname')).toHaveValue('')
+    await expect(page.getByLabel(/Organization/)).toBeVisible()
+
+    await page.fill('#auth-fullname', 'Dana Builder')
+    await page.getByLabel(/Organization/).fill('  Acme Corp  ')
+    await page.fill('#auth-email', 'dana@acme.dev')
+    await page.fill('#auth-password', password)
+    await page.click('button[type="submit"]')
+
+    await expect(page.getByText(/already exists\. Ask one of its admins to invite you/)).toBeVisible()
+    expect(registerBody).toEqual({
+      email: 'dana@acme.dev',
+      password,
+      full_name: 'Dana Builder',
+      organization_name: 'Acme Corp',
+    })
+    await expect(page).toHaveURL(/\/login/)
+  })
+
   test('Protected routes reject anonymous and expired sessions', async ({ page }) => {
     // The app root no longer hosts a landing page; it funnels into the protected app.
     await page.goto('/')

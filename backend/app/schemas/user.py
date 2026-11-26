@@ -1,7 +1,7 @@
 """User Pydantic Schemas."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
@@ -13,8 +13,12 @@ class UserBase(BaseModel):
     is_active: bool = True
 
 
+AssignableRole = Literal["admin", "member", "viewer"]
+
+
 class UserCreate(UserBase):
     password: str
+    role: AssignableRole = "member"
     organization_id: Optional[str] = None
 
     model_config = ConfigDict(extra="forbid")
@@ -22,7 +26,7 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     full_name: Optional[str] = None
-    role: Optional[str] = None
+    role: Optional[AssignableRole] = None
     is_active: Optional[bool] = None
 
     model_config = ConfigDict(extra="forbid")

@@ -53,6 +53,7 @@ services:
       - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - CELERY_RESULT_BACKEND=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY must be configured}
+      - ENCRYPTION_KEY=${PROD_ENCRYPTION_KEY:?PROD_ENCRYPTION_KEY must be configured}
       - FRONTEND_URL=${PROD_FRONTEND_URL:-https://app.revora.ai}
       - CORS_ORIGINS=["https://app.revora.ai"]
       - LOG_LEVEL=INFO
@@ -88,6 +89,7 @@ services:
       - REDIS_URL=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY must be configured}
+      - ENCRYPTION_KEY=${PROD_ENCRYPTION_KEY:?PROD_ENCRYPTION_KEY must be configured}
       # Periodic maintenance and email (Issue #181). Digests stay off until explicitly enabled.
       - FRONTEND_URL=${PROD_FRONTEND_URL:-https://app.revora.ai}
       - EMAIL_PROVIDER=${PROD_EMAIL_PROVIDER:-mock}
@@ -128,6 +130,7 @@ services:
       - REDIS_URL=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - CELERY_BROKER_URL=redis://:${PROD_REDIS_PASSWORD:?PROD_REDIS_PASSWORD must be configured}@redis-prod:6379/0
       - SECRET_KEY=${PROD_SECRET_KEY:?PROD_SECRET_KEY must be configured}
+      - ENCRYPTION_KEY=${PROD_ENCRYPTION_KEY:?PROD_ENCRYPTION_KEY must be configured}
       - WEBHOOK_PRUNE_HOUR_UTC=${PROD_WEBHOOK_PRUNE_HOUR_UTC:-2}
       - NOTIFICATION_PRUNE_HOUR_UTC=${PROD_NOTIFICATION_PRUNE_HOUR_UTC:-3}
       - DIGEST_DISPATCH_HOUR_UTC=${PROD_DIGEST_DISPATCH_HOUR_UTC:-8}

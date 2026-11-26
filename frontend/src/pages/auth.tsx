@@ -47,9 +47,10 @@ export const AuthPage: React.FC = () => {
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
 
   // Form states
-  const [email, setEmail] = useState('developer@revora.ai')
-  const [password, setPassword] = useState('SecurePassword123!')
-  const [fullName, setFullName] = useState('Alex Vance')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [organizationName, setOrganizationName] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -141,7 +142,7 @@ export const AuthPage: React.FC = () => {
       const result =
         authMode === 'signin'
           ? await authApi.login(email, password)
-          : await authApi.register(email, password, fullName)
+          : await authApi.register(email, password, fullName, organizationName)
 
       apiClient.setToken(result.access_token)
       setAuthSuccess(true)
@@ -641,10 +642,36 @@ export const AuthPage: React.FC = () => {
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Alex Vance"
+                        autoComplete="name"
+                        placeholder="Your full name"
                         className="w-full h-11 rounded-xl bg-[#14121E] border border-[#2A263D] px-3.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
                       />
                     </div>
+                  </div>
+                )}
+
+                {authMode === 'signup' && (
+                  <div>
+                    <label
+                      htmlFor="auth-organization"
+                      className="block text-xs font-semibold text-slate-300 mb-1.5"
+                    >
+                      Organization <span className="font-normal text-slate-500">(optional)</span>
+                    </label>
+                    <input
+                      id="auth-organization"
+                      type="text"
+                      value={organizationName}
+                      onChange={(e) => setOrganizationName(e.target.value)}
+                      autoComplete="organization"
+                      maxLength={100}
+                      aria-describedby="auth-organization-hint"
+                      placeholder="Your team or company"
+                      className="w-full h-11 rounded-xl bg-[#14121E] border border-[#2A263D] px-3.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
+                    />
+                    <p id="auth-organization-hint" className="mt-1.5 text-xs text-slate-500">
+                      Creates a new workspace you administer. Leave blank if a teammate is inviting you.
+                    </p>
                   </div>
                 )}
 

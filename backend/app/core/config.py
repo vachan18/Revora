@@ -11,6 +11,8 @@ INSECURE_DEFAULT_SECRET_KEYS: Set[str] = {
     "changeme",
     "password",
     "dev-secret",
+    # Example values that appeared in published deployment docs; anyone could have copied them.
+    "prod_super_secret_key_minimum_32_characters_with_high_entropy",
 }
 
 INSECURE_DEFAULT_ENCRYPTION_KEYS: Set[str] = {
@@ -18,6 +20,7 @@ INSECURE_DEFAULT_ENCRYPTION_KEYS: Set[str] = {
     "key",
     "encryption-key",
     "default-fernet-key-32-chars-long!",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 }
 
 

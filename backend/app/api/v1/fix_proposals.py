@@ -30,9 +30,8 @@ async def generate_fix_proposal(
     """Generate an AI remediation proposal with before/after snippets and side-effects analysis."""
     from app.services.finding_service import FindingService
     finding = await FindingService(db).get_by_id(finding_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(finding.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(finding.repository_id, session, db)
 
     service = FixProposalService(db)
     custom_inst = body.custom_instructions if body else None
@@ -52,9 +51,8 @@ async def list_proposals_for_finding(
     """List all generated fix proposals for a finding."""
     from app.services.finding_service import FindingService
     finding = await FindingService(db).get_by_id(finding_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(finding.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(finding.repository_id, session, db)
 
     service = FixProposalService(db)
     return await service.get_proposals_for_finding(finding_id)
@@ -69,9 +67,8 @@ async def get_fix_proposal(
     """Retrieve details and diff patch for a fix proposal."""
     service = FixProposalService(db)
     proposal = await service.get_proposal_by_id(proposal_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(proposal.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(proposal.repository_id, session, db)
     return proposal
 
 
@@ -85,9 +82,8 @@ async def review_fix_proposal(
     """Approve or reject a fix proposal. Human approval is mandatory before application."""
     service = FixProposalService(db)
     proposal = await service.get_proposal_by_id(proposal_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(proposal.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(proposal.repository_id, session, db)
     return await service.review_proposal(
         proposal_id=proposal_id,
         action=body.action,
@@ -105,9 +101,8 @@ async def apply_fix_proposal(
     """Apply an approved code change. Strictly enforces approved status."""
     service = FixProposalService(db)
     proposal = await service.get_proposal_by_id(proposal_id)
-    if current_user.organization_id:
-        session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
-        await verify_repository_access(proposal.repository_id, session, db)
+    session = UserSession(user_id=current_user.id, email=current_user.email, role=current_user.role, organization_id=current_user.organization_id)
+    await verify_repository_access(proposal.repository_id, session, db)
     updated = await service.apply_proposal(proposal_id=proposal_id, applied_by=current_user.email)
     return ApplyFixResult(
         proposal_id=updated.id,
