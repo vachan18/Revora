@@ -5,19 +5,20 @@ Enforces:
 2. Embedded credential rejection.
 3. Private (RFC 1918), loopback, link-local, reserved, multicast, and CGNAT IP blocking.
 4. Cloud metadata endpoint defense (AWS IMDSv1/v2 169.254.169.254, GCP metadata.google.internal, Azure, Alibaba).
-5. Connection-time destination IP resolution and validation (defeating DNS rebinding attacks).
-6. Hop-by-hop redirect destination validation (defeating redirect-based SSRF bypasses).
+5. Connection-time resolution, validation and IP pinning (defeating DNS rebinding attacks).
+6. Per-hop redirect destination validation (defeating redirect-based SSRF bypasses).
 """
 
+import asyncio
 import ipaddress
 import socket
-from typing import Any, List, Set
-from urllib.parse import urljoin, urlparse
+from typing import Any, Iterable, List, Optional, Set, cast
+from urllib.parse import urlparse
 
+import httpcore
 import httpx
 
 from app.core.exceptions import RevoraException
-from app.core.logging import logger
 
 
 class SSRFViolationError(RevoraException):
@@ -74,6 +75,12 @@ RESTRICTED_HOSTNAMES: Set[str] = {
     "100.100.100.200",
 }
 
+# Restricted hostnames that ``allow_loopback`` may unlock. Metadata hostnames are never unlocked.
+LOOPBACK_HOSTNAMES: Set[str] = {"localhost", "127.0.0.1", "::1"}
+
+# Upper bound on DNS resolution inside the connection path when httpx supplies no connect timeout.
+DEFAULT_RESOLVE_TIMEOUT_SECONDS = 10.0
+
 
 def is_ip_safe(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, allow_loopback: bool = False) -> bool:
     """Evaluate whether an IP address is safe for outbound egress requests."""
@@ -101,56 +108,96 @@ def is_ip_safe(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, allow_loop
     return True
 
 
+def _check_hostname(hostname: str, allow_loopback: bool) -> Optional[str]:
+    """Reject empty/restricted hostnames. Returns the validated IP when ``hostname`` is an IP literal."""
+    if not hostname:
+        raise SSRFViolationError("Destination hostname cannot be empty.")
+
+    lower_host = hostname.lower().strip("[]")
+    if lower_host in RESTRICTED_HOSTNAMES and not (allow_loopback and lower_host in LOOPBACK_HOSTNAMES):
+        raise SSRFViolationError(f"Access to restricted hostname '{hostname}' is blocked.")
+
+    try:
+        direct_ip = ipaddress.ip_address(lower_host)
+    except ValueError:
+        return None  # Not an IP literal: DNS resolution is required
+
+    if not is_ip_safe(direct_ip, allow_loopback=allow_loopback):
+        raise SSRFViolationError(
+            f"Destination IP '{direct_ip}' belongs to a private, loopback, or cloud-metadata network."
+        )
+    return str(direct_ip)
+
+
+def _validate_resolved_ips(hostname: str, ip_strings: Iterable[str], allow_loopback: bool) -> List[str]:
+    """Validate every resolved IP; a single restricted answer rejects the whole destination."""
+    validated_ips: List[str] = []
+    for ip_str in ip_strings:
+        try:
+            ip_obj = ipaddress.ip_address(ip_str.split("%", 1)[0])
+        except ValueError:
+            continue
+        if not is_ip_safe(ip_obj, allow_loopback=allow_loopback):
+            raise SSRFViolationError(f"Hostname '{hostname}' resolves to restricted IP address '{ip_str}'.")
+        if ip_str not in validated_ips:
+            validated_ips.append(ip_str)
+
+    if not validated_ips:
+        raise SSRFViolationError(f"No valid IP addresses resolved for hostname '{hostname}'.")
+    return validated_ips
+
+
 def validate_destination_address(hostname: str, allow_loopback: bool = False) -> List[str]:
     """Resolve destination hostname and verify every resolved IP against restricted network boundaries.
 
     Returns the list of validated IP strings. Raises SSRFViolationError if any IP is restricted.
     """
-    if not hostname:
-        raise SSRFViolationError("Destination hostname cannot be empty.")
-
-    lower_host = hostname.lower()
-    if lower_host in RESTRICTED_HOSTNAMES and not allow_loopback:
-        raise SSRFViolationError(f"Access to restricted hostname '{hostname}' is blocked.")
-
-    # Try parsing directly as an IP literal
-    try:
-        direct_ip = ipaddress.ip_address(hostname.strip("[]"))
-        if not is_ip_safe(direct_ip, allow_loopback=allow_loopback):
-            raise SSRFViolationError(
-                f"Destination IP '{direct_ip}' belongs to a private, loopback, or cloud-metadata network."
-            )
-        return [str(direct_ip)]
-    except ValueError:
-        pass  # Not an IP literal, proceed to DNS resolution
+    direct_ip = _check_hostname(hostname, allow_loopback)
+    if direct_ip is not None:
+        return [direct_ip]
 
     try:
         addr_info = socket.getaddrinfo(hostname, None)
     except socket.gaierror as e:
         raise SSRFViolationError(f"Unable to resolve destination hostname '{hostname}': {e}") from e
 
-    validated_ips: List[str] = []
-    for item in addr_info:
-        ip_str = item[4][0]
-        try:
-            ip_obj = ipaddress.ip_address(ip_str)
-        except ValueError:
-            continue
-
-        if not is_ip_safe(ip_obj, allow_loopback=allow_loopback):
-            raise SSRFViolationError(
-                f"Hostname '{hostname}' resolves to restricted IP address '{ip_str}'."
-            )
-        validated_ips.append(ip_str)
-
-    if not validated_ips:
-        raise SSRFViolationError(f"No valid IP addresses resolved for hostname '{hostname}'.")
-
-    return validated_ips
+    return _validate_resolved_ips(hostname, (str(item[4][0]) for item in addr_info), allow_loopback)
 
 
-def validate_url(url: str, allow_loopback: bool = False) -> str:
-    """Validate URL scheme, structure, credentials, and destination IP safety."""
+async def resolve_destination_address(
+    hostname: str,
+    port: int,
+    allow_loopback: bool = False,
+    resolve_timeout: Optional[float] = None,
+) -> List[str]:
+    """Asynchronously resolve ``hostname`` once and return its validated IPs.
+
+    Used at socket-connect time so the address that was validated is the address that is dialled.
+    Resolution failures surface as ``httpcore.ConnectError`` (mapped to ``httpx.ConnectError``) so
+    callers keep their normal network-error handling; policy violations raise ``SSRFViolationError``.
+    """
+    direct_ip = _check_hostname(hostname, allow_loopback)
+    if direct_ip is not None:
+        return [direct_ip]
+
+    loop = asyncio.get_running_loop()
+    try:
+        addr_info = await asyncio.wait_for(
+            loop.getaddrinfo(hostname, port, type=socket.SOCK_STREAM),
+            timeout=resolve_timeout or DEFAULT_RESOLVE_TIMEOUT_SECONDS,
+        )
+    except (asyncio.TimeoutError, OSError) as exc:  # socket.gaierror is an OSError
+        raise httpcore.ConnectError(f"Unable to resolve destination hostname '{hostname}'") from exc
+
+    return _validate_resolved_ips(hostname, (str(item[4][0]) for item in addr_info), allow_loopback)
+
+
+def validate_url(url: str, allow_loopback: bool = False, resolve: bool = True) -> str:
+    """Validate URL scheme, structure, credentials, and destination IP safety.
+
+    With ``resolve=False`` only the static checks run (scheme, credentials, restricted hostnames,
+    IP literals); DNS answers are then validated at connection time by ``SSRFSafeNetworkBackend``.
+    """
     if not url:
         return url
 
@@ -167,45 +214,97 @@ def validate_url(url: str, allow_loopback: bool = False) -> str:
     if not hostname:
         raise SSRFViolationError("URL must contain a valid hostname.")
 
-    validate_destination_address(hostname, allow_loopback=allow_loopback)
+    if resolve:
+        validate_destination_address(hostname, allow_loopback=allow_loopback)
+    else:
+        _check_hostname(hostname, allow_loopback)
     return url
 
 
+class SSRFSafeNetworkBackend(httpcore.AsyncNetworkBackend):
+    """httpcore network backend that resolves, validates and pins the destination IP at connect time.
+
+    httpcore hands us the hostname; we resolve it exactly once, reject the connection if any answer is
+    restricted, and dial a validated IP. TLS still uses the original hostname for SNI and certificate
+    verification (httpcore passes it to ``start_tls``) and the Host header is unchanged, so a DNS
+    rebinding answer between "check" and "connect" can no longer redirect the socket.
+    """
+
+    def __init__(self, allow_loopback: bool = False, inner: Optional[httpcore.AsyncNetworkBackend] = None):
+        self.allow_loopback = allow_loopback
+        # httpcore declares a stub AnyIOBackend when anyio is absent; anyio is an httpx dependency.
+        self._inner: httpcore.AsyncNetworkBackend = (
+            inner if inner is not None else cast(httpcore.AsyncNetworkBackend, httpcore.AnyIOBackend())
+        )
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: Optional[float] = None,  # noqa: ASYNC109 - httpcore interface
+        local_address: Optional[str] = None,
+        socket_options: Optional[Iterable[Any]] = None,
+    ) -> httpcore.AsyncNetworkStream:
+        ips = await resolve_destination_address(host, port, allow_loopback=self.allow_loopback, resolve_timeout=timeout)
+        # Every candidate was validated above; try them in resolver order (e.g. IPv6 then IPv4) so
+        # dual-stack hosts with one unreachable family still connect, as plain httpx would.
+        last_error: Optional[Exception] = None
+        for ip in ips:
+            try:
+                return await self._inner.connect_tcp(
+                    ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+                )
+            except (httpcore.ConnectError, httpcore.ConnectTimeout, OSError) as exc:
+                last_error = exc
+        raise last_error or httpcore.ConnectError(f"No reachable address for '{host}'")
+
+    async def connect_unix_socket(
+        self,
+        path: str,
+        timeout: Optional[float] = None,  # noqa: ASYNC109 - httpcore interface
+        socket_options: Optional[Iterable[Any]] = None,
+    ) -> httpcore.AsyncNetworkStream:
+        raise SSRFViolationError("Unix socket connections are forbidden for outbound requests.")
+
+    async def sleep(self, seconds: float) -> None:
+        await self._inner.sleep(seconds)
+
+
 class SSRFSafeAsyncTransport(httpx.AsyncHTTPTransport):
-    """Custom AsyncHTTPTransport that validates destinations at connection time and protects against DNS rebinding & redirect SSRF."""
+    """AsyncHTTPTransport that validates every request URL and pins each connection to a validated IP.
+
+    Redirect hops are separate ``handle_async_request`` calls, so each hop is validated the same way.
+    """
 
     def __init__(self, allow_loopback: bool = False, **kwargs: Any):
         super().__init__(**kwargs)
         self.allow_loopback = allow_loopback
+        # httpx exposes no public hook for the network backend; fail loudly if the internals move
+        # rather than silently running without connection-time enforcement.
+        if not hasattr(self._pool, "_network_backend"):
+            raise RuntimeError("Unsupported httpcore version: cannot install SSRF-safe network backend.")
+        self._pool._network_backend = SSRFSafeNetworkBackend(allow_loopback=allow_loopback)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        url_str = str(request.url)
-
-        # Connection-time verification: validates hostname and every resolved IP right before socket connect
-        validate_url(url_str, allow_loopback=self.allow_loopback)
-
-        response = await super().handle_async_request(request)
-
-        # Redirect-based SSRF defense: inspect Location header on 3xx responses
-        if response.is_redirect and "location" in response.headers:
-            target_location = response.headers["location"]
-            absolute_target = urljoin(url_str, target_location)
-            logger.info(f"Validating redirect destination for SSRF safety: {absolute_target}")
-            validate_url(absolute_target, allow_loopback=self.allow_loopback)
-
-        return response
+        validate_url(str(request.url), allow_loopback=self.allow_loopback, resolve=False)
+        return await super().handle_async_request(request)
 
 
 def get_ssrf_safe_client(
     allow_loopback: bool = False,
     timeout: float = 30.0,
+    follow_redirects: bool = False,
     **kwargs: Any,
 ) -> httpx.AsyncClient:
-    """Create an httpx.AsyncClient configured with connection-time SSRF defense and redirect inspection."""
+    """Create an httpx.AsyncClient whose connections are SSRF-validated and IP-pinned.
+
+    Redirects are off by default (matching httpx) so credential-bearing calls never chase a redirect
+    unless the caller opts in; when enabled, every hop is re-validated by the transport.
+    """
     transport = SSRFSafeAsyncTransport(allow_loopback=allow_loopback)
     return httpx.AsyncClient(
         transport=transport,
         timeout=timeout,
-        follow_redirects=True,
+        follow_redirects=follow_redirects,
         **kwargs,
     )

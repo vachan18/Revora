@@ -62,16 +62,6 @@
                 }
             }
         ],
-        "./app/core/network.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 29,
-                    "endColumn": 35,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/core/oauth_manager.py": [
             {
                 "code": "reportOptionalMemberAccess",

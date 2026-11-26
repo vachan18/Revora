@@ -2,7 +2,6 @@
 
 from typing import Any, Dict, Optional
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import check_auth_rate_limit, check_rate_limit, get_current_session, security_scheme
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.network import get_ssrf_safe_client
 from app.core.oauth_manager import oauth_state_manager
 from app.core.security import clear_auth_cookies, revoke_token, set_auth_cookies
 from app.schemas.auth import (
@@ -174,7 +174,7 @@ async def github_callback(
     if settings.GITHUB_REDIRECT_URI:
         exchange_data["redirect_uri"] = settings.GITHUB_REDIRECT_URI
 
-    async with httpx.AsyncClient() as client:
+    async with get_ssrf_safe_client() as client:
         # 3. Exchange code for access token with GitHub
         token_resp = await client.post(
             "https://github.com/login/oauth/access_token",

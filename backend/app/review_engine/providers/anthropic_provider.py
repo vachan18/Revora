@@ -4,10 +4,9 @@ import json
 import re
 from typing import Optional
 
-import httpx
-
 from app.core.config import settings
 from app.core.exceptions import RevoraException
+from app.core.network import get_ssrf_safe_client
 from app.review_engine.providers.base import (
     BaseAIProvider,
     ProviderCompletion,
@@ -76,7 +75,7 @@ class AnthropicProvider(BaseAIProvider):
         if effective_system:
             body["system"] = effective_system
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with get_ssrf_safe_client(timeout=60.0) as client:
             resp = await client.post(ANTHROPIC_MESSAGES_URL, headers=headers, json=body)
             if resp.status_code != 200:
                 raise_provider_http_error("Anthropic", resp)

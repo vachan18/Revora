@@ -12,6 +12,7 @@ import jwt
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError, RevoraException
 from app.core.logging import logger
+from app.core.network import get_ssrf_safe_client
 
 GITHUB_API_BASE = "https://api.github.com"
 # Upper bound on pages fetched from a GitHub list endpoint (100 items per page).
@@ -35,6 +36,22 @@ mutation($threadId: ID!) {
   resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } }
 }
 """
+
+
+def _next_page_url(resp: httpx.Response) -> Optional[str]:
+    """Return the ``Link: rel="next"`` URL, refusing any URL outside the GitHub API origin.
+
+    Paginated requests replay the installation token, so a next-page link pointing anywhere else
+    must never be followed.
+    """
+    next_url = resp.links.get("next", {}).get("url")
+    if not next_url:
+        return None
+    parsed = httpx.URL(next_url)
+    if parsed.scheme != "https" or parsed.host != httpx.URL(GITHUB_API_BASE).host or parsed.port is not None:
+        logger.error("Refusing to follow GitHub pagination link outside %s", GITHUB_API_BASE)
+        raise RevoraException("GitHub returned a pagination link outside the GitHub API", status_code=502)
+    return next_url
 
 
 class GitHubService:
@@ -87,7 +104,7 @@ class GitHubService:
         }
         url = f"{GITHUB_API_BASE}/app/installations/{installation_id}/access_tokens"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.post(url, headers=headers)
             if resp.status_code != 201:
                 logger.error(f"Failed to create installation token for {installation_id}: {resp.status_code} {resp.text}")
@@ -114,7 +131,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/installation/repositories"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to list installation repositories: {resp.text}", status_code=resp.status_code)
@@ -125,7 +142,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch repo {owner}/{repo}: {resp.text}", status_code=resp.status_code)
@@ -136,7 +153,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls?state={state}&per_page=100"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch pull requests for {owner}/{repo}: {resp.text}", status_code=resp.status_code)
@@ -147,7 +164,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch PR #{pr_number}: {resp.text}", status_code=resp.status_code)
@@ -158,7 +175,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/files?per_page=100"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch files for PR #{pr_number}: {resp.text}", status_code=resp.status_code)
@@ -169,7 +186,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id, custom_accept="application/vnd.github.v3.diff")
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch diff for PR #{pr_number}: {resp.text}", status_code=resp.status_code)
@@ -180,7 +197,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/commits/{commit_sha}"
 
-        async with httpx.AsyncClient() as client:
+        async with get_ssrf_safe_client() as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(f"Failed to fetch commit {commit_sha}: {resp.text}", status_code=resp.status_code)
@@ -219,7 +236,7 @@ class GitHubService:
 
         for attempt in range(1, max_retries + 1):
             try:
-                async with httpx.AsyncClient(timeout=30.0) as client:
+                async with get_ssrf_safe_client(timeout=30.0) as client:
                     resp = await client.post(url, headers=headers, json=payload)
 
                     # Handle GitHub Rate Limit
@@ -281,7 +298,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         items: List[Dict[str, Any]] = []
         next_url: Optional[str] = url
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             for _ in range(max_pages):
                 if not next_url:
                     break
@@ -292,7 +309,7 @@ class GitHubService:
                 if not isinstance(page, list):
                     raise RevoraException(f"{error_message}: unexpected response", status_code=502)
                 items.extend(page)
-                next_url = resp.links.get("next", {}).get("url")
+                next_url = _next_page_url(resp)
             if next_url:
                 raise RevoraException(f"{error_message}: more than {max_pages} pages", status_code=502)
         return items
@@ -347,7 +364,7 @@ class GitHubService:
         files: List[Dict[str, Any]] = []
         status: Optional[str] = None
         next_url: Optional[str] = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/compare/{base_sha}...{head_sha}?per_page=100"
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with get_ssrf_safe_client(timeout=30.0) as client:
             for _ in range(MAX_LIST_PAGES):
                 if not next_url:
                     break
@@ -364,7 +381,7 @@ class GitHubService:
                             "status": f.get("status"),
                         }
                     )
-                next_url = resp.links.get("next", {}).get("url")
+                next_url = _next_page_url(resp)
             if next_url:
                 raise RevoraException("Commit comparison has too many pages", status_code=502)
         return {"status": status, "files": files}
@@ -381,7 +398,7 @@ class GitHubService:
         """Reply in the thread of an inline review comment."""
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/comments/{comment_id}/replies"
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.post(url, headers=headers, json={"body": body})
             if resp.status_code not in (200, 201):
                 raise RevoraException(
@@ -392,7 +409,7 @@ class GitHubService:
     async def graphql(self, installation_id: int, query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
         """Run a GitHub GraphQL query with the installation token. Raises on HTTP or GraphQL errors."""
         headers = await self._get_auth_headers(installation_id, custom_accept="application/vnd.github+json")
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.post(
                 f"{GITHUB_API_BASE}/graphql", headers=headers, json={"query": query, "variables": variables}
             )
@@ -447,7 +464,7 @@ class GitHubService:
         headers = await self._get_auth_headers(installation_id)
         url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/reviews?per_page=100"
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.get(url, headers=headers)
             if resp.status_code != 200:
                 raise RevoraException(
@@ -480,7 +497,7 @@ class GitHubService:
             "side": side,
         }
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
             if resp.status_code not in (200, 201):
                 raise RevoraException(
@@ -513,7 +530,7 @@ class GitHubService:
         if output:
             payload["output"] = output
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
             if resp.status_code not in (200, 201):
                 logger.warning(f"Failed to create check run {name} on {owner}/{repo}: {resp.status_code} {resp.text}")
@@ -540,7 +557,7 @@ class GitHubService:
         if output:
             payload["output"] = output
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.patch(url, headers=headers, json=payload)
             if resp.status_code not in (200, 201):
                 logger.warning(f"Failed to update check run {check_run_id} on {owner}/{repo}: {resp.status_code} {resp.text}")
@@ -569,7 +586,7 @@ class GitHubService:
         if target_url:
             payload["target_url"] = target_url
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with get_ssrf_safe_client(timeout=20.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
             if resp.status_code not in (200, 201):
                 logger.warning(f"Failed to post commit status on {commit_sha}: {resp.status_code} {resp.text}")
