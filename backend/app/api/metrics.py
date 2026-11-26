@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.services import queue_metrics
+from app.services import ai_metrics, queue_metrics
 
 router = APIRouter(include_in_schema=False)
 
@@ -19,7 +19,7 @@ async def metrics(
     authorization: Optional[str] = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> PlainTextResponse:
-    """Queue depth and job duration metrics.
+    """Queue depth, job duration and AI provider call/cost/latency/budget metrics.
 
     Protected by ``METRICS_TOKEN`` (bearer). In hosted environments the endpoint is disabled (404) until a
     token is configured, so queue internals are never exposed unauthenticated.
@@ -37,4 +37,5 @@ async def metrics(
                 headers={"WWW-Authenticate": "Bearer"},
             )
     body = queue_metrics.render(await queue_metrics.collect(db))
+    body += ai_metrics.render(await ai_metrics.collect(db))
     return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")
