@@ -214,6 +214,15 @@ describe('AI usage UI (Issue #117)', () => {
     expect(container.textContent).toContain('Approaching budget')
   })
 
+  it('shows the error state for an unexpected payload instead of crashing', async () => {
+    vi.spyOn(aiUsageApi, 'getSummary').mockResolvedValue({ items: [] } as unknown as AIUsageSummary)
+    vi.spyOn(aiUsageApi, 'getTopReviews').mockResolvedValue(reviews)
+    vi.spyOn(aiUsageApi, 'getModels').mockResolvedValue(models)
+    vi.spyOn(aiUsageApi, 'getBudget').mockResolvedValue(budget)
+    await renderPage()
+    expect(container.textContent).toContain('AI usage unavailable')
+  })
+
   describe('budget card', () => {
     const renderCard = async () => {
       act(() => {
@@ -319,6 +328,13 @@ describe('AI usage UI (Issue #117)', () => {
 
     it('renders nothing when the review made no AI calls', async () => {
       vi.spyOn(aiUsageApi, 'getReviewUsage').mockResolvedValue({ ...usage, calls: [] })
+      act(() => root.render(<ReviewAIUsage reviewId="rev-1" />))
+      await flush()
+      expect(container.innerHTML).toBe('')
+    })
+
+    it('renders nothing instead of crashing on an unexpected payload', async () => {
+      vi.spyOn(aiUsageApi, 'getReviewUsage').mockResolvedValue({ items: [], total: 0 } as unknown as ReviewAIUsageData)
       act(() => root.render(<ReviewAIUsage reviewId="rev-1" />))
       await flush()
       expect(container.innerHTML).toBe('')

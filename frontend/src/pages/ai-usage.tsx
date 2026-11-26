@@ -70,6 +70,9 @@ export const AIUsagePage: React.FC = () => {
         aiUsageApi.getBudget(),
       ])
       if (id !== requestId.current) return // a newer window was selected meanwhile
+      if (!summary?.totals || !Array.isArray(reviews) || !Array.isArray(models?.models) || !budget?.level) {
+        throw new Error('Unexpected AI usage response')
+      }
       setData({ summary, reviews, models: models.models, budget })
     } catch (err) {
       if (id !== requestId.current) return

@@ -32,7 +32,9 @@ export const ReviewAIUsage: React.FC<{ reviewId: string }> = ({ reviewId }) => {
   const load = useCallback(async () => {
     setState('loading')
     try {
-      setUsage(await aiUsageApi.getReviewUsage(reviewId))
+      const result = await aiUsageApi.getReviewUsage(reviewId)
+      // An unexpected payload must not crash the PR page; treat it as "no AI usage".
+      setUsage(result && Array.isArray(result.calls) && result.totals ? result : null)
       setState('loaded')
     } catch {
       setState('error')
