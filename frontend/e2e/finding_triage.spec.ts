@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('Flow 4: Finding Triage & AI Fix Proposal', () => {
   test.beforeEach(async ({ page }) => {

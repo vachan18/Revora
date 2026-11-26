@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('Flow 2: Repository Management Workspace', () => {
   test.beforeEach(async ({ page }) => {
