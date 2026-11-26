@@ -12,7 +12,7 @@ from app.core.logging import scrub_sensitive_data
 from app.review_engine.failover import FailoverProviderRouter
 from app.review_engine.providers.anthropic_provider import AnthropicProvider
 from app.review_engine.providers.base import BaseAIProvider, ProviderCompletion, coerce_token_count
-from app.review_engine.providers.gemini_provider import GeminiProvider
+from app.review_engine.providers.gemini_provider import GeminiProvider, gemini_model_url
 from app.review_engine.providers.groq_provider import GroqProvider
 from app.review_engine.providers.mock_provider import MockAIProvider
 from app.review_engine.providers.ollama_provider import OllamaProvider
@@ -139,6 +139,32 @@ async def test_mock_generate_reports_deterministic_usage_and_honours_complete_ov
     assert completion.text == "x" * 40
     assert completion.input_tokens == 110
     assert completion.output_tokens == 10
+
+
+@pytest.mark.parametrize("model", ["gemini-2.5-pro", "gemini-1.5-flash-002", "gemini_exp.1"])
+def test_gemini_model_url_accepts_real_model_ids(model):
+    assert gemini_model_url(model) == f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def test_gemini_model_url_rejects_empty_model():
+    with pytest.raises(RevoraException):
+        gemini_model_url("")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "model",
+    ["../../v1/files", "gemini/../x", "x?alt=sse", "x#frag", "x%2F..", "gemini pro", "x:streamGenerateContent/y",
+     ".hidden", "a" * 101, "gemini\nevil"],
+)  # fmt: skip
+async def test_gemini_rejects_model_names_that_could_change_the_request_path(model):
+    """CodeQL py/partial-ssrf: the model id is a URL path segment and must not alter the endpoint."""
+    provider = GeminiProvider(model_name=model, api_key="k")
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as post:
+        with pytest.raises(RevoraException) as exc:
+            await provider.generate("hi", json_mode=False)
+    assert exc.value.status_code == 400
+    post.assert_not_called()
 
 
 @pytest.mark.asyncio

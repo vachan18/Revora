@@ -295,3 +295,22 @@ async def test_budget_is_admin_only(client: AsyncClient, org, role):
     assert (await client.get("/api/v1/ai-usage/budget", headers=_headers(role))).status_code == 403
     resp = await client.put("/api/v1/ai-usage/budget", json={"monthly_budget_usd": 1}, headers=_headers(role))
     assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_budget_logs_cannot_be_forged_through_the_organization_id(db_session, org, caplog, monkeypatch):
+    """CodeQL py/log-injection: CR/LF in an organization id must not start a new log entry."""
+    import logging
+
+    forged = ORG + "\nFAKE ai_budget_threshold_crossed organization_id=victim"
+
+    async def boom(self, organization_id, now=None):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(AIBudgetService, "check_and_alert", boom)
+    from app.services.ai_budget_service import check_budgets_after_persist
+
+    with caplog.at_level(logging.ERROR, logger="revora"):
+        await check_budgets_after_persist(db_session, {forged})
+    record = next(r for r in caplog.records if "ai_budget_check_failed" in r.getMessage())
+    assert "\n" not in record.getMessage()

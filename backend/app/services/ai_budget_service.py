@@ -23,6 +23,7 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
+from app.core.sanitizer import sanitize_log_value
 from app.models.ai_call_event import AICallEvent
 from app.models.notification import Notification
 from app.models.organization_ai_budget import OrganizationAIBudget
@@ -171,7 +172,7 @@ class AIBudgetService:
         logger.warning(
             "ai_budget_threshold_crossed organization_id=%s level=%s utilization_pct=%.1f threshold_pct=%s "
             "unpriced_calls=%s recipients=%s",
-            organization_id,
+            sanitize_log_value(organization_id),
             status.level,
             status.utilization_pct or 0.0,
             threshold,
@@ -230,6 +231,10 @@ async def check_budgets_after_persist(session: AsyncSession, organization_ids: s
         try:
             await AIBudgetService(session).check_and_alert(organization_id)
         except Exception as exc:
-            logger.error("ai_budget_check_failed organization_id=%s error_type=%s", organization_id, type(exc).__name__)
+            logger.error(
+                "ai_budget_check_failed organization_id=%s error_type=%s",
+                sanitize_log_value(organization_id),
+                type(exc).__name__,
+            )
             with contextlib.suppress(Exception):
                 await session.rollback()

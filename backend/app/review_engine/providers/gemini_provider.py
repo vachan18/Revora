@@ -1,6 +1,8 @@
 """Google Gemini API Provider for REVORA Review Engine."""
 
+import re
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -14,6 +16,18 @@ from app.review_engine.providers.base import (
 )
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+# Gemini model ids are short tokens such as "gemini-2.5-pro" or "gemini-1.5-flash-002". The id
+# becomes a URL path segment, so anything else (slashes, "..", "?", "#", "%", whitespace) is
+# rejected rather than allowed to change which endpoint on the API host is called.
+_MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+
+
+def gemini_model_url(model_name: str) -> str:
+    """Build the generateContent URL for a validated model id."""
+    if not _MODEL_NAME_RE.fullmatch(model_name or "") or ".." in model_name:
+        raise RevoraException("Invalid Gemini model name.", status_code=400)
+    return f"{GEMINI_BASE_URL}/{quote(model_name, safe='')}:generateContent"
 
 
 class GeminiProvider(BaseAIProvider):
@@ -53,7 +67,7 @@ class GeminiProvider(BaseAIProvider):
 
         # The key travels in a header, never the URL, so it cannot leak through
         # httpx exception messages or access logs that record request URLs.
-        url = f"{GEMINI_BASE_URL}/{self.model_name}:generateContent"
+        url = gemini_model_url(self.model_name)
         headers = {"x-goog-api-key": self.api_key}
 
         contents = [{"role": "user", "parts": [{"text": prompt}]}]
