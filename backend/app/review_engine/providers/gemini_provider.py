@@ -4,10 +4,9 @@ import re
 import string
 from typing import Optional
 
-import httpx
-
 from app.core.config import settings
 from app.core.exceptions import RevoraException
+from app.core.network import get_ssrf_safe_client
 from app.review_engine.providers.base import (
     BaseAIProvider,
     ProviderCompletion,
@@ -90,7 +89,7 @@ class GeminiProvider(BaseAIProvider):
         if json_mode:
             body["generationConfig"]["responseMimeType"] = "application/json"
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with get_ssrf_safe_client(timeout=60.0) as client:
             resp = await client.post(url, headers=headers, json=body)
             if resp.status_code != 200:
                 raise_provider_http_error("Gemini", resp)

@@ -142,7 +142,7 @@ async def test_full_github_oauth_handoff_and_exchange_flow(client: AsyncClient, 
         json={"login": "octocat", "name": "Mona Lisa Octocat", "email": "octocat@github.com"},
     )
 
-    with patch("app.api.v1.auth.httpx.AsyncClient") as mock_client_cls:
+    with patch("app.api.v1.auth.get_ssrf_safe_client") as mock_client_cls:
         mock_instance = AsyncMock()
         mock_client_cls.return_value.__aenter__.return_value = mock_instance
         mock_instance.post.return_value = mock_token_resp

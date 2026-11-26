@@ -6,6 +6,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.exceptions import RevoraException
+from app.core.network import get_ssrf_safe_client
 from app.review_engine.providers.base import (
     BaseAIProvider,
     ProviderCompletion,
@@ -69,7 +70,7 @@ class OllamaProvider(BaseAIProvider):
             body["format"] = "json"
 
         url = f"{self.base_url}/api/chat"
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with get_ssrf_safe_client(timeout=120.0, allow_loopback=not settings.is_hosted) as client:
             try:
                 resp = await client.post(url, json=body)
             except httpx.RequestError as exc:
@@ -95,7 +96,7 @@ class OllamaProvider(BaseAIProvider):
     async def check_health(self) -> bool:
         url = f"{self.base_url}/api/tags"
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
+            async with get_ssrf_safe_client(timeout=5.0, allow_loopback=not settings.is_hosted) as client:
                 resp = await client.get(url)
                 return resp.status_code == 200
         except Exception:
