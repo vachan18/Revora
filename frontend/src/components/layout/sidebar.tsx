@@ -7,6 +7,7 @@ import {
   Shield,
   BarChart3,
   Cpu,
+  Gauge,
   History,
   Settings,
   ChevronLeft,
@@ -55,6 +56,7 @@ export const Sidebar: React.FC = () => {
     },
     { label: 'Analytics', to: '/analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { label: 'Review History', to: '/reviews', icon: <History className="w-4 h-4" /> },
+    { label: 'AI Usage', to: '/ai-usage', icon: <Gauge className="w-4 h-4" />, roles: ['admin'] },
     { label: 'AI Settings', to: '/settings/ai', icon: <Cpu className="w-4 h-4" />, roles: ['admin'] },
     { label: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4" />, end: true, roles: ['admin', 'member'] },
   ]

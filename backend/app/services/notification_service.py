@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.notification_stream_manager import notification_stream_manager
-from app.core.sanitizer import sanitize_notification_text
+from app.core.sanitizer import sanitize_log_value, sanitize_notification_text
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
 from app.schemas.notification import NotificationPreferenceUpdate
@@ -163,7 +163,11 @@ class NotificationService:
             )
             existing = (await self.db.execute(stmt)).scalars().first()
             if existing:
-                logger.debug("Idempotent notification hit for user %s, key %s", recipient_user_id, idempotency_key)
+                logger.debug(
+                    "Idempotent notification hit for user %s, key %s",
+                    sanitize_log_value(recipient_user_id),
+                    sanitize_log_value(idempotency_key),
+                )
                 return existing
 
         # 2. Persist notification entity
@@ -229,7 +233,11 @@ class NotificationService:
             )
             existing = (await self.db.execute(stmt)).scalars().first()
             if existing:
-                logger.debug("Idempotent notification hit for user %s, key %s", recipient_user_id, idempotency_key)
+                logger.debug(
+                    "Idempotent notification hit for user %s, key %s",
+                    sanitize_log_value(recipient_user_id),
+                    sanitize_log_value(idempotency_key),
+                )
                 return existing
 
         # 2. Check user preferences

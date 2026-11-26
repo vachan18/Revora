@@ -306,6 +306,8 @@ class FindingReconciler:
             owasp_category=latest.owasp_category,
             finding_status=latest.finding_status,
             dismissal_reason=latest.dismissal_reason,
+            ai_provider=latest.ai_provider,
+            ai_model=latest.ai_model,
             github_comment_id=ident.github_comment_id,
             fingerprint=ident.fingerprint,
             anchor_hash=ident.anchor_hash,

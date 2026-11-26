@@ -6,8 +6,12 @@ import httpx
 
 from app.core.config import settings
 from app.core.exceptions import RevoraException
-from app.core.logging import logger
-from app.review_engine.providers.base import BaseAIProvider
+from app.review_engine.providers.base import (
+    BaseAIProvider,
+    ProviderCompletion,
+    coerce_token_count,
+    raise_provider_http_error,
+)
 
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
@@ -29,6 +33,21 @@ class OpenAIProvider(BaseAIProvider):
         json_mode: bool = True,
         temperature: float = 0.2,
     ) -> str:
+        completion = await self.generate(
+            prompt,
+            system_prompt=system_prompt,
+            json_mode=json_mode,
+            temperature=temperature,
+        )
+        return completion.text
+
+    async def generate(
+        self,
+        prompt: str,
+        system_prompt: str = "",
+        json_mode: bool = True,
+        temperature: float = 0.2,
+    ) -> ProviderCompletion:
         if not self.api_key:
             raise RevoraException("OPENAI_API_KEY is not configured.", status_code=500)
 
@@ -54,23 +73,32 @@ class OpenAIProvider(BaseAIProvider):
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(OPENAI_CHAT_URL, headers=headers, json=body)
             if resp.status_code != 200:
-                logger.error(f"OpenAI API error ({resp.status_code}): {resp.text}")
-                raise RevoraException(f"OpenAI API returned error: {resp.text}", status_code=resp.status_code)
+                raise_provider_http_error("OpenAI", resp)
 
             data = resp.json()
             try:
                 choices = data.get("choices", [])
                 if not choices:
                     raise RevoraException("OpenAI returned no completion choices.")
-                return choices[0]["message"]["content"]
+                usage = data.get("usage") or {}
+                return ProviderCompletion(
+                    text=choices[0]["message"]["content"],
+                    input_tokens=coerce_token_count(usage.get("prompt_tokens")),
+                    output_tokens=coerce_token_count(usage.get("completion_tokens")),
+                    finish_reason=choices[0].get("finish_reason"),
+                )
             except (KeyError, IndexError) as err:
-                raise RevoraException(f"Malformed OpenAI API response: {err}") from err
+                raise RevoraException(f"Malformed OpenAI API response: {type(err).__name__}") from err
 
     async def check_health(self) -> bool:
         if not self.api_key:
             return False
         try:
-            res = await self.complete("Say 'healthy'", json_mode=False)
+            # Imported lazily: telemetry imports the provider package. Health checks are paid
+            # calls, so they are recorded like any other.
+            from app.review_engine.telemetry import instrumented_generate
+
+            res = await instrumented_generate(self, "Say 'healthy'", json_mode=False)
             return bool(res)
         except Exception:
             return False

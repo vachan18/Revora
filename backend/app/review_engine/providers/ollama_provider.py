@@ -6,8 +6,12 @@ import httpx
 
 from app.core.config import settings
 from app.core.exceptions import RevoraException
-from app.core.logging import logger
-from app.review_engine.providers.base import BaseAIProvider
+from app.review_engine.providers.base import (
+    BaseAIProvider,
+    ProviderCompletion,
+    coerce_token_count,
+    raise_provider_http_error,
+)
 
 
 class OllamaProvider(BaseAIProvider):
@@ -32,6 +36,21 @@ class OllamaProvider(BaseAIProvider):
         json_mode: bool = True,
         temperature: float = 0.2,
     ) -> str:
+        completion = await self.generate(
+            prompt,
+            system_prompt=system_prompt,
+            json_mode=json_mode,
+            temperature=temperature,
+        )
+        return completion.text
+
+    async def generate(
+        self,
+        prompt: str,
+        system_prompt: str = "",
+        json_mode: bool = True,
+        temperature: float = 0.2,
+    ) -> ProviderCompletion:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
@@ -54,18 +73,24 @@ class OllamaProvider(BaseAIProvider):
             try:
                 resp = await client.post(url, json=body)
             except httpx.RequestError as exc:
-                raise RevoraException(f"Failed to connect to Ollama at {self.base_url}: {exc}", status_code=503) from exc
+                raise RevoraException(
+                    f"Failed to connect to Ollama ({type(exc).__name__})", status_code=503
+                ) from exc
 
             if resp.status_code != 200:
-                logger.error(f"Ollama API error ({resp.status_code}): {resp.text}")
-                raise RevoraException(f"Ollama returned error: {resp.text}", status_code=resp.status_code)
+                raise_provider_http_error("Ollama", resp)
 
             data = resp.json()
             message = data.get("message", {})
             content = message.get("content")
             if content is None:
                 raise RevoraException("Ollama response missing message content.")
-            return content
+            return ProviderCompletion(
+                text=content,
+                input_tokens=coerce_token_count(data.get("prompt_eval_count")),
+                output_tokens=coerce_token_count(data.get("eval_count")),
+                finish_reason=data.get("done_reason"),
+            )
 
     async def check_health(self) -> bool:
         url = f"{self.base_url}/api/tags"

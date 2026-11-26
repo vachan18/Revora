@@ -14,6 +14,7 @@ const PullRequestsPage = React.lazy(() => import('@/pages/pull-requests').then(m
 const PRDetailPage = React.lazy(() => import('@/pages/pr-detail').then(m => ({ default: m.PRDetailPage })))
 const SecurityPage = React.lazy(() => import('@/pages/security').then(m => ({ default: m.SecurityPage })))
 const AnalyticsPage = React.lazy(() => import('@/pages/analytics').then(m => ({ default: m.AnalyticsPage })))
+const AIUsagePage = React.lazy(() => import('@/pages/ai-usage').then(m => ({ default: m.AIUsagePage })))
 const AISettingsPage = React.lazy(() => import('@/pages/ai-settings').then(m => ({ default: m.AISettingsPage })))
 const ReviewsPage = React.lazy(() => import('@/pages/reviews').then(m => ({ default: m.ReviewsPage })))
 const NotificationsPage = React.lazy(() => import('@/pages/notifications').then(m => ({ default: m.NotificationsPage })))
@@ -89,13 +90,17 @@ export const router = createBrowserRouter([
               },
             ],
           },
-          // Role-restricted: Only Admins can access AI Provider settings & API keys
+          // Role-restricted: Only Admins can access AI Provider settings, API keys and AI spend
           {
             element: <ProtectedRoute allowedRoles={['admin']} />,
             children: [
               {
                 path: '/settings/ai',
                 element: withLazy(AISettingsPage),
+              },
+              {
+                path: '/ai-usage',
+                element: withLazy(AIUsagePage),
               },
             ],
           },

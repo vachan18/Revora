@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.api.v1.ai_usage import router as ai_usage_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.audit_logs import router as audit_logs_router
 from app.api.v1.auth import router as auth_router
@@ -33,6 +34,7 @@ api_v1_router.include_router(reviews_router)
 api_v1_router.include_router(findings_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(analytics_router)
+api_v1_router.include_router(ai_usage_router)
 api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(integrations_router)
 api_v1_router.include_router(fix_proposals_router)

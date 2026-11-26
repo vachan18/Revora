@@ -1,14 +1,29 @@
 """Multi-Provider Dynamic Failover and Circuit Breaker Engine (Issue #58)."""
 
 import time
+import uuid
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 
 from app.core.exceptions import RevoraException
-from app.core.logging import logger
+from app.core.logging import logger, scrub_sensitive_data
 from app.review_engine.providers.base import BaseAIProvider
 from app.review_engine.providers.factory import get_ai_provider
+from app.review_engine.telemetry import (
+    OUTCOME_SKIPPED_CIRCUIT_OPEN,
+    OUTCOME_SKIPPED_UNCONFIGURED,
+    failover_attempt,
+    record_skipped_provider,
+)
+
+# Error text from providers can contain request echoes or credentials; it is
+# scrubbed and bounded before it reaches logs, error trails, or 503 messages.
+_ERROR_TEXT_LIMIT = 200
+
+
+def _safe_error_text(exc: BaseException) -> str:
+    return scrub_sensitive_data(f"{type(exc).__name__}: {exc}")[:_ERROR_TEXT_LIMIT]
 
 
 class CircuitState(str, Enum):
@@ -92,7 +107,7 @@ class CircuitBreaker:
         metrics.consecutive_failures += 1
         metrics.last_failure_time = now
 
-        err_msg = f" ({error})" if error else ""
+        err_msg = f" ({_safe_error_text(error)})" if error else ""
         if metrics.state == CircuitState.HALF_OPEN:
             # Immediate trip back to OPEN
             metrics.state = CircuitState.OPEN
@@ -167,22 +182,34 @@ class FailoverProviderRouter:
 
         error_trail: Dict[str, str] = {}
         attempted_chain: List[str] = []
+        # Telemetry: one chain id per logical request; position 0 is the preferred provider.
+        chain_id = str(uuid.uuid4())
 
-        for provider_name in chain:
+        for position, provider_name in enumerate(chain):
             if not self.circuit_breaker.can_execute(provider_name):
                 logger.info(f"Skipping provider '{provider_name}' - circuit breaker is OPEN")
                 error_trail[provider_name] = "Circuit breaker OPEN"
+                registered = self._providers_map.get(provider_name)
+                record_skipped_provider(
+                    provider_name,
+                    registered.model_name if registered else None,
+                    OUTCOME_SKIPPED_CIRCUIT_OPEN,
+                    chain_id,
+                    position,
+                )
                 continue
 
             provider = self.get_provider(provider_name)
             if not provider:
                 error_trail[provider_name] = "Provider not configured"
+                record_skipped_provider(provider_name, None, OUTCOME_SKIPPED_UNCONFIGURED, chain_id, position)
                 continue
 
             attempted_chain.append(provider_name)
 
             try:
-                result = await operation(provider)
+                with failover_attempt(chain_id, position, is_fallback=position > 0):
+                    result = await operation(provider)
                 self.circuit_breaker.record_success(provider_name)
 
                 duration_ms = int((time.perf_counter() - start_time) * 1000)
@@ -204,7 +231,7 @@ class FailoverProviderRouter:
                     error_trail=error_trail,
                 )
             except Exception as exc:
-                err_str = str(exc)
+                err_str = _safe_error_text(exc)
                 logger.warning(f"Provider '{provider_name}' call failed: {err_str}")
                 error_trail[provider_name] = err_str
                 self.circuit_breaker.record_failure(provider_name, exc)
@@ -215,7 +242,8 @@ class FailoverProviderRouter:
             if mock_prov:
                 logger.warning("All primary/secondary AI providers failed. Falling back to MockAIProvider.")
                 try:
-                    result = await operation(mock_prov)
+                    with failover_attempt(chain_id, len(chain), is_fallback=True):
+                        result = await operation(mock_prov)
                     duration_ms = int((time.perf_counter() - start_time) * 1000)
                     return FailoverExecutionResult(
                         response=result,
@@ -227,7 +255,7 @@ class FailoverProviderRouter:
                         error_trail=error_trail,
                     )
                 except Exception as m_exc:
-                    error_trail["mock"] = str(m_exc)
+                    error_trail["mock"] = _safe_error_text(m_exc)
 
         duration_ms = int((time.perf_counter() - start_time) * 1000)
         raise RevoraException(

@@ -33,10 +33,13 @@ from app.review_engine.schemas import (
     Severity,
     ValidationStatus,
 )
+from app.review_engine.telemetry import OP_ANALYZE_DIFF, ai_call_scope, persist_ai_calls
+from app.schemas.ai_usage import ReviewAIUsage
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingIdentityRead
 from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
+from app.services.ai_usage_service import AIUsageService
 from app.services.review_job_runner import status_detail
 from app.services.review_service import ReviewService
 
@@ -68,13 +71,23 @@ async def analyze_diff(
     await _authorize_diff_scope(payload, current_session, db)
     provider = get_ai_provider(provider_name=payload.provider, model_name=payload.model_name)
     pipeline = ReviewPipeline(provider=provider)
-    result = await pipeline.run(
-        diff_text=payload.diff_text,
-        commit_sha=payload.commit_sha or "HEAD",
-        repository_id=payload.repository_id,
-        pull_request_id=payload.pull_request_id,
-        db=db if (payload.repository_id and payload.pull_request_id) else None,
-    )
+    ai_calls = None
+    try:
+        async with ai_call_scope(
+            OP_ANALYZE_DIFF,
+            organization_id=current_session.organization_id,
+            repository_id=payload.repository_id,
+        ) as ai_calls:
+            result = await pipeline.run(
+                diff_text=payload.diff_text,
+                commit_sha=payload.commit_sha or "HEAD",
+                repository_id=payload.repository_id,
+                pull_request_id=payload.pull_request_id,
+                db=db if (payload.repository_id and payload.pull_request_id) else None,
+            )
+    finally:
+        # The pipeline commits (or rolls back) its own writes, so this commit carries only telemetry.
+        await persist_ai_calls(db, ai_calls)
     return result
 
 
@@ -283,6 +296,18 @@ async def get_review_resolved_findings(
         )
     ).scalars()
     return [FindingIdentityRead.model_validate(r) for r in rows]
+
+
+@router.get("/{review_id}/ai-usage", response_model=ReviewAIUsage, status_code=status.HTTP_200_OK)
+async def get_review_ai_usage(
+    review_id: str,
+    current_session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewAIUsage:
+    """AI calls made for this review: provider, model, tokens, estimated cost, latency, outcome (Issue #117)."""
+    review = await ReviewService(db).get_by_id(review_id)
+    repo = await verify_repository_access(review.repository_id, current_session, db)
+    return await AIUsageService(db).review_usage(review.id, repo.organization_id)
 
 
 @router.get("/{review_id}/engine-result", response_model=ReviewEngineResult, status_code=status.HTTP_200_OK)

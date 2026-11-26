@@ -178,7 +178,15 @@ class SettingsService:
                 model_name=provider.model_name,
                 api_key=provider.encrypted_api_key,
             )
-            is_healthy = await p.check_health()
+            from app.review_engine.telemetry import OP_HEALTH_CHECK, ai_call_scope, persist_ai_calls
+
+            ai_calls = None
+            try:
+                async with ai_call_scope(OP_HEALTH_CHECK, organization_id=provider.organization_id) as ai_calls:
+                    is_healthy = await p.check_health()
+            finally:
+                # Health checks are paid provider calls; record them before any notification work.
+                await persist_ai_calls(self.session, ai_calls)
             msg = (
                 f"{provider.provider_name.capitalize()} connection verified successfully."
                 if is_healthy

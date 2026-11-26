@@ -45,6 +45,10 @@ REVORA defines Prometheus-compatible Service Level Indicators (SLIs) and Service
 | `RevoraReviewEngineQueueStall` | `revora_review_queue_depth` > 50 for > 10m, or `revora_review_queue_oldest_age_seconds` > 600 | **Warning (P1)** | Check that `beat` and workers are running; scale up Celery workers. Metrics: see [Durable Review Jobs](durable-review-jobs.md). |
 | `RevoraReviewJobDeadLetter` | `revora_review_jobs{status="dead_letter"}` increasing | **Warning (P1)** | Read `error_code` from `GET /api/v1/reviews/jobs/{id}/status` and follow the runbook. |
 | `RevoraReviewJobStale` | `revora_review_jobs_stale_processing` > 0 for 5m | **Warning (P1)** | A worker died mid-job or beat is down; the sweeper requeues expired leases. |
+| `RevoraAIBudgetCritical` | `revora_ai_budget_orgs{level="critical"}` > 0 for 15m | **Warning (P2)** | Org(s) over their monthly AI budget. Admins are already notified in-app; budgets never block reviews. See [AI Observability](ai-observability.md). |
+| `RevoraAIHighErrorRate` | AI call error rate per provider > 10% (24h, ≥ 20 calls) for 30m | **Warning (P1)** | Check provider status, credentials (`error_category="auth"`) and rate limits on `/ai-usage`. |
+| `RevoraAIHighFallbackRate` | `revora_ai_fallback_calls_24h` > 25% of successful AI calls for 30m | **Warning (P2)** | Primary provider is failing or circuit-open; reviews are being served by fallbacks. |
+| `RevoraAILatencyP95High` | p95 of `revora_ai_call_latency_seconds` > 30s for 30m | **Warning (P2)** | Slow provider/model; consider switching the default or failover order. |
 | `RevoraRateLimitSpike` | 429 response rate > 10% of total traffic | **Warning (P2)** | Inspect potential brute-force or webhook replay storms. |
 | `RevoraMemoryExhaustion` | Worker memory usage > 85% for 5m | **Warning (P1)** | Restart or scale out worker pods. |
 

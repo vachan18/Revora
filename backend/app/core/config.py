@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     GROQ_MODEL_NAME: str = "llama-3.3-70b-versatile"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL_NAME: str = "llama3"
+    # Optional JSON overriding/extending built-in model prices (USD per million tokens), e.g.
+    # {"anthropic": {"claude-opus-5-5": {"input": 4, "output": 20}}}. See docs/operations/ai-observability.md.
+    AI_MODEL_PRICING_JSON: Optional[str] = None
 
     # Pagination Defaults
     DEFAULT_PAGE_SIZE: int = 20
@@ -202,6 +205,17 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name} must be at least 1.")
         if self.NOTIFICATION_ARCHIVE_PRUNE_DAYS < self.NOTIFICATION_RETENTION_DAYS:
             raise ValueError("NOTIFICATION_ARCHIVE_PRUNE_DAYS must not be less than NOTIFICATION_RETENTION_DAYS.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_ai_model_pricing(self) -> "Settings":
+        # Fail fast on a malformed price override rather than silently mis-costing every call.
+        from app.core.ai_pricing import PricingConfigError, parse_pricing_overrides
+
+        try:
+            parse_pricing_overrides(self.AI_MODEL_PRICING_JSON)
+        except PricingConfigError as exc:
+            raise ValueError(str(exc)) from exc
         return self
 
     @model_validator(mode="after")

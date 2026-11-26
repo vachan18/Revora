@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Dialog } from '@/components/ui/dialog'
+import { AIBudgetCard } from '@/components/shared/ai-budget-card'
 import { settingsApi } from '@/services/api'
 import type { AIProvider } from '@/types'
 
@@ -289,6 +290,8 @@ export const AISettingsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <AIBudgetCard />
 
       {/* Security & Privacy notice */}
       <div className="flex items-center gap-3 text-xs text-ink-secondary p-4 rounded-[9px] border border-violet/20 bg-violet-soft/50 shadow-xs">

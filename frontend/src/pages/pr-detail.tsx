@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/error-state'
 import { DiffViewer } from '@/components/shared/diff-viewer'
 import { ReviewLifecycleSummary } from '@/components/shared/review-lifecycle-summary'
+import { ReviewAIUsage } from '@/components/shared/review-ai-usage'
 import { formatRelativeTime } from '@/lib/utils'
 import { pullRequestApi, reviewApi, findingApi } from '@/services/api'
 import { useReviewStream } from '@/hooks/useReviewStream'
@@ -434,6 +435,8 @@ export const PRDetailPage: React.FC = () => {
           onRetryResolved={loadResolvedFindings}
         />
       )}
+
+      {!isStreaming && latestReview && <ReviewAIUsage key={latestReview.id} reviewId={latestReview.id} />}
 
       {/* Main Diff / Findings Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">

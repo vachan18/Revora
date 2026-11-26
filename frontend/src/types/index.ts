@@ -379,6 +379,148 @@ export interface WebhookEvent {
   created_at: string
 }
 
+// ─── AI Usage, Cost, Latency & Quality (Issue #117) ────────────────────────
+// Costs are USD estimates from list prices. `cost_usd: null` means nothing in the
+// group could be priced (never shown as $0); `unpriced_calls` counts what is missing.
+
+export interface AIUsageTotals {
+  calls: number
+  successful_calls: number
+  failed_calls: number
+  skipped_calls: number
+  cache_hits: number
+  fallback_calls: number
+  unpriced_calls: number
+  input_tokens: number
+  output_tokens: number
+  cost_usd: number | null
+  error_rate: number | null
+  fallback_rate: number | null
+  avg_latency_ms: number | null
+  p50_latency_ms: number | null
+  p95_latency_ms: number | null
+}
+
+export interface AIModelUsage {
+  provider: string
+  model: string
+  calls: number
+  failed_calls: number
+  fallback_calls: number
+  unpriced_calls: number
+  input_tokens: number
+  output_tokens: number
+  cost_usd: number | null
+  error_rate: number | null
+  p95_latency_ms: number | null
+}
+
+export interface AIUsageSummary {
+  window_days: number
+  window_start: string
+  window_end: string
+  totals: AIUsageTotals
+  by_model: AIModelUsage[]
+  by_operation: { operation: string; calls: number; cost_usd: number | null }[]
+  daily: { date: string; calls: number; cost_usd: number | null }[]
+}
+
+export interface AIReviewCost {
+  review_id: string
+  pull_request_id: string | null
+  pr_number: number | null
+  pr_title: string | null
+  repository_id: string | null
+  repository_name: string | null
+  first_call_at: string
+  calls: number
+  failed_calls: number
+  fallback_calls: number
+  unpriced_calls: number
+  cost_usd: number | null
+  total_latency_ms: number
+}
+
+export interface AIBenchmarkSummary {
+  run_id: string
+  created_at: string
+  dataset_version: string
+  mode: string
+  case_count: number
+  precision: number
+  recall: number
+  f1_score: number
+  false_positive_rate: number
+  passed_gates: boolean
+}
+
+export interface AIModelQuality {
+  provider: string
+  model: string
+  findings: number
+  confirmed_findings: number
+  dismissed_false_positives: number
+  false_positive_rate: number | null
+  accuracy: number | null
+  review_calls: number
+  reviews: number
+  cost_usd: number | null
+  avg_cost_per_review_usd: number | null
+  p95_latency_ms: number | null
+  benchmark: AIBenchmarkSummary | null
+}
+
+export interface AIModelQualityReport {
+  window_days: number
+  models: AIModelQuality[]
+}
+
+export interface AICallEvent {
+  id: string
+  created_at: string
+  operation: string
+  provider: string
+  model: string
+  outcome: 'success' | 'error' | 'skipped_circuit_open' | 'skipped_unconfigured' | 'cache_hit' | string
+  error_category: string | null
+  http_status: number | null
+  cache_status: string | null
+  is_fallback: boolean
+  failover_position: number | null
+  job_attempt: number | null
+  input_tokens: number | null
+  output_tokens: number | null
+  cost_usd: number | null
+  pricing_status: string
+  latency_ms: number
+}
+
+export interface ReviewAIUsage {
+  review_id: string
+  totals: AIUsageTotals
+  calls: AICallEvent[]
+  truncated: boolean
+}
+
+export type AIBudgetLevel = 'unconfigured' | 'disabled' | 'ok' | 'warning' | 'critical'
+
+export interface AIBudget {
+  monthly_budget_usd: number
+  warning_threshold_pct: number
+  critical_threshold_pct: number
+  enabled: boolean
+  updated_at?: string | null
+}
+
+export interface AIBudgetStatus {
+  budget: AIBudget | null
+  month_start: string
+  spend_usd: number
+  unpriced_calls: number
+  utilization_pct: number | null
+  level: AIBudgetLevel
+}
+
 export * from './toast'
 
 
