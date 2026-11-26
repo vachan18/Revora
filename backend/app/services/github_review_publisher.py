@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import RevoraException
 from app.core.logging import logger
+from app.core.sanitizer import sanitize_log_value
 from app.integrations.github import github_service
 from app.models.finding_identity import FindingIdentity
 from app.models.github_installation import GitHubInstallation
@@ -113,7 +114,7 @@ class GitHubReviewPublisher:
         if not await runner.cancel(self.session, job_id, worker_id, code="superseded"):
             await self.session.rollback()
             return {"status": "lease_lost", "job_id": job_id}
-        logger.info("review_job_superseded job_id=%s review_id=%s", job_id, review.id)
+        logger.info("review_job_superseded job_id=%s review_id=%s", sanitize_log_value(job_id), review.id)
         return {"status": "superseded", "job_id": job_id, "review_id": review.id}
 
     async def _register_providers(self, organization_id: Optional[str]) -> None:
@@ -600,7 +601,7 @@ class GitHubReviewPublisher:
                     select(ReviewJob.status).where(ReviewJob.id == job_id).execution_options(populate_existing=True)
                 )
             ).scalar_one()
-            logger.info("review_job_skipped job_id=%s job_status=%s", job_id, current)
+            logger.info("review_job_skipped job_id=%s job_status=%s", sanitize_log_value(job_id), current)
             return {"status": "skipped", "job_id": job_id, "job_status": current, "reason": "not_claimable"}
 
         job, pr, repo, review = (await self.session.execute(stmt)).first()
@@ -963,7 +964,7 @@ class GitHubReviewPublisher:
                 review.github_review_id = github_review_id
             if not await runner.complete(self.session, job_id, worker_id):
                 await self.session.rollback()
-                logger.warning("review_job_lease_lost job_id=%s", job_id)
+                logger.warning("review_job_lease_lost job_id=%s", sanitize_log_value(job_id))
                 return {"status": "lease_lost", "job_id": job_id}
 
             # 13. Dispatch Review Lifecycle & Security Finding Notifications
@@ -1010,7 +1011,7 @@ class GitHubReviewPublisher:
                     organization_id, repo_id, repo_full_name, pr_id, pr_number, review_id, job_id, failure.message
                 )
             elif outcome is None:
-                logger.warning("review_job_lease_lost job_id=%s during failure handling", job_id)
+                logger.warning("review_job_lease_lost job_id=%s during failure handling", sanitize_log_value(job_id))
             raise
 
     async def _finalize_failed_github_state(
