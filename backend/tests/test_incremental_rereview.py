@@ -4,7 +4,7 @@ Covers fixed, recurring, relocated (moved lines, renamed file, reworded AI title
 suppressed, and reopened findings; incremental vs. full scope (first review, force-push,
 compare failure); comment dedupe (one push never duplicates comments, legacy markers);
 GitHub thread resolution; retry idempotency via the reconciliation snapshot; superseded
-jobs; check-run conclusion over carried findings; the resolved-findings API; and migration 0008.
+jobs; check-run conclusion over carried findings; the resolved-findings API; and migration 0009.
 """
 
 import uuid
@@ -728,11 +728,11 @@ async def test_resolved_findings_api_enforces_tenant_isolation(client, db_sessio
 
 
 # --------------------------------------------------------------------------------------------
-# Migration 0008
+# Migration 0009
 # --------------------------------------------------------------------------------------------
 
 
-def test_migration_0008_round_trips(tmp_path, monkeypatch):
+def test_migration_0009_round_trips(tmp_path, monkeypatch):
     import sqlite3
 
     from alembic.config import Config
@@ -742,7 +742,7 @@ def test_migration_0008_round_trips(tmp_path, monkeypatch):
     db_file = tmp_path / "mig.db"
     monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{db_file.as_posix()}")
     cfg = Config("alembic.ini")
-    command.upgrade(cfg, "0007_durable_review_jobs")
+    command.upgrade(cfg, "0008_digest_last_sent_at")
     conn = sqlite3.connect(db_file)
     now = "2026-11-01 00:00:00"
     conn.execute(
@@ -764,7 +764,7 @@ def test_migration_0008_round_trips(tmp_path, monkeypatch):
     assert conn.execute("SELECT count(*) FROM finding_identities").fetchone() == (0,)
     conn.close()
 
-    command.downgrade(cfg, "0007_durable_review_jobs")
+    command.downgrade(cfg, "0008_digest_last_sent_at")
     conn = sqlite3.connect(db_file)
     assert "finding_identities" not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "review_scope" not in {r[1] for r in conn.execute("PRAGMA table_info(reviews)")}

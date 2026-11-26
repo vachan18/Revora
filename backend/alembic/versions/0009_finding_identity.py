@@ -1,4 +1,4 @@
-"""0008_finding_identity
+"""0009_finding_identity
 
 Adds PR-scoped finding identities so findings keep a stable identity across pushes,
 links review findings to them, and records incremental re-review scope and
@@ -7,8 +7,8 @@ new/recurring/resolved/reopened counts on reviews (Issue #115).
 All new columns are nullable or have server defaults, so existing rows remain valid.
 Identities are not backfilled: legacy pull requests bootstrap them on their next push.
 
-Revision ID: 0008_finding_identity
-Revises: 0007_durable_review_jobs
+Revision ID: 0009_finding_identity
+Revises: 0008_digest_last_sent_at
 Create Date: 2026-11-21 10:00:00.000000
 
 """
@@ -17,8 +17,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0008_finding_identity"
-down_revision: Union[str, None] = "0007_durable_review_jobs"
+revision: str = "0009_finding_identity"
+down_revision: Union[str, None] = "0008_digest_last_sent_at"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

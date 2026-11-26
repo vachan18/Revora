@@ -76,7 +76,7 @@ No new permissions are needed. Replying to review comments and `resolveReviewThr
 
 ## Rollout
 
-1. Apply migration `0008_finding_identity` (`alembic upgrade head`; `AUTO_MIGRATE=true` does this on API start).
+1. Apply migration `0009_finding_identity` (`alembic upgrade head`; `AUTO_MIGRATE=true` does this on API start).
    It only adds a table and nullable or defaulted columns.
 2. Deploy workers and the API. There are no new settings.
 
