@@ -124,6 +124,8 @@ export interface PullRequest {
   id: string
   github_id: number
   repository_id: string
+  /** Head commit the next review runs against (PullRequestRead.head_sha). */
+  head_sha?: string | null
   repository: Repository
   number: number
   title: string
@@ -177,6 +179,33 @@ export interface ReviewRun {
   recurring_findings_count?: number
   resolved_findings_count?: number
   reopened_findings_count?: number
+  // Newest durable job for this review (Issue #182). Absent from older API responses.
+  latest_job?: ReviewJobSummary | null
+}
+
+export type ReviewJobStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'dead_letter'
+
+/** Latest background job state for a review (ReviewRead.latest_job). */
+export interface ReviewJobSummary {
+  id: string
+  status: ReviewJobStatus
+  attempt_count: number
+  max_attempts: number
+  error_code: string | null
+  status_detail: string
+  dead_lettered_at: string | null
+  completed_at: string | null
+  created_at: string
+}
+
+/** POST /reviews/jobs/{job_id}/retry response. */
+export interface ReviewJobRetryResponse {
+  job_id: string
+  previous_job_id: string
+  review_id: string
+  status: ReviewJobStatus
+  status_detail: string
+  dispatched: boolean
 }
 
 /** A finding from an earlier push that a review found fixed (GET /reviews/{id}/resolved-findings). */
@@ -349,9 +378,11 @@ export interface FixProposal {
 }
 
 export interface ApiError {
-  detail: string
-  status_code: number
+  detail?: string
+  status_code?: number
   error_code?: string
+  /** Shape produced by the backend exception handlers: {"error": {code, message, details}}. */
+  error?: { code?: string; message?: string; details?: unknown }
 }
 
 // ─── Changed File (for PR diff viewer) ──────────────────────────────────────

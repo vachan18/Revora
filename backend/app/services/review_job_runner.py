@@ -121,7 +121,7 @@ def status_detail(job: ReviewJob, now: Optional[datetime] = None) -> str:
     if job.status == "completed":
         return "Completed."
     if job.status == "dead_letter":
-        return f"Dead-lettered after {job.attempt_count} attempts: {_MESSAGES.get(job.error_code or '', 'unknown error')} Re-trigger the review to retry."
+        return f"Dead-lettered after {job.attempt_count} attempts: {_MESSAGES.get(job.error_code or '', 'unknown error')} Retry the job to run it again."
     if job.status == "cancelled":
         return f"Cancelled: {_MESSAGES.get(job.error_code or '', 'no reason recorded')}"
     if job.status == "failed":

@@ -4,7 +4,7 @@ import asyncio
 import json
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +18,7 @@ from app.api.deps import (
     verify_repository_access,
 )
 from app.core.database import get_db
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import NotFoundError, PermissionDeniedError, ValidationError
 from app.core.security import Role
 from app.core.stream_ticket_manager import stream_ticket_manager
 from app.models.finding_identity import FindingIdentity
@@ -38,7 +38,13 @@ from app.schemas.ai_usage import ReviewAIUsage
 from app.schemas.auth import UserSession
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import FindingIdentityRead
-from app.schemas.review import AnalyzeDiffRequest, ReviewCreate, ReviewRead, StreamTicketResponse
+from app.schemas.review import (
+    AnalyzeDiffRequest,
+    ReviewCreate,
+    ReviewJobRetryResponse,
+    ReviewRead,
+    StreamTicketResponse,
+)
 from app.services.ai_usage_service import AIUsageService
 from app.services.review_job_runner import status_detail
 from app.services.review_service import ReviewService
@@ -185,7 +191,7 @@ async def _execute_inline(db: AsyncSession, job_id: str) -> dict:
     if result.get("status") == "skipped":
         raise ConflictError(
             f"Review job is '{result.get('job_status')}' and cannot be executed now. "
-            "Completed jobs are not re-run; dead-lettered or failed reviews must be re-triggered."
+            "Completed jobs are not re-run; dead-lettered or failed jobs must be retried via POST /reviews/jobs/{job_id}/retry."
         )
     return result
 
@@ -237,6 +243,71 @@ async def get_review_job_status(
         "started_at": job.started_at,
         "completed_at": job.completed_at,
     }
+
+
+@router.post(
+    "/jobs/{job_id}/retry",
+    response_model=ReviewJobRetryResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def retry_review_job(
+    job_id: str,
+    request: Request,
+    current_session: UserSession = Depends(require_role([Role.ADMIN, Role.MEMBER])),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewJobRetryResponse:
+    """Retry a failed or dead-lettered review job as a new job for the same review (Issue #182).
+
+    Already-published GitHub output is never re-posted: the new job reuses the review and its
+    publication ledger. Non-terminal jobs, outdated commits and jobs with a newer attempt get 409.
+    """
+    from app.models.review_job import ReviewJob
+    from app.services.audit_service import AuditService
+    from app.workers.dispatch import enqueue_review_job
+
+    if not current_session.organization_id:
+        raise PermissionDeniedError("Current user does not belong to any organization.")
+    job = await db.get(ReviewJob, job_id)
+    if not job:
+        raise NotFoundError("ReviewJob", job_id)
+    repo = await verify_repository_access(job.repository_id, current_session, db)
+
+    previous = {
+        "previous_job_id": job.id,
+        "previous_status": job.status,
+        "previous_error_code": job.error_code,
+        "previous_attempt_count": job.attempt_count,
+    }
+    new_job = await ReviewService(db).retry_job(job, triggered_by_user_id=current_session.user_id)
+    new_job_id, review_id = new_job.id, new_job.review_id
+    assert review_id is not None  # ensure_review_and_job always links the job to its review
+    dispatched = bool(await enqueue_review_job(db, new_job.id, new_job.repository_id, new_job.pull_request_id))
+
+    await AuditService(db).record_event(
+        action="REVIEW_JOB_RETRIED",
+        resource_type="review_job",
+        resource_id=new_job_id,
+        organization_id=repo.organization_id,
+        user_id=current_session.user_id,
+        details={
+            **previous,
+            "review_id": review_id,
+            "pull_request_id": new_job.pull_request_id,
+            "repository_id": new_job.repository_id,
+            "dispatched": dispatched,
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    await db.refresh(new_job)
+    return ReviewJobRetryResponse(
+        job_id=new_job_id,
+        previous_job_id=previous["previous_job_id"],
+        review_id=review_id,
+        status=new_job.status,
+        status_detail=status_detail(new_job),
+        dispatched=dispatched,
+    )
 
 
 @router.post("/pr/{pull_request_id}/publish", status_code=status.HTTP_200_OK)

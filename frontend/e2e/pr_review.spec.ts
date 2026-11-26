@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('Flow 3: Pull Request Review Workspace', () => {
   test.beforeEach(async ({ page }) => {
@@ -156,5 +156,100 @@ test.describe('Flow 3: Pull Request Review Workspace', () => {
     const badges = page.getByTestId('finding-lifecycle-badge')
     await expect(badges.filter({ hasText: 'New' }).first()).toBeVisible()
     await expect(badges.filter({ hasText: 'Recurring' }).first()).toBeVisible()
+  })
+
+  test('Member can retry a dead-lettered review job from the PR page (#182)', async ({ page }) => {
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    const now = new Date().toISOString()
+    let retried = false
+    const retryCalls: string[] = []
+
+    await page.route('**/api/v1/**', (route) => {
+      const url = route.request().url()
+      if (url.includes('/auth/me') || url.includes('/users/me')) return route.fallback()
+      return route.fulfill(json({ items: [], total: 0 }))
+    })
+    await page.route('**/api/v1/pull-requests/pr-9', (route) =>
+      route.fulfill(
+        json({
+          id: 'pr-9', pr_number: 9, repository_id: 'repo-1',
+          repository: { name: 'web', full_name: 'acme/web', owner_login: 'acme' },
+          title: 'Flaky publish', state: 'open', author_login: 'dev',
+          source_branch: 'feature/x', target_branch: 'main', created_at: now, updated_at: now,
+        })
+      )
+    )
+    await page.route('**/api/v1/reviews?**', (route) =>
+      route.fulfill(
+        json({
+          items: [
+            {
+              id: 'rev-9', status: retried ? 'pending' : 'failed', created_at: now, updated_at: now,
+              total_findings: 0, critical_findings: 0, high_findings: 0,
+              latest_job: retried
+                ? { id: 'job-new', status: 'queued', attempt_count: 0, max_attempts: 5, error_code: null,
+                    status_detail: 'Queued, waiting for a worker.', dead_lettered_at: null, completed_at: null, created_at: now }
+                : { id: 'job-dead', status: 'dead_letter', attempt_count: 5, max_attempts: 5, error_code: 'timeout',
+                    status_detail: 'Dead-lettered after 5 attempts: The review timed out. Retry the job to run it again.',
+                    dead_lettered_at: now, completed_at: now, created_at: now },
+            },
+          ],
+          total: 1,
+        })
+      )
+    )
+    await page.route('**/api/v1/reviews/jobs/*/retry', (route) => {
+      retryCalls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+      retried = true
+      return route.fulfill(
+        json({ job_id: 'job-new', previous_job_id: 'job-dead', review_id: 'rev-9', status: 'queued',
+               status_detail: 'Queued, waiting for a worker.', dispatched: true }, 202)
+      )
+    })
+
+    await page.goto('/pull-requests/pr-9')
+
+    const panel = page.getByTestId('review-job-retry')
+    await expect(panel).toBeVisible()
+    await expect(panel).toContainText('Dead-lettered after 5 attempts')
+
+    await panel.getByRole('button', { name: 'Retry review job' }).click()
+
+    await expect(page.getByText('Review job retried')).toBeVisible()
+    expect(retryCalls).toEqual(['POST /api/v1/reviews/jobs/job-dead/retry'])
+    await expect(page.getByTestId('review-job-retry')).toHaveCount(0) // reloaded: the new job is queued
+  })
+
+  test('Rerun AI Review triggers a review of the PR head commit', async ({ page }) => {
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    const now = new Date().toISOString()
+    const triggered: unknown[] = []
+
+    await page.route('**/api/v1/**', (route) => {
+      const url = route.request().url()
+      if (url.includes('/auth/me') || url.includes('/users/me')) return route.fallback()
+      return route.fulfill(json({ items: [], total: 0 }))
+    })
+    await page.route('**/api/v1/pull-requests/pr-5', (route) =>
+      route.fulfill(
+        json({
+          id: 'pr-5', pr_number: 5, repository_id: 'repo-1', head_sha: 'headsha123', base_sha: 'basesha000',
+          repository: { name: 'web', full_name: 'acme/web', owner_login: 'acme' },
+          title: 'Rerun me', state: 'open', author_login: 'dev',
+          source_branch: 'feature/y', target_branch: 'main', created_at: now, updated_at: now,
+        })
+      )
+    )
+    await page.route('**/api/v1/reviews', (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      triggered.push(route.request().postDataJSON())
+      return route.fulfill(json({ id: 'rev-5', status: 'pending', created_at: now, updated_at: now }, 201))
+    })
+
+    await page.goto('/pull-requests/pr-5')
+    await page.getByRole('button', { name: 'Rerun AI Review' }).click()
+
+    await expect.poll(() => triggered.length).toBe(1)
+    expect(triggered[0]).toEqual({ repository_id: 'repo-1', pull_request_id: 'pr-5', commit_sha: 'headsha123' })
   })
 })

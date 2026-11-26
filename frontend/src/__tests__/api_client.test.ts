@@ -41,6 +41,25 @@ describe('ApiClient Unit Tests', () => {
     globalThis.fetch = mockFetch
 
     await expect(apiClient.get('/repositories/non-existent')).rejects.toThrow(ApiClientError)
+    const err = (await apiClient.get('/repositories/non-existent').catch((e: unknown) => e)) as ApiClientError
+    expect(err.message).toBe('Repository not found')
+    expect(err.status).toBe(404)
+    expect(err.code).toBe('NOT_FOUND')
+  })
+
+  it('reads the backend {error: {code, message}} body into ApiClientError', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+      json: async () => ({ error: { code: 'PERMISSION_DENIED', message: 'Insufficient permissions', details: null } }),
+    })
+
+    const err = (await apiClient.get('/reviews/jobs/x/status').catch((e: unknown) => e)) as ApiClientError
+    expect(err).toBeInstanceOf(ApiClientError)
+    expect(err.message).toBe('Insufficient permissions')
+    expect(err.status).toBe(403)
+    expect(err.code).toBe('PERMISSION_DENIED')
   })
 
   it('uses backend login and stores only the returned access token', async () => {

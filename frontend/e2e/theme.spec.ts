@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
   test('User can switch theme via UI toggle and settings, persisting across reload', async ({ page }) => {

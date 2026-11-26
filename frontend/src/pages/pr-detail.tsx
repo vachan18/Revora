@@ -19,13 +19,16 @@ import { ErrorState } from '@/components/shared/error-state'
 import { DiffViewer } from '@/components/shared/diff-viewer'
 import { ReviewLifecycleSummary } from '@/components/shared/review-lifecycle-summary'
 import { ReviewAIUsage } from '@/components/shared/review-ai-usage'
+import { ReviewJobRetry } from '@/components/shared/review-job-retry'
 import { formatRelativeTime } from '@/lib/utils'
-import { pullRequestApi, reviewApi, findingApi } from '@/services/api'
+import { pullRequestApi, reviewApi, findingApi, ApiClientError } from '@/services/api'
 import { useReviewStream } from '@/hooks/useReviewStream'
-import type { Finding, ChangedFile, PullRequest, ResolvedFinding, ReviewRun } from '@/types'
+import { useToast } from '@/hooks/useToast'
+import type { Finding, ChangedFile, PullRequest, ResolvedFinding, ReviewJobRetryResponse, ReviewRun } from '@/types'
 
 export const PRDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
+  const toast = useToast()
   const [pr, setPr] = useState<PullRequest | null>(null)
   const [changedFiles, setChangedFiles] = useState<ChangedFile[]>([])
   const [selectedFile, setSelectedFile] = useState<ChangedFile | null>(null)
@@ -55,6 +58,7 @@ export const PRDetailPage: React.FC = () => {
         id: prData.id,
         github_id: prData.github_pr_id || 1000 + prData.pr_number,
         repository_id: prData.repository_id,
+        head_sha: prData.head_sha ?? null,
         repository: {
           id: prData.repository_id,
           github_id: 1,
@@ -157,6 +161,7 @@ export const PRDetailPage: React.FC = () => {
           recurring_findings_count: top.recurring_findings_count ?? 0,
           resolved_findings_count: top.resolved_findings_count ?? 0,
           reopened_findings_count: top.reopened_findings_count ?? 0,
+          latest_job: top.latest_job ?? null,
         }
         setLatestReview(run)
 
@@ -233,21 +238,36 @@ export const PRDetailPage: React.FC = () => {
 
   const handleRerunReview = async () => {
     if (!pr) return
+    if (!pr.head_sha) {
+      toast.error('Rerun failed', 'The pull request head commit is unknown; refresh and try again.')
+      return
+    }
     setIsRerunning(true)
     try {
+      // POST /reviews requires commit_sha (ReviewCreate); review the PR's current head commit.
       const newReview = await reviewApi.trigger({
         repository_id: pr.repository_id,
         pull_request_id: pr.id,
+        commit_sha: pr.head_sha,
       })
       if (newReview?.id) {
         setActiveStreamId(newReview.id)
       }
       await loadPRDetails()
-    } catch {
+    } catch (err) {
+      toast.error(
+        'Rerun failed',
+        err instanceof ApiClientError && err.message ? err.message : 'The review could not be started.',
+      )
       await loadPRDetails()
     } finally {
       setIsRerunning(false)
     }
+  }
+
+  const handleJobRetried = async (result: ReviewJobRetryResponse) => {
+    setActiveStreamId(result.review_id)
+    await loadPRDetails()
   }
 
   if (isLoading) {
@@ -424,6 +444,11 @@ export const PRDetailPage: React.FC = () => {
               )}
             </div>
           </div>
+        )}
+
+        {/* Failed / dead-lettered job with an authorized retry action (Issue #182) */}
+        {!isStreaming && latestReview && (
+          <ReviewJobRetry job={latestReview.latest_job} onRetried={handleJobRetried} />
         )}
       </div>
 

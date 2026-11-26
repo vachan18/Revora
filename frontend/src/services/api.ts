@@ -9,6 +9,7 @@ import type {
   PaginatedResponse,
   Repository,
   PullRequest,
+  ReviewJobRetryResponse,
   ReviewRun,
   ResolvedFinding,
   Finding,
@@ -185,7 +186,10 @@ class ApiClient {
         detail: response.statusText,
         status_code: response.status,
       }))
-      throw new ApiClientError(error.detail, error.status_code, error.error_code)
+      // Backend handlers send {"error": {code, message}}; keep the legacy {detail, status_code} shape working.
+      const message =
+        error.error?.message ?? (typeof error.detail === 'string' ? error.detail : undefined) ?? response.statusText
+      throw new ApiClientError(message, error.status_code ?? response.status, error.error?.code ?? error.error_code)
     }
     if (response.status === 204) {
       return {} as T
@@ -350,6 +354,8 @@ export const reviewApi = {
   getResolvedFindings: (id: string) => apiClient.get<ResolvedFinding[]>(`/reviews/${id}/resolved-findings`),
   trigger: (payload: { repository_id: string; pull_request_id: string; commit_sha?: string }) =>
     apiClient.post<ReviewRun>('/reviews', payload),
+  retryJob: (jobId: string) =>
+    apiClient.post<ReviewJobRetryResponse>(`/reviews/jobs/${encodeURIComponent(jobId)}/retry`),
   createStreamTicket: (reviewId: string) =>
     apiClient.post<StreamTicketResponse>(`/reviews/${reviewId}/stream-ticket`),
   getStreamUrl: (reviewId: string, ticket?: string) => {

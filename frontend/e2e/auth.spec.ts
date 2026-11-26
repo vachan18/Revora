@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('Flow 1: Authentication & Session Persistence', () => {
   test('Protected routes reject anonymous and expired sessions', async ({ page }) => {
