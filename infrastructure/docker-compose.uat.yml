@@ -98,6 +98,18 @@ services:
       - GITHUB_APP_ID=${UAT_GITHUB_APP_ID}
       - GITHUB_PRIVATE_KEY=${UAT_GITHUB_PRIVATE_KEY}
       - GITHUB_WEBHOOK_SECRET=${UAT_GITHUB_WEBHOOK_SECRET}
+      # Periodic maintenance and email (Issue #181). Digests stay off until explicitly enabled.
+      - FRONTEND_URL=${UAT_FRONTEND_URL:-https://app.uat.revora.dev}
+      - EMAIL_PROVIDER=${UAT_EMAIL_PROVIDER:-mock}
+      - SMTP_HOST=${UAT_SMTP_HOST:-}
+      - SMTP_PORT=${UAT_SMTP_PORT:-587}
+      - SMTP_USER=${UAT_SMTP_USER:-}
+      - SMTP_PASSWORD=${UAT_SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${UAT_SMTP_FROM_EMAIL:-notifications@revora.dev}
+      - DIGEST_DISPATCH_ENABLED=${UAT_DIGEST_DISPATCH_ENABLED:-false}
+      - WEBHOOK_RETENTION_DAYS=${UAT_WEBHOOK_RETENTION_DAYS:-30}
+      - NOTIFICATION_RETENTION_DAYS=${UAT_NOTIFICATION_RETENTION_DAYS:-90}
+      - NOTIFICATION_ARCHIVE_PRUNE_DAYS=${UAT_NOTIFICATION_ARCHIVE_PRUNE_DAYS:-180}
     depends_on:
       postgres-uat:
         condition: service_healthy
@@ -111,8 +123,12 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     container_name: revora-beat-uat
+    deploy:
+      replicas: 1
     restart: unless-stopped
-    # Exactly one beat instance must run: it schedules the stale review job sweeper (Issue #113).
+    # Exactly one beat instance must run (Issues #113, #181): it schedules the stale review job sweeper,
+    # daily retention pruning and the daily digest. The fixed container_name plus replicas: 1 refuse a
+    # second copy; see docs/operations/periodic-maintenance.md.
     command: ["celery", "-A", "app.workers.celery_app", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
     environment:
       - ENVIRONMENT=uat
@@ -125,6 +141,9 @@ services:
       - SECRET_KEY=${UAT_SECRET_KEY:?UAT_SECRET_KEY is required}
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
+      - WEBHOOK_PRUNE_HOUR_UTC=${UAT_WEBHOOK_PRUNE_HOUR_UTC:-2}
+      - NOTIFICATION_PRUNE_HOUR_UTC=${UAT_NOTIFICATION_PRUNE_HOUR_UTC:-3}
+      - DIGEST_DISPATCH_HOUR_UTC=${UAT_DIGEST_DISPATCH_HOUR_UTC:-8}
     depends_on:
       postgres-uat:
         condition: service_healthy

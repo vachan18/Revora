@@ -54,6 +54,8 @@ the job still ended `completed`.
    `REVIEW_JOB_REDISPATCH_AFTER_SECONDS` ago) are enqueued again.
 
 **Run exactly one beat instance.** Redispatching twice is harmless (the claim is atomic) but wasteful.
+Beat also runs daily retention pruning and the daily digest; see
+[Periodic Maintenance](./periodic-maintenance.md) for the full schedule and how a single beat is enforced.
 
 ## Configuration
 
@@ -125,7 +127,5 @@ Duplicate reviews merged by the upgrade are not restored.
 ## Known limitations
 
 - The sweeper recovers a dead worker only after its lease expires (default 15 minutes).
-- The existing periodic tasks `prune_expired_webhook_deliveries_task`, `prune_expired_notifications_task` and
-  `dispatch_daily_review_digests_task` were never scheduled and still are not. Beat currently schedules only the sweeper.
 - A review that cannot be verified on GitHub after an ambiguous earlier attempt is retried instead of re-posted,
   so a permanently failing GitHub list-reviews call keeps such a job retrying until it dead-letters.
