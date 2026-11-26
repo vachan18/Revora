@@ -46,6 +46,7 @@ This document provides the definitive configuration dictionary for REVORA across
 | `REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS` / `REVIEW_JOB_HARD_TIME_LIMIT_SECONDS` | Backend | Integer | No | `600` / `660` | `600` / `660` | Celery time limits for review jobs. |
 | `REVIEW_JOB_RETRY_BASE_SECONDS` / `REVIEW_JOB_RETRY_MAX_SECONDS` | Backend | Integer | No | `15` / `900` | `15` / `900` | Exponential retry backoff base and cap. |
 | `REVIEW_JOB_REDISPATCH_AFTER_SECONDS` / `REVIEW_JOB_SWEEP_INTERVAL_SECONDS` | Backend | Integer | No | `120` / `60` | `120` / `60` | Sweeper redispatch age and period. |
+| `AI_MODEL_PRICING_JSON` | Backend, Worker | JSON | No | unset | `{"anthropic": {"claude-opus-5-5": {"input": 4, "output": 20}}}` | Adds or corrects AI model list prices (USD per million tokens) for cost estimates and budgets. Validated at startup. See [AI Observability](../operations/ai-observability.md). |
 | `METRICS_TOKEN` | Backend | Secret | Recommended | unset | `<random>` | Bearer token for `GET /metrics`; the endpoint is disabled (404) in hosted environments until set. |
 | `WEBHOOK_PRUNE_HOUR_UTC` / `NOTIFICATION_PRUNE_HOUR_UTC` / `DIGEST_DISPATCH_HOUR_UTC` | Beat | Integer | No | `2` / `3` / `8` | same | UTC hour (0–23) of each daily maintenance run. See [Periodic Maintenance](../operations/periodic-maintenance.md). |
 | `WEBHOOK_RETENTION_DAYS` | Worker | Integer | No | `30` | `30` | Webhook delivery logs older than this are deleted daily. |
