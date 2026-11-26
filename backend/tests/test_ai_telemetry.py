@@ -393,3 +393,45 @@ async def test_failed_attempt_still_records_the_tokens_it_spent(db_session):
     [event] = await _events(db_session)
     assert (event.outcome, event.job_attempt) == (OUTCOME_SUCCESS, 1)
     assert event.input_tokens
+
+
+@pytest.mark.asyncio
+async def test_usage_api_and_metrics_never_expose_prompts_or_secrets(client, db_session, auth_headers):
+    """End to end (Issue #117): a failing provider whose error echoes the prompt and a key."""
+    from app.models.organization import Organization
+    from app.models.pull_request import PullRequest
+    from app.models.repository import Repository
+    from app.models.review import Review
+
+    org_id = "test-org-id"  # conftest.auth_headers admin
+    db_session.add_all(
+        [
+            Organization(id=org_id, name="Acme", slug="acme-redaction"),
+            Repository(id="repo-r", organization_id=org_id, github_repo_id=9091, name="r", full_name="acme/r",
+                       owner_login="acme"),
+            PullRequest(id="pr-r", repository_id="repo-r", pr_number=1, title="t", author_login="a",
+                        source_branch="f", target_branch="main", head_sha="h", base_sha="b"),
+            Review(id="rev-r", repository_id="repo-r", pull_request_id="pr-r", commit_sha="h", status="failed"),
+        ]
+    )  # fmt: skip
+    await db_session.commit()
+
+    leaky = NamedMock("anthropic", model_name="claude-opus-5-5", error=RuntimeError(f"echo {PROMPT_SECRET} {FAKE_KEY}"))
+    async with ai_call_scope(OP_REVIEW, organization_id=org_id, review_id="rev-r") as scope:
+        with pytest.raises(RuntimeError):
+            await instrumented_generate(leaky, f"{PROMPT_SECRET} key={FAKE_KEY}", system_prompt=PROMPT_SECRET)
+    assert await persist_ai_calls(db_session, scope)
+
+    responses = [
+        await client.get("/api/v1/reviews/rev-r/ai-usage", headers=auth_headers),
+        await client.get("/api/v1/ai-usage/summary", headers=auth_headers),
+        await client.get("/api/v1/ai-usage/reviews", headers=auth_headers),
+        await client.get("/api/v1/ai-usage/models", headers=auth_headers),
+        await client.get("/metrics"),
+    ]
+    for resp in responses:
+        assert resp.status_code == 200
+        assert PROMPT_SECRET not in resp.text
+        assert FAKE_KEY not in resp.text
+        assert "card_number" not in resp.text
+    assert responses[0].json()["calls"][0]["error_category"] == "other"
