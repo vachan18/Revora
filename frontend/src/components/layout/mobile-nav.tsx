@@ -19,7 +19,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
-import { useNotificationStream } from '@/hooks/useNotificationStream'
+import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { hasRequiredRole, type UserRole } from '@/types'
 
 interface NavItem {
@@ -39,7 +39,7 @@ interface MobileNavProps {
 export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
   const { user } = useUser()
   const { criticalCount, highCount } = useTelemetry()
-  const { unreadCount } = useNotificationStream()
+  const { unreadCount } = useSharedNotificationStream()
   const totalThreats = criticalCount + highCount
   if (!open) return null
 
