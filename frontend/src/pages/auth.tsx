@@ -60,7 +60,6 @@ export const AuthPage: React.FC = () => {
   // Handle OAuth callback: exchange secure handoff code for tokens (Issue #101)
   useEffect(() => {
     const oauthCode = searchParams.get('code') || searchParams.get('oauth_code')
-    const legacyToken = searchParams.get('token')
 
     if (oauthCode) {
       setLoading(true)
@@ -95,19 +94,10 @@ export const AuthPage: React.FC = () => {
         .finally(() => {
           setLoading(false)
         })
-    } else if (legacyToken) {
-      apiClient.setToken(legacyToken)
-      setAuthSuccess(true)
-      if (window.history.replaceState) {
-        window.history.replaceState({}, document.title, window.location.pathname)
-      }
-      setTimeout(() => {
-        const destination = getSafeDestination(
-          (location.state as { from?: string } | null)?.from,
-          searchParams.get('from'),
-        )
-        navigate(destination, { replace: true })
-      }, 700)
+    } else if (searchParams.has('token') && window.history.replaceState) {
+      // Tokens in URLs leak via history, logs and Referer, so a `?token=` is never accepted
+      // (Issue #218); just scrub it from the address bar.
+      window.history.replaceState({}, document.title, window.location.pathname)
     }
   }, [searchParams, navigate, location.state])
 

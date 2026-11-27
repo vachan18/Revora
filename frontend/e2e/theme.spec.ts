@@ -39,9 +39,6 @@ test.describe('Flow 5: Dual Theme Switching & Persistence', () => {
     })
 
     await page.goto('/login')
-    await page.evaluate(() => {
-      localStorage.setItem('revora_token', 'test-e2e-session-token')
-    })
 
     // '/' redirects straight into the app
     await page.goto('/')

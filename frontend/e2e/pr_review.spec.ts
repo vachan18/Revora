@@ -38,9 +38,6 @@ test.describe('Flow 3: Pull Request Review Workspace', () => {
       })
     })
     await page.goto('/login')
-    await page.evaluate(() => {
-      localStorage.setItem('revora_token', 'test-e2e-session-token')
-    })
   })
 
   test('User can inspect Pull Requests and filter review findings by severity', async ({ page }) => {

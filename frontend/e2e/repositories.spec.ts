@@ -43,9 +43,6 @@ test.describe('Flow 2: Repository Management Workspace', () => {
       })
     })
     await page.goto('/login')
-    await page.evaluate(() => {
-      localStorage.setItem('revora_token', 'test-e2e-session-token')
-    })
   })
 
   test('User can browse repositories and filter active projects', async ({ page }) => {

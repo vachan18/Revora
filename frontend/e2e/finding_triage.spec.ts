@@ -38,9 +38,6 @@ test.describe('Flow 4: Finding Triage & AI Fix Proposal', () => {
       })
     })
     await page.goto('/login')
-    await page.evaluate(() => {
-      localStorage.setItem('revora_token', 'test-e2e-session-token')
-    })
   })
 
   test('User can open security finding triage and interact with fix suggestions', async ({ page }) => {
