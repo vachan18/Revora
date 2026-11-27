@@ -5,6 +5,8 @@ from typing import List, Literal, Optional, Set
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.secret_policy import secret_weakness, url_password_weakness
+
 INSECURE_DEFAULT_SECRET_KEYS: Set[str] = {
     "revora-super-secret-key-for-development-only-min-32-chars",
     "secret",
@@ -237,19 +239,58 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_environment_security(self) -> "Settings":
         env = self.ENVIRONMENT.lower()
-        if env in HOSTED_ENVIRONMENTS:
-            self.COOKIE_SECURE = True
-            if self.SECRET_KEY in INSECURE_DEFAULT_SECRET_KEYS or len(self.SECRET_KEY) < 32:
-                raise ValueError(
-                    f"CRITICAL SECURITY FAILURE: Insecure or weak SECRET_KEY configured in '{env}' environment. "
-                    "Production and UAT environments require a secure, high-entropy secret key of at least 32 characters."
-                )
-            if self.ENCRYPTION_KEY in INSECURE_DEFAULT_ENCRYPTION_KEYS or len(self.ENCRYPTION_KEY) < 32:
-                raise ValueError(
-                    f"CRITICAL SECURITY FAILURE: Insecure or weak ENCRYPTION_KEY configured in '{env}' environment. "
-                    "Production and UAT environments require a secure, high-entropy key of at least 32 characters."
-                )
+        if env not in HOSTED_ENVIRONMENTS:
+            return self
+        self.COOKIE_SECURE = True
+        problems = self._hosted_security_problems()
+        if problems:
+            # Report every problem at once; reasons name the setting but never echo its value.
+            raise ValueError(
+                f"CRITICAL SECURITY FAILURE: insecure configuration for the '{env}' environment:\n"
+                + "\n".join(f"  - {problem}" for problem in problems)
+            )
         return self
+
+    def _hosted_security_problems(self) -> List[str]:
+        """Secret-strength and security-config checks for hosted environments (Issue #224)."""
+        problems: List[str] = []
+
+        def check_secret(name: str, value: Optional[str], denylist: Optional[Set[str]] = None) -> None:
+            reason = secret_weakness(value, denylist or ())
+            if reason:
+                problems.append(f"{name} {reason}")
+
+        check_secret("SECRET_KEY", self.SECRET_KEY, INSECURE_DEFAULT_SECRET_KEYS)
+        check_secret("ENCRYPTION_KEY", self.ENCRYPTION_KEY, INSECURE_DEFAULT_ENCRYPTION_KEYS)
+        if self.SECRET_KEY and self.SECRET_KEY == self.ENCRYPTION_KEY:
+            problems.append("SECRET_KEY and ENCRYPTION_KEY must be different keys")
+        if self.METRICS_TOKEN:
+            check_secret("METRICS_TOKEN", self.METRICS_TOKEN)
+
+        # GitHub App: every inbound delivery is authenticated by the webhook HMAC secret.
+        if self.GITHUB_APP_ID:
+            check_secret("GITHUB_WEBHOOK_SECRET (required when GITHUB_APP_ID is set)", self.GITHUB_WEBHOOK_SECRET)
+            if not (self.effective_github_private_key or self.GITHUB_APP_PRIVATE_KEY_PATH):
+                problems.append("GITHUB_APP_PRIVATE_KEY (or _PATH) is required when GITHUB_APP_ID is set")
+        elif self.GITHUB_WEBHOOK_SECRET:
+            check_secret("GITHUB_WEBHOOK_SECRET", self.GITHUB_WEBHOOK_SECRET)
+        if self.GITHUB_CLIENT_ID and not self.GITHUB_CLIENT_SECRET:
+            problems.append("GITHUB_CLIENT_SECRET is required when GITHUB_CLIENT_ID is set")
+
+        if self.DATABASE_URL.lower().startswith("sqlite"):
+            problems.append("DATABASE_URL must point to PostgreSQL, not SQLite")
+        for name in ("DATABASE_URL", "REDIS_URL", "CELERY_BROKER_URL", "CELERY_RESULT_BACKEND"):
+            reason = url_password_weakness(getattr(self, name))
+            if reason:
+                problems.append(f"{name} {reason}")
+
+        # Cookie sessions (#218) rely on SameSite for CSRF protection; credentials + '*' is unsafe.
+        if self.COOKIE_SAMESITE == "none":
+            problems.append("COOKIE_SAMESITE=none exposes cookie sessions to CSRF; use 'lax' or 'strict'")
+        if "*" in self.CORS_ORIGINS:
+            problems.append("CORS_ORIGINS must list explicit origins, not '*' (credentials are allowed)")
+
+        return problems
 
 
 settings = Settings()
