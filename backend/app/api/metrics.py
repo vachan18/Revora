@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import rate_limiter
 from app.core.config import settings
 from app.core.database import get_db
 from app.services import ai_metrics, queue_metrics
@@ -38,4 +39,5 @@ async def metrics(
             )
     body = queue_metrics.render(await queue_metrics.collect(db))
     body += ai_metrics.render(await ai_metrics.collect(db))
+    body += rate_limiter.render_metrics()
     return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")

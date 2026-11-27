@@ -98,6 +98,23 @@ class RateLimitExceededError(RevoraException):
         self.remaining = remaining
 
 
+class RateLimitUnavailableError(RateLimitExceededError):
+    """The rate-limit backend is unavailable and the fail-closed policy rejected the request (Issue #222).
+
+    Distinct from 429: the client did not exceed anything, the limiter itself is down.
+    """
+
+    def __init__(self, retry_after: int = 30, limit: int = 0):
+        super().__init__(
+            message="Rate limit service temporarily unavailable. Please retry later.",
+            retry_after=retry_after,
+            limit=limit,
+            remaining=0,
+        )
+        self.code = "RATE_LIMIT_UNAVAILABLE"
+        self.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(RateLimitExceededError)
     async def rate_limit_handler(request: Request, exc: RateLimitExceededError) -> JSONResponse:

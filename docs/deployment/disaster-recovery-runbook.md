@@ -41,9 +41,9 @@ This runbook specifies the step-by-step procedures for handling high-severity pr
 ---
 
 ### Scenario B: Redis Broker Outage or Cache Eviction
-- **Symptom**: Webhook bursts cause worker starvation or rate limiter fails.
+- **Symptom**: Webhook bursts cause worker starvation or rate limiter fails. In hosted environments, auth and API requests return `503 RATE_LIMIT_UNAVAILABLE` (with `Retry-After: 30`) and `revora_rate_limit_degraded_total{outcome="rejected"}` rises on `/metrics`.
 - **Immediate Mitigation**:
-  1. REVORA rate limiting automatically switches to local in-memory fallback without throwing 500 errors.
+  1. Rate limiting follows a per-tier outage policy (Issue #222). In hosted environments the security tiers (auth, token, IP/API) **fail closed** (503) so brute-force protection is never silently weakened; GitHub webhook ingestion (webhook, repository, organization tiers) **degrades to per-process in-memory limits** so verified deliveries keep flowing. In development every tier degrades to in-memory. Restoring Redis is the fix; do not set `RATE_LIMIT_FAIL_CLOSED=false` in production except as a deliberate, time-boxed decision.
   2. If Redis container crashes, restart container:
      ```bash
      docker compose -f infrastructure/docker-compose.prod.example.yml restart redis

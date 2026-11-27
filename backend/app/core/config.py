@@ -92,7 +92,10 @@ class Settings(BaseSettings):
     RATE_LIMIT_TOKEN_PER_MINUTE: int = 300
     RATE_LIMIT_ORG_PER_MINUTE: int = 1000
     RATE_LIMIT_REPO_PER_MINUTE: int = 200
-    RATE_LIMIT_FAIL_CLOSED: bool = False
+    # Redis-outage policy for security tiers (auth, token, IP). Unset → fail closed in hosted
+    # environments, fail open (in-memory fallback) in development. Webhook ingestion tiers always
+    # degrade to the in-memory limiter regardless (Issue #222).
+    RATE_LIMIT_FAIL_CLOSED: Optional[bool] = None
     TRUSTED_PROXIES: str = "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,testclient"
 
     # GitHub App
@@ -182,6 +185,13 @@ class Settings(BaseSettings):
     def is_hosted(self) -> bool:
         """True for environments that must run durable (Celery) background execution."""
         return self.ENVIRONMENT.lower() in HOSTED_ENVIRONMENTS
+
+    @property
+    def rate_limit_fail_closed(self) -> bool:
+        """Effective Redis-outage policy for security rate-limit tiers (Issue #222)."""
+        if self.RATE_LIMIT_FAIL_CLOSED is not None:
+            return self.RATE_LIMIT_FAIL_CLOSED
+        return self.is_hosted
 
     @model_validator(mode="after")
     def validate_durable_execution(self) -> "Settings":
