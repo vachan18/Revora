@@ -153,7 +153,11 @@ def test_account_and_repository_rate_limit_partitioning():
 
 
 def test_outage_fail_closed_behavior():
-    """Fail-closed policy raises 429 when Redis is unavailable, while fail-open falls back to in-memory."""
+    """Fail-closed policy raises 503 when Redis is unavailable, while fail-open falls back to in-memory.
+
+    Issue #222: an unavailable limiter is a service outage (503 RATE_LIMIT_UNAVAILABLE), not the client
+    exceeding a limit (429), so the status contract changed from 429 to 503.
+    """
     # Fail-closed limiter with unreachable Redis
     limiter_fail_closed = RedisSlidingWindowRateLimiter(
         requests_per_minute=10,
@@ -166,7 +170,8 @@ def test_outage_fail_closed_behavior():
 
     with pytest.raises(RateLimitExceededError) as exc_info:
         limiter_fail_closed.check("client_fail_closed_key")
-    assert exc_info.value.status_code == 429
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.code == "RATE_LIMIT_UNAVAILABLE"
     assert "Rate limit service temporarily unavailable" in exc_info.value.message
     assert exc_info.value.retry_after == 30
 

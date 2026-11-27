@@ -3,13 +3,16 @@
 Supports:
 - Distributed synchronization across multiple API workers/containers via Redis ZSET.
 - Atomic Lua script execution to prevent race conditions under high concurrent load.
-- Seamless automatic fallback to local InMemoryRateLimiter on Redis downtime/timeout.
+- Redis-outage policy per tier (Issue #222): security tiers (auth, token, IP) fail closed in hosted
+  environments (503 RATE_LIMIT_UNAVAILABLE); webhook ingestion tiers always degrade to the local
+  InMemoryRateLimiter so verified GitHub deliveries are never dropped.
 - Tiered limiters: IP, Token/User, Auth (brute-force defense), and Webhook ingestion.
 - HTTP 429 response metadata: Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset.
 """
 
 import hashlib
 import ipaddress
+import threading
 import time
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
@@ -18,8 +21,31 @@ from uuid import uuid4
 from fastapi import Request
 
 from app.core.config import settings
-from app.core.exceptions import RateLimitExceededError
+from app.core.exceptions import RateLimitExceededError, RateLimitUnavailableError
 from app.core.logging import logger
+
+# Per-process counts of requests decided while Redis was unavailable, keyed by (tier, outcome)
+# where outcome is "rejected" (fail-closed) or "fallback" (in-memory). Rendered on /metrics.
+_degraded_counts: Dict[Tuple[str, str], int] = defaultdict(int)
+_degraded_lock = threading.Lock()
+
+
+def _record_degraded(tier: str, outcome: str) -> None:
+    with _degraded_lock:
+        _degraded_counts[(tier, outcome)] += 1
+
+
+def render_metrics() -> str:
+    """Prometheus text for rate-limiter degradation (per process)."""
+    lines = [
+        "# HELP revora_rate_limit_degraded_total Requests decided while the Redis rate-limit backend was unavailable.",
+        "# TYPE revora_rate_limit_degraded_total counter",
+    ]
+    with _degraded_lock:
+        snapshot = sorted(_degraded_counts.items())
+    for (tier, outcome), count in snapshot:
+        lines.append(f'revora_rate_limit_degraded_total{{tier="{tier}",outcome="{outcome}"}} {count}')
+    return "\n".join(lines) + "\n"
 
 try:
     import redis
@@ -116,17 +142,25 @@ class RedisSlidingWindowRateLimiter:
         redis_url: Optional[str] = None,
         key_prefix: str = "revora:ratelimit",
         fail_closed: Optional[bool] = None,
+        tier: str = "api",
     ):
+        """``fail_closed=None`` follows ``settings.rate_limit_fail_closed`` (hosted → closed);
+        ``False`` pins a tier to in-memory degradation (webhook ingestion)."""
         self.requests_per_minute = requests_per_minute
         self.redis_url = redis_url or settings.REDIS_URL
         self.key_prefix = key_prefix
         self.fail_closed = fail_closed
+        self.tier = tier
         self.fallback = InMemoryRateLimiter(requests_per_minute=requests_per_minute)
 
         self._client: Optional[Any] = None
         self._script_sha: Optional[str] = None
         self._redis_healthy = True
         self._last_health_check = 0.0
+
+    def should_fail_closed(self) -> bool:
+        """Effective outage policy for this limiter (evaluated per call so config changes apply)."""
+        return self.fail_closed if self.fail_closed is not None else settings.rate_limit_fail_closed
 
     def _get_client(self) -> Optional[Any]:
         if not REDIS_AVAILABLE:
@@ -204,24 +238,17 @@ class RedisSlidingWindowRateLimiter:
                     f"Redis error during rate check for '{key}' ({exc}). Falling back to in-memory limiter."
                 )
 
-        # Outage handling: Environment and instance-specific fallback policy (Issue #108)
-        env = settings.ENVIRONMENT.lower()
-        should_fail_closed = (
-            self.fail_closed
-            if self.fail_closed is not None
-            else (settings.RATE_LIMIT_FAIL_CLOSED and env in ("uat", "staging", "prod", "production"))
-        )
-        if should_fail_closed:
+        # Outage handling (Issues #108, #222): security tiers follow the environment policy
+        # (hosted → fail closed); ingestion tiers are pinned to in-memory degradation.
+        if self.should_fail_closed():
+            _record_degraded(self.tier, "rejected")
             logger.error(
-                "Redis rate limiter unavailable with fail-closed policy active. Rejecting request for '%s'.",
-                key,
+                "Redis rate limiter unavailable; fail-closed policy rejected a '%s' tier request.",
+                self.tier,
             )
-            raise RateLimitExceededError(
-                "Rate limit service temporarily unavailable. Please retry later.",
-                retry_after=30,
-                limit=max_requests,
-                remaining=0,
-            )
+            raise RateLimitUnavailableError(retry_after=30, limit=max_requests)
+
+        _record_degraded(self.tier, "fallback")
 
         # Fallback in-memory check
         self.fallback.check(key, limit=max_requests)
@@ -262,14 +289,30 @@ class RedisSlidingWindowRateLimiter:
                 pass
 
 
-# Global distributed rate limiter instances tailored by endpoint sensitivity & domain (Issue #108)
-rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
-ip_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
-token_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_TOKEN_PER_MINUTE)
-auth_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_AUTH_PER_MINUTE)
-webhook_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_WEBHOOK_PER_MINUTE)
-org_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_ORG_PER_MINUTE)
-repo_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_REPO_PER_MINUTE)
+# Global distributed rate limiter instances tailored by endpoint sensitivity & domain (Issue #108).
+# Security tiers follow the environment outage policy (fail closed when hosted). Webhook ingestion
+# tiers (webhook IP, repository, organization) are pinned fail-open: deliveries are HMAC-verified and
+# GitHub does not retry failed deliveries automatically, so a Redis outage must not drop them (#222).
+rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE, tier="api")
+ip_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_PER_MINUTE, tier="ip")
+token_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_TOKEN_PER_MINUTE, tier="token")
+auth_rate_limiter = RedisSlidingWindowRateLimiter(requests_per_minute=settings.RATE_LIMIT_AUTH_PER_MINUTE, tier="auth")
+webhook_rate_limiter = RedisSlidingWindowRateLimiter(
+    requests_per_minute=settings.RATE_LIMIT_WEBHOOK_PER_MINUTE, tier="webhook", fail_closed=False
+)
+org_rate_limiter = RedisSlidingWindowRateLimiter(
+    requests_per_minute=settings.RATE_LIMIT_ORG_PER_MINUTE, tier="org", fail_closed=False
+)
+repo_rate_limiter = RedisSlidingWindowRateLimiter(
+    requests_per_minute=settings.RATE_LIMIT_REPO_PER_MINUTE, tier="repo", fail_closed=False
+)
+
+if settings.is_hosted and settings.RATE_LIMIT_FAIL_CLOSED is False:
+    logger.warning(
+        "RATE_LIMIT_FAIL_CLOSED=false in hosted environment '%s': auth and API rate limits fall back to "
+        "per-process in-memory counters during Redis outages (brute-force protection is weakened).",
+        settings.ENVIRONMENT,
+    )
 
 
 def _clean_ip_string(raw: str) -> str:

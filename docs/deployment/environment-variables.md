@@ -54,6 +54,7 @@ This document provides a comprehensive specification of all environment variable
 | `RATE_LIMIT_IP_PER_MINUTE` | integer | `120` | Maximum requests per minute for unauthenticated public IP addresses. |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | integer | `20` | Maximum requests per minute per IP for `/api/v1/auth/login` and `/register`. |
 | `RATE_LIMIT_WEBHOOK_PER_MINUTE`| integer | `180` | Maximum webhook requests per minute per IP for `/api/v1/webhooks/github`. |
+| `RATE_LIMIT_FAIL_CLOSED` | boolean | unset | Redis-outage policy for the auth/token/IP tiers. Unset → `true` in `uat`/`staging`/`prod`/`production` (requests get `503 RATE_LIMIT_UNAVAILABLE`), `false` in development (per-process in-memory fallback). Webhook ingestion tiers always use the in-memory fallback. Setting `false` in a hosted environment logs a startup warning. |
 
 ---
 
