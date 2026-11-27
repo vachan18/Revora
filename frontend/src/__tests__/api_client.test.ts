@@ -113,7 +113,7 @@ describe('ApiClient Unit Tests', () => {
     window.removeEventListener('revora:unauthorized', unauthorizedListener)
   })
 
-  it('includes credentials: same-origin on requests to send secure cookies', async () => {
+  it('includes credentials: include on requests to send secure cookies', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ status: 'ok' }),
@@ -124,12 +124,12 @@ describe('ApiClient Unit Tests', () => {
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/health'),
       expect.objectContaining({
-        credentials: 'same-origin',
+        credentials: 'include',
       }),
     )
   })
 
-  it('calls authApi.refresh with credentials: same-origin', async () => {
+  it('calls authApi.refresh with credentials: include', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -149,7 +149,7 @@ describe('ApiClient Unit Tests', () => {
       expect.stringContaining('/auth/refresh'),
       expect.objectContaining({
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         body: JSON.stringify({ refresh_token: 'custom-refresh-token' }),
       }),
     )
@@ -229,5 +229,117 @@ describe('ApiClient Unit Tests', () => {
     // refresh must have only been called once despite multiple concurrent 401s
     expect(refreshCallCount).toBe(1)
     expect(apiClient.getToken()).toBe('brand-new-refreshed-token')
+  })
+})
+
+
+describe('Access token storage (Issue #218)', () => {
+  type Handler = (url: string, init: RequestInit) => { ok: boolean; status: number; body: unknown }
+  const respond = (handler: Handler) =>
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { ok, status, body } = handler(String(input), init ?? {})
+      return { ok, status, statusText: String(status), json: async () => body } as unknown as Response
+    })
+  const bearerOf = (init?: RequestInit) => (init?.headers as Record<string, string> | undefined)?.['Authorization']
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    apiClient.clearToken()
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  it('never writes the access token to Web Storage', async () => {
+    apiClient.setToken('in-memory-only-token')
+    globalThis.fetch = respond(() => ({ ok: true, status: 200, body: { ok: true } }))
+    await apiClient.get('/auth/me')
+
+    expect(apiClient.getToken()).toBe('in-memory-only-token')
+    const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })
+    expect(stored).not.toContain('in-memory-only-token')
+    expect(localStorage.getItem('revora_token')).toBeNull()
+  })
+
+  it('purges a token persisted by older builds', () => {
+    localStorage.setItem('revora_token', 'legacy-leaked-token')
+    apiClient.clearToken()
+    expect(localStorage.getItem('revora_token')).toBeNull()
+    expect(apiClient.getToken()).toBeNull()
+  })
+
+  it('after a reload, authenticates with the HttpOnly cookie without refreshing or sending a bearer', async () => {
+    const mockFetch = respond(() => ({ ok: true, status: 200, body: { user_id: 'u-1', role: 'member' } }))
+    globalThis.fetch = mockFetch
+
+    await apiClient.get('/auth/me')
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const [url, init] = mockFetch.mock.calls[0]
+    expect(String(url)).toContain('/auth/me')
+    expect(init?.credentials).toBe('include')
+    expect(bearerOf(init)).toBeUndefined()
+  })
+
+  it('on 401, refreshes once from the HttpOnly refresh cookie and retries with the new token', async () => {
+    const mockFetch = respond((url, init) => {
+      if (url.includes('/auth/refresh')) {
+        return { ok: true, status: 200, body: { access_token: 'cookie-refreshed-token', expires_in_seconds: 3600 } }
+      }
+      return bearerOf(init) === 'Bearer cookie-refreshed-token'
+        ? { ok: true, status: 200, body: { data: 'ok' } }
+        : { ok: false, status: 401, body: { detail: 'expired' } }
+    })
+    globalThis.fetch = mockFetch
+
+    await expect(apiClient.get<{ data: string }>('/repositories')).resolves.toEqual({ data: 'ok' })
+
+    const refreshCall = mockFetch.mock.calls.find(([u]) => String(u).includes('/auth/refresh'))
+    expect(refreshCall?.[1]).toEqual(
+      expect.objectContaining({ method: 'POST', credentials: 'include', body: JSON.stringify({}) }),
+    )
+    expect(apiClient.getToken()).toBe('cookie-refreshed-token')
+    expect(localStorage.getItem('revora_token')).toBeNull()
+  })
+
+  it('serializes 401-driven refreshes across tabs with the Web Locks API', async () => {
+    const request = vi.fn((_name: string, fn: () => Promise<boolean>) => fn())
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } })
+    globalThis.fetch = respond((url, init) => {
+      if (url.includes('/auth/refresh')) {
+        return { ok: true, status: 200, body: { access_token: 'locked-refresh-token' } }
+      }
+      return bearerOf(init) === 'Bearer locked-refresh-token'
+        ? { ok: true, status: 200, body: {} }
+        : { ok: false, status: 401, body: {} }
+    })
+
+    await apiClient.get('/repositories')
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls[0][0]).toBe('revora-auth-refresh')
+    expect(apiClient.getToken()).toBe('locked-refresh-token')
+  })
+
+  it('treats a failed lock acquisition as a failed refresh instead of hanging, and recovers later', async () => {
+    const request = vi.fn().mockRejectedValue(new Error('AbortError'))
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } })
+    const unauthorized = vi.fn()
+    window.addEventListener('revora:unauthorized', unauthorized)
+    globalThis.fetch = respond(() => ({ ok: false, status: 401, body: { detail: 'expired' } }))
+
+    await expect(apiClient.get('/repositories')).rejects.toThrow(ApiClientError)
+    expect(unauthorized).toHaveBeenCalledTimes(1)
+
+    // A later 401 is not stuck behind the failed refresh promise.
+    vi.unstubAllGlobals()
+    globalThis.fetch = respond((url, init) => {
+      if (url.includes('/auth/refresh')) return { ok: true, status: 200, body: { access_token: 'second-try' } }
+      return bearerOf(init) === 'Bearer second-try'
+        ? { ok: true, status: 200, body: {} }
+        : { ok: false, status: 401, body: {} }
+    })
+    await expect(apiClient.get('/repositories')).resolves.toEqual({})
+    window.removeEventListener('revora:unauthorized', unauthorized)
   })
 })

@@ -48,7 +48,6 @@ async function signInAs(page: Page, role: 'admin' | 'member') {
     route.fulfill(json({ id: 'user-1', email: 'dev@revora.ai', role, display_name: 'Dev' }))
   )
   await page.goto('/login')
-  await page.evaluate(() => localStorage.setItem('revora_token', 'test-e2e-session-token'))
 }
 
 test.describe('AI usage and cost (#117)', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, readWebStorage, trackRefreshCalls } from './fixtures'
 
 test.describe('Flow 1: Authentication & Session Persistence', () => {
   test('Sign-up starts blank, sends the organization, and surfaces a taken organization name', async ({ page }) => {
@@ -58,8 +58,17 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
         body: JSON.stringify({ detail: 'Invalid or expired token', status_code: 401 }),
       })
     })
+    // Expired refresh cookie: session restore is rejected.
+    await page.route('**/api/v1/auth/refresh', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Refresh token expired', status_code: 401 }),
+      })
+    })
+    // A token persisted by an older build is purged and never trusted (Issue #218).
     await page.evaluate(() => {
-      localStorage.setItem('revora_token', 'expired-token')
+      localStorage.setItem('revora_token', 'legacy-expired-token')
     })
     await page.goto('/repositories')
     await expect(page).toHaveURL(/\/login/)
@@ -158,12 +167,15 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     // Verify successful redirection to dashboard
     await expect(page).toHaveURL(/\/dashboard/)
 
-    // Check localStorage token persistence
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('revora_token'))).toBe('backend-issued-access-token')
+    // The access token is held in memory only, never in Web Storage (Issue #218)
+    expect(await readWebStorage(page)).not.toContain('backend-issued-access-token')
 
-    // Test session persistence upon reload
+    // Session survives a reload through the HttpOnly cookie set at login, with no token rotation
+    const refreshCalls = trackRefreshCalls(page)
     await page.reload()
     await expect(page).toHaveURL(/\/dashboard/)
+    expect(refreshCalls()).toBe(0)
+    expect(await readWebStorage(page)).not.toContain('access-token')
 
     // Perform Logout
     await page.goto('/settings')
@@ -171,7 +183,16 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await expect(logoutBtn).toBeVisible()
     await logoutBtn.click()
     await expect(page).toHaveURL(/\/login/)
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('revora_token'))).toBeNull()
+    expect(await readWebStorage(page)).not.toContain('access-token')
+  })
+
+  test('A ?token= URL parameter is never accepted as a session (Issue #218)', async ({ page }) => {
+    await page.goto('/login?token=attacker-supplied-jwt')
+    await expect(page).toHaveURL(/\/login$/)
+    expect(await readWebStorage(page)).not.toContain('attacker-supplied-jwt')
+
+    await page.goto('/dashboard')
+    await expect(page).toHaveURL(/\/login/)
   })
 
   test('Auth Universe split-screen displays brand cosmos and interactive remediation preview', async ({ page }) => {
@@ -265,7 +286,10 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
   })
 
   test('Preserves intended deep-link route after anonymous login', async ({ page }) => {
+    // The session is the HttpOnly cookie set by /auth/login: until then /auth/me is 401.
+    let signedIn = false
     await page.route('**/api/v1/auth/login', async (route) => {
+      signedIn = true
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -280,6 +304,14 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
       })
     })
     await page.route('**/api/v1/auth/me', async (route) => {
+      if (!signedIn) {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Not authenticated', status_code: 401 }),
+        })
+        return
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -327,10 +359,8 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
   })
 
   test('Role-restricted pages fail closed with 403 ForbiddenState without clearing session', async ({ page }) => {
-    // Inject active viewer session
-    await page.addInitScript(() => {
-      localStorage.setItem('revora_token', 'active-viewer-token')
-    })
+    // Active viewer session carried by HttpOnly cookies (stubbed /auth/me below)
+    const refreshCalls = trackRefreshCalls(page)
 
     await page.route('**/api/v1/auth/me', async (route) => {
       await route.fulfill({
@@ -396,13 +426,13 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     await expect(page.getByText('HTTP 403 Forbidden')).toBeVisible()
     await expect(page.getByText('Access Restricted (403)')).toBeVisible()
 
-    // Assert that token is NOT cleared on 403
-    const token = await page.evaluate(() => localStorage.getItem('revora_token'))
-    expect(token).toBe('active-viewer-token')
-
     // Click "Dashboard" in ForbiddenState to navigate back safely
     await forbidden.getByRole('button', { name: 'Dashboard' }).click()
     await expect(page).toHaveURL(/\/dashboard/)
     await expect(page.locator('[data-testid="forbidden-state"]')).not.toBeVisible()
+
+    // The 403 did NOT end the session: no refresh or re-login was triggered
+    expect(refreshCalls()).toBe(0)
+    expect(await readWebStorage(page)).toBe('{}{}')
   })
 })
