@@ -1,5 +1,6 @@
 """Periodic maintenance on Celery beat: schedule, settings, and run-twice idempotency (Issue #181)."""
 
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -18,7 +19,7 @@ from app.models.webhook_delivery import WebhookDelivery
 from app.services.digest_service import DigestService
 from app.services.email.factory import get_default_mock_provider
 
-_SECURE = {"_env_file": None, "SECRET_KEY": "s" * 48, "ENCRYPTION_KEY": "k" * 32}
+_SECURE = {"_env_file": None, "SECRET_KEY": secrets.token_urlsafe(48), "ENCRYPTION_KEY": secrets.token_urlsafe(48)}
 
 
 def utc_now() -> datetime:

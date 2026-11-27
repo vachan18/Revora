@@ -40,8 +40,15 @@ This document provides a comprehensive specification of all environment variable
 
 | Variable Name | Type | Default | Sensitive | Description |
 |---|---|---|:---:|---|
-| `SECRET_KEY` | string | `change-this-...` | **CRITICAL** | Secret key used for signing JWT access tokens and state parameters. Must be >= 32 characters. |
-| `ENCRYPTION_KEY` | string | `None` | **CRITICAL** | 32-byte Fernet key used to encrypt AI API keys and OAuth tokens stored at rest in the database. |
+| `SECRET_KEY` | string | `None` | **CRITICAL** | Secret key used for signing JWT access tokens and state parameters. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
+| `ENCRYPTION_KEY` | string | `None` | **CRITICAL** | 32-byte Fernet key used to encrypt AI API keys and OAuth tokens stored at rest in the database. Must differ from `SECRET_KEY`. |
+
+**Startup validation in hosted environments (`uat`, `staging`, `prod`, `production`, Issue #224).** The backend refuses to start, listing every problem in one error without echoing values, when:
+- `SECRET_KEY`, `ENCRYPTION_KEY`, `GITHUB_WEBHOOK_SECRET`, or `METRICS_TOKEN` (when set) is missing, shorter than 32 characters, a known default, a placeholder (`change-this…`, `REPLACE_WITH…`, `${…}`), a repeated or sequential pattern, or low-entropy;
+- `SECRET_KEY` equals `ENCRYPTION_KEY`;
+- `GITHUB_APP_ID` is set without a strong `GITHUB_WEBHOOK_SECRET` and a private key, or `GITHUB_CLIENT_ID` without `GITHUB_CLIENT_SECRET`;
+- `DATABASE_URL` is SQLite, or `DATABASE_URL` / `REDIS_URL` / `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` embed a default or placeholder password (`postgres`, `password`, `changeme`, `redis`, …);
+- `COOKIE_SAMESITE=none` or `CORS_ORIGINS` contains `*`.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | integer | `1440` (24h) | No | Validity duration of issued JWT authentication tokens. |
 
 ---

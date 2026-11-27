@@ -6,6 +6,7 @@ and the reviews/job service helpers.
 """
 
 import asyncio
+import secrets
 import uuid
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -574,7 +575,13 @@ def test_process_review_job_task_never_raises_so_broker_does_not_double_retry():
 # Configuration safety
 # --------------------------------------------------------------------------------------------
 
-_SECURE = dict(_env_file=None, SECRET_KEY="s" * 48, ENCRYPTION_KEY="k" * 32)
+# A valid hosted configuration (Issue #224): random keys and a PostgreSQL URL (never connected).
+_SECURE = dict(
+    _env_file=None,
+    SECRET_KEY=secrets.token_urlsafe(48),
+    ENCRYPTION_KEY=secrets.token_urlsafe(48),
+    DATABASE_URL=f"postgresql+asyncpg://revora:{secrets.token_urlsafe(24)}@db:5432/revora",
+)
 
 
 @pytest.mark.parametrize("env", ["uat", "staging", "production", "prod"])
