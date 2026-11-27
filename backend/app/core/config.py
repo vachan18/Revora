@@ -144,6 +144,9 @@ class Settings(BaseSettings):
     MAX_DIFF_FILES: int = 300
     MAX_SCAN_FILE_LINES: int = 10_000
     SCANNER_TIMEOUT_SECONDS: float = 10.0
+    # Per-process limits for scanner binaries on POSIX hosts (Issue #226).
+    SCANNER_MAX_MEMORY_MB: int = 1024  # RLIMIT_AS
+    SCANNER_MAX_FILE_WRITE_MB: int = 64  # RLIMIT_FSIZE
 
     # Webhook Security & Retention (Issue #53, #109)
     WEBHOOK_MAX_AGE_SECONDS: int = 600  # 10 minutes replay defense

@@ -87,6 +87,17 @@ class RuffASTVisitor(ast.NodeVisitor):
         self.findings.append(finding)
 
 
+def ruff_workspace_file_name(file_path: str) -> str:
+    """Workspace file name for a scan target: fixed stem, only a vetted Python suffix is kept."""
+    suffix = os.path.splitext(file_path)[1].lower()
+    return "target" + (suffix if suffix in {".py", ".pyi"} else ".py")
+
+
+def ruff_command(temp_file: str) -> List[str]:
+    """ruff invocation that ignores every config file (repo or host) and never writes a cache."""
+    return ["ruff", "check", "--isolated", "--no-cache", "--output-format", "json", "--", temp_file]
+
+
 class RuffScanner(BaseStaticScanner):
     """Ruff Scanner utilizing native binary execution with AST visitor fallback."""
 
@@ -130,13 +141,13 @@ class RuffScanner(BaseStaticScanner):
         findings = []
         try:
             async with SafeSandbox.isolated_workspace() as ws_dir:
-                file_name = os.path.basename(target.file_path)
-                temp_file = os.path.join(ws_dir, file_name)
+                # Fixed name: the PR path never influences where we write (Issue #226).
+                temp_file = os.path.join(ws_dir, ruff_workspace_file_name(target.file_path))
                 with open(temp_file, "w", encoding="utf-8") as f:  # noqa: ASYNC230
                     f.write(target.content)
 
                 code, stdout, stderr = await SafeSandbox.execute_scanner_command(
-                    ["ruff", "check", "--output-format", "json", temp_file],
+                    ruff_command(temp_file),
                     cwd=ws_dir,
                     timeout=5.0,
                 )

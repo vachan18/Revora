@@ -101,9 +101,13 @@ This document provides a comprehensive specification of all environment variable
 | `MAX_DIFF_LINES` | integer | `50000` | Maximum diff lines (`422 VALIDATION_ERROR` above it); larger webhook diffs skip static analysis. |
 | `MAX_SCAN_FILE_SIZE` | integer | `1048576` | Per-file byte limit for static scanning; larger files are skipped with a finding. |
 | `MAX_SCAN_FILE_LINES` | integer | `10000` | Per-file line limit for static scanning. |
-| `SCANNER_TIMEOUT_SECONDS` | float | `10.0` | Hard deadline per scanner run; the scanner subprocess is killed on timeout or cancellation. |
+| `SCANNER_TIMEOUT_SECONDS` | float | `10.0` | Hard deadline per scanner run; the scanner's whole process group is killed on timeout or cancellation. |
 | `SCANNER_CONCURRENCY_LIMIT` | integer | `4` | Maximum scanner tasks running at once per worker event loop. |
+| `SCANNER_MAX_MEMORY_MB` | integer | `1024` | Address-space limit (`RLIMIT_AS`) for each scanner process on Linux. |
+| `SCANNER_MAX_FILE_WRITE_MB` | integer | `64` | Largest file a scanner process may write (`RLIMIT_FSIZE`) on Linux. |
 | `CONFIDENCE_THRESHOLD_TO_COMMENT` | float | `0.75` | Minimum AI confidence score required before publishing an inline GitHub review comment. |
+
+**Scanner sandbox (Issue #226).** Scanner binaries run on untrusted PR content with an allowlisted environment (only `PATH`, locale and Windows system variables; `HOME`/`TMP` point into a per-scan 0700 workspace), CPU/memory/file-size/core limits and their own process group on Linux, output capped at 2 MB per stream, and `ruff --isolated --no-cache`. Restrict network egress for worker containers at the orchestration layer; the sandbox does not block network access by itself.
 
 ---
 
