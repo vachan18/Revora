@@ -19,7 +19,7 @@ import { cn, MARKETING_URL } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
-import { useNotificationStream } from '@/hooks/useNotificationStream'
+import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { hasRequiredRole, type UserRole } from '@/types'
 
 interface NavItem {
@@ -35,7 +35,7 @@ export const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false)
   const { user } = useUser()
   const { criticalCount, highCount } = useTelemetry()
-  const { unreadCount } = useNotificationStream()
+  const { unreadCount } = useSharedNotificationStream()
   const totalThreats = criticalCount + highCount
 
   const navItems: NavItem[] = [

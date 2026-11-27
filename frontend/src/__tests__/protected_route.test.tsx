@@ -53,6 +53,8 @@ describe('ProtectedRoute & Role-Based Access Control', () => {
 
   describe('ProtectedRoute Component', () => {
     it('redirects anonymous users to /login preserving the requested path in state and query', async () => {
+      // No session cookie: /auth/me and the follow-up refresh both return 401.
+      globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
       await act(async () => {
         root.render(
           <MemoryRouter initialEntries={['/repositories?query=revora']}>
@@ -95,6 +97,35 @@ describe('ProtectedRoute & Role-Based Access Control', () => {
 
       expect(container.querySelector('#ai-settings')).not.toBeNull()
       expect(container.textContent).toContain('AI Settings Content')
+    })
+
+    it('after a reload (no token in memory) authenticates via the HttpOnly cookie without a refresh (Issue #218)', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ user_id: 'u-1', email: 'member@revora.ai', role: 'member', organization_id: 'org-1' }),
+      })
+      globalThis.fetch = mockFetch
+      expect(apiClient.getToken()).toBeNull()
+
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/repositories']}>
+            <Routes>
+              <Route element={<ProtectedRoute />}>
+                <Route path="/repositories" element={<div id="repos">Repositories</div>} />
+              </Route>
+              <Route path="/login" element={<div>Login Page</div>} />
+            </Routes>
+          </MemoryRouter>,
+        )
+      })
+
+      expect(container.querySelector('#repos')).not.toBeNull()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch.mock.calls[0][0]).toContain('/auth/me')
+      expect(mockFetch.mock.calls[0][1]).toEqual(expect.objectContaining({ credentials: 'include' }))
+      expect(localStorage.getItem('revora_token')).toBeNull()
     })
 
     it('fails closed and renders ForbiddenState (403) when role is insufficient, without destroying session', async () => {

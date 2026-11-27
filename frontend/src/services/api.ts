@@ -54,35 +54,56 @@ export function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl()
 
+/** Key under which older builds persisted the access token; purged on load (Issue #218). */
+const LEGACY_TOKEN_STORAGE_KEY = 'revora_token'
+/** Cross-tab lock name: refresh tokens are single-use, so tabs must not rotate concurrently. */
+const REFRESH_LOCK_NAME = 'revora-auth-refresh'
+
+function purgeLegacyStoredToken(): void {
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY)
+  } catch {
+    // Storage may be unavailable (private mode, blocked site data): nothing to purge.
+  }
+}
+
+/** Run `fn` while holding a cross-tab lock when the Web Locks API exists; otherwise run it directly. */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (!locks?.request) {
+    return fn()
+  }
+  return locks.request(REFRESH_LOCK_NAME, fn)
+}
+
 class ApiClient {
   private baseUrl: string
+  /**
+   * Access token held in memory only (Issue #218). It is never written to Web Storage, where any
+   * XSS could read it. After a reload this is empty and requests authenticate with the HttpOnly
+   * `revora_access_token` cookie (sent via `credentials: 'include'`); the refresh cookie is used
+   * only when a request comes back 401, so page loads do not rotate tokens or spend the auth
+   * rate-limit budget.
+   */
   private token: string | null = null
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl
     if (typeof window !== 'undefined') {
-      this.token = localStorage.getItem('revora_token')
+      purgeLegacyStoredToken()
     }
   }
 
   setToken(token: string) {
     this.token = token
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('revora_token', token)
-    }
   }
 
   clearToken() {
     this.token = null
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('revora_token')
-    }
+    purgeLegacyStoredToken()
   }
 
   getToken(): string | null {
-    if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem('revora_token')
-    }
     return this.token
   }
 
@@ -123,13 +144,13 @@ class ApiClient {
     if (this.refreshPromise) {
       return this.refreshPromise
     }
-    this.refreshPromise = (async () => {
+    this.refreshPromise = withRefreshLock(async () => {
       try {
         const url = this.buildUrl('/auth/refresh')
         const response = await fetch(url.toString(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
+          credentials: 'include',
           body: JSON.stringify({}),
         })
         if (!response.ok) {
@@ -143,10 +164,12 @@ class ApiClient {
         return false
       } catch {
         return false
-      } finally {
-        this.refreshPromise = null
       }
-    })()
+    })
+      .catch(() => false)
+      .finally(() => {
+        this.refreshPromise = null
+      })
     return this.refreshPromise
   }
 
@@ -213,7 +236,7 @@ class ApiClient {
       fetch(url.toString(), {
         method: 'GET',
         headers: this.getHeaders(),
-        credentials: 'same-origin',
+        credentials: 'include',
       })
     const response = await makeRequest()
     return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)
@@ -225,7 +248,7 @@ class ApiClient {
       fetch(url.toString(), {
         method: 'POST',
         headers: this.getHeaders(),
-        credentials: 'same-origin',
+        credentials: 'include',
         body: body ? JSON.stringify(body) : undefined,
       })
     const response = await makeRequest()
@@ -238,7 +261,7 @@ class ApiClient {
       fetch(url.toString(), {
         method: 'PUT',
         headers: this.getHeaders(),
-        credentials: 'same-origin',
+        credentials: 'include',
         body: body ? JSON.stringify(body) : undefined,
       })
     const response = await makeRequest()
@@ -251,7 +274,7 @@ class ApiClient {
       fetch(url.toString(), {
         method: 'PATCH',
         headers: this.getHeaders(),
-        credentials: 'same-origin',
+        credentials: 'include',
         body: body ? JSON.stringify(body) : undefined,
       })
     const response = await makeRequest()
@@ -264,7 +287,7 @@ class ApiClient {
       fetch(url.toString(), {
         method: 'DELETE',
         headers: this.getHeaders(),
-        credentials: 'same-origin',
+        credentials: 'include',
       })
     const response = await makeRequest()
     return this.handleResponse<T>(response, this.isAuthPath(path) ? undefined : makeRequest)

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { authApi, apiClient } from '@/services/api'
+import { authApi } from '@/services/api'
 import { hasRequiredRole, type UserRole } from '@/types'
 import { ForbiddenState } from '@/components/shared/forbidden-state'
 
@@ -16,7 +16,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const location = useLocation()
   const [status, setStatus] = useState<
     'checking' | 'authenticated' | 'unauthenticated' | 'unauthorized'
-  >(apiClient.getToken() ? 'checking' : 'unauthenticated')
+  >('checking')
   const [userRole, setUserRole] = useState<string | null>(null)
 
   const normalizedAllowedRoles = React.useMemo(() => {
@@ -25,12 +25,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }, [allowedRoles])
 
   useEffect(() => {
-    if (!apiClient.getToken()) {
-      setStatus('unauthenticated')
-      return
-    }
-
     let active = true
+    // The access token is not persisted (Issue #218): always ask the backend, which authenticates
+    // the HttpOnly session cookie. An expired access token is refreshed by the API client's 401 path.
     authApi
       .getSession()
       .then((session) => {

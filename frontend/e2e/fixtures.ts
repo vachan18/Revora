@@ -18,5 +18,22 @@ export const test = base.extend({
   },
 })
 
+/**
+ * Count `POST /auth/refresh` calls (Issue #218). Sessions are carried by HttpOnly cookies, so a
+ * stubbed `/auth/me` stands in for a signed-in browser and page loads should not need a refresh.
+ */
+export function trackRefreshCalls(page: import('@playwright/test').Page): () => number {
+  let calls = 0
+  page.on('request', (request) => {
+    if (request.url().includes('/api/v1/auth/refresh')) calls += 1
+  })
+  return () => calls
+}
+
+/** Read every Web Storage value so specs can assert no auth token was persisted. */
+export async function readWebStorage(page: import('@playwright/test').Page): Promise<string> {
+  return page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))
+}
+
 export { expect }
 export type { Page } from '@playwright/test'

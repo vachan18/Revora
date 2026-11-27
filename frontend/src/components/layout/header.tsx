@@ -7,7 +7,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
-import { useNotificationStream } from '@/hooks/useNotificationStream'
+import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { NotificationPopover } from '@/components/notifications/notification-popover'
 
 interface HeaderProps {
@@ -17,7 +17,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
   const { user } = useUser()
   const { criticalCount } = useTelemetry()
-  const { unreadCount } = useNotificationStream()
+  const { unreadCount } = useSharedNotificationStream()
   const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false)
   return (
     <header className="h-16 border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 shadow-[0_1px_2px_0_rgba(31,32,35,0.02)]">
