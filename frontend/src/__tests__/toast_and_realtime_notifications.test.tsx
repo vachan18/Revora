@@ -10,6 +10,8 @@ import { ToastProvider } from '../context/toast-context'
 import { ToastContainer } from '../components/ui/toast/toast-container'
 import { useToast } from '../hooks/useToast'
 import { useNotificationStream } from '../hooks/useNotificationStream'
+import { useSharedNotificationStream } from '../hooks/useSharedNotificationStream'
+import { NotificationStreamProvider } from '../context/notification-stream-context'
 import { notificationApi } from '../services/api'
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
@@ -284,5 +286,61 @@ describe('Real-Time Notification Stream Hook & API Integration (Issue #95)', () 
     // Toast triggered
     expect(container.textContent).toContain('Security Gate Blocked')
     expect(container.textContent).toContain('Inspect Finding')
+  })
+
+  it('shares one stream across every unread-count consumer in the app shell (Issue #219)', async () => {
+    const unreadSpy = vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({ unread_count: 1 })
+
+    // Header, sidebar and mobile nav each show the unread count.
+    const Badge: React.FC<{ id: string }> = ({ id }) => {
+      const { unreadCount } = useSharedNotificationStream()
+      return <span data-testid={`badge-${id}`}>{unreadCount}</span>
+    }
+
+    await act(async () => {
+      root.render(
+        <ToastProvider>
+          <NotificationStreamProvider>
+            <Badge id="header" />
+            <Badge id="sidebar" />
+            <Badge id="mobile" />
+          </NotificationStreamProvider>
+          <ToastContainer />
+        </ToastProvider>,
+      )
+    })
+
+    expect(MockEventSource.instances).toHaveLength(1)
+    expect(unreadSpy).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      MockEventSource.instances[0].emit('notification', {
+        id: 'live-notif-2',
+        title: 'Review Completed',
+        message: 'No blocking findings',
+        severity: 'low',
+        event_type: 'review_completed',
+        unread_count: 4,
+      })
+    })
+
+    for (const id of ['header', 'sidebar', 'mobile']) {
+      expect(container.querySelector(`[data-testid="badge-${id}"]`)?.textContent).toBe('4')
+    }
+    expect(container.textContent?.split('Review Completed').length).toBe(2) // exactly one toast
+  })
+
+  it('refuses to read the shared stream outside its provider', () => {
+    const Orphan: React.FC = () => {
+      useSharedNotificationStream()
+      return null
+    }
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() =>
+      act(() => {
+        root.render(<Orphan />)
+      }),
+    ).toThrow(/NotificationStreamProvider/)
+    errorSpy.mockRestore()
   })
 })

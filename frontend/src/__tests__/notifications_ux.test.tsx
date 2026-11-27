@@ -12,6 +12,9 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { Header } from '../components/layout/header'
+import { Sidebar } from '../components/layout/sidebar'
+import { MobileNav } from '../components/layout/mobile-nav'
+import { NotificationStreamProvider } from '../context/notification-stream-context'
 import { NotificationPopover } from '../components/notifications/notification-popover'
 import { NotificationsPage } from '../pages/notifications'
 import { notificationApi } from '../services/api'
@@ -48,11 +51,11 @@ vi.mock('../hooks/useTelemetry', () => ({
   }),
 }))
 
-vi.mock('../hooks/useToast', () => ({
-  useToast: () => ({
-    showToast: vi.fn(),
-  }),
-}))
+vi.mock('../hooks/useToast', () => {
+  // Stable identity, like the real memoized ToastProvider value.
+  const value = { showToast: vi.fn() }
+  return { useToast: () => value }
+})
 
 vi.mock('../hooks/useTheme', () => ({
   useTheme: () => ({
@@ -132,11 +135,55 @@ describe('Notification User Experience (Issue #93)', () => {
     container.remove()
   })
 
+  it('opens a single notification stream for the whole shell: header, sidebar and mobile nav (Issue #219)', async () => {
+    // Count streams open at the same time (the mocked useToast is not memoized, so the hook may
+    // legitimately close and reopen its stream across renders).
+    const open = new Set<object>()
+    let maxConcurrent = 0
+    class CountingEventSource {
+      constructor() {
+        open.add(this)
+        maxConcurrent = Math.max(maxConcurrent, open.size)
+      }
+      addEventListener() {}
+      close() {
+        open.delete(this)
+      }
+      onerror: (() => void) | null = null
+    }
+    vi.stubGlobal('EventSource', CountingEventSource)
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <NotificationStreamProvider>
+            <Sidebar />
+            <MobileNav open onClose={() => {}} />
+            <Header />
+          </NotificationStreamProvider>
+        </MemoryRouter>
+      )
+    })
+
+    expect(open.size).toBe(1)
+    expect(maxConcurrent).toBe(1)
+    expect(notificationApi.getUnreadCount).toHaveBeenCalledTimes(1)
+    // All three surfaces render the shared unread count (3 from the mocked API).
+    expect(container.querySelector('button[aria-label="Notifications (3 unread)"]')).not.toBeNull()
+    const badgesShowingThree = Array.from(container.querySelectorAll('span')).filter(
+      (el) => el.children.length === 0 && el.textContent?.trim() === '3',
+    )
+    expect(badgesShowingThree.length).toBeGreaterThanOrEqual(3)
+    vi.unstubAllGlobals()
+  })
+
   it('renders global bell button and displays unread badge when unreadCount > 0', async () => {
     await act(async () => {
       root.render(
         <MemoryRouter>
-          <Header />
+          <NotificationStreamProvider>
+            <Header />
+          </NotificationStreamProvider>
         </MemoryRouter>
       )
     })
