@@ -13,7 +13,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF.svg)](https://vitejs.dev)
-[![Node 22](https://img.shields.io/badge/Node-22_LTS-339933.svg)](https://nodejs.org/)
+[![Node 26](https://img.shields.io/badge/Node-26_LTS-339933.svg)](https://nodejs.org/)
 [![uv](https://img.shields.io/badge/deps-uv_lockfile-DE5FE9.svg)](https://docs.astral.sh/uv/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-38BDF8.svg)](https://tailwindcss.com/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
@@ -122,7 +122,7 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 
 ## 5. Quick Start Guide
 
-**Prerequisites:** Docker (Option A), or Python 3.12+ with [`uv`](https://docs.astral.sh/uv/) and Node.js 22 LTS (Option B; see `.nvmrc`).
+**Prerequisites:** Docker (Option A), or Python 3.12+ with [`uv`](https://docs.astral.sh/uv/) and Node.js 26 LTS (Option B; see `.nvmrc`).
 
 ### Option A: Local Containerized Stack (Docker Compose)
 

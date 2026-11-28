@@ -9,7 +9,7 @@ This guide details how to set up, run, and test the REVORA platform in the **LOC
 Before starting, ensure the following software is installed on your local machine:
 
 - **Python**: 3.12 or higher
-- **Node.js**: 20.x or higher (`npm` 10.x+)
+- **Node.js**: 26.x (see `.nvmrc`)
 - **Git**: 2.40+
 - **Docker & Docker Compose**: (Optional, recommended for PostgreSQL & Redis)
 
