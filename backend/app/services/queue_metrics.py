@@ -72,6 +72,7 @@ async def collect(session: AsyncSession) -> Dict[str, object]:
                 .limit(MAX_DURATION_SAMPLES)
             )
         ).scalars()
+        if r is not None
     ]
     attempts_24h = (
         await session.execute(

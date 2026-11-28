@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
@@ -622,9 +622,10 @@ class GitHubReviewPublisher:
             try:
                 return await self._execute_claimed_job(job_id, worker_id, stmt, lease)
             except asyncio.CancelledError:
-                if not (lease.lost or lease.timed_out):
+                timeout_exc = lease.timeout_exc
+                if not lease.lost and timeout_exc is None:
                     raise  # a genuine cancellation, not one the lease keeper caused
-                asyncio.current_task().uncancel()
+                runner.uncancel_current_task()
                 try:
                     await self.session.rollback()
                 except Exception as rollback_err:  # a query interrupted mid-flight can leave the connection unusable
@@ -633,20 +634,29 @@ class GitHubReviewPublisher:
                     # Another worker owns the job now; its state is not ours to change.
                     logger.warning("review_job_lease_lost job_id=%s", sanitize_log_value(job_id))
                     return {"status": "lease_lost", "job_id": job_id}
+                if timeout_exc is None:  # unreachable: not lost, so the keeper timed out
+                    raise
                 # Soft time limit hit before the main failure handler was reached.
                 await lease.stop()
                 await runner.record_failure(self.session, job_id, worker_id, runner.failure_for_code("timeout"))
-                raise lease.timeout_exc from None
+                raise timeout_exc from None
 
     def _lease_session_factory(self) -> async_sessionmaker:
         """Sessions for lease renewal, on the same database as this publisher's session."""
         return async_sessionmaker(bind=self.session.bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
 
     async def _execute_claimed_job(
-        self, job_id: str, worker_id: str, stmt: Any, lease: runner.LeaseKeeper
+        self,
+        job_id: str,
+        worker_id: str,
+        stmt: Select[ReviewJob, PullRequest, Repository, Review],
+        lease: runner.LeaseKeeper,
     ) -> Dict[str, Any]:
         """Run a job this worker has claimed. ``lease`` renews the claim in the background."""
-        job, pr, repo, review = (await self.session.execute(stmt)).first()
+        row = (await self.session.execute(stmt)).first()
+        if row is None:  # deleted between the claim and now (repository or PR removed)
+            raise RevoraException(f"ReviewJob {job_id} not found", status_code=404)
+        job, pr, repo, review = row
 
         # Plain values captured now: the session is rolled back on failure, which expires ORM objects.
         review_id = review.id
@@ -1062,11 +1072,12 @@ class GitHubReviewPublisher:
         except (Exception, asyncio.CancelledError) as caught:
             exc: BaseException = caught
             if isinstance(caught, asyncio.CancelledError):
-                if not lease.timed_out:
+                timeout_exc = lease.timeout_exc
+                if timeout_exc is None:
                     raise  # lost lease or a genuine cancellation: handled by the caller
                 # The soft time limit landed in the lease keeper, which cancelled us; record it as a timeout.
-                asyncio.current_task().uncancel()
-                exc = lease.timeout_exc
+                runner.uncancel_current_task()
+                exc = timeout_exc
             failure = runner.classify_failure(exc)
             logger.error(
                 "review_job_failed job_id=%s code=%s error_type=%s", job_id, failure.code, type(exc).__name__

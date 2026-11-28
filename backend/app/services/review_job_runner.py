@@ -415,6 +415,13 @@ async def find_dispatchable_jobs(session: AsyncSession, limit: int = 100) -> Lis
     return [tuple(row) for row in (await session.execute(stmt)).all()]
 
 
+def uncancel_current_task() -> None:
+    """Clear a cancellation this code requested itself (by ``LeaseKeeper``) once it has been handled."""
+    task = asyncio.current_task()
+    if task is not None:
+        task.uncancel()
+
+
 def _is_soft_time_limit(exc: BaseException) -> bool:
     # Matched by name so this module does not import Celery (the inline API path runs without it).
     return type(exc).__name__ == "SoftTimeLimitExceeded"
@@ -467,7 +474,7 @@ class LeaseKeeper:
         self._clock = clock
         self._owner: Optional[asyncio.Task] = None
         self._task: Optional[asyncio.Task] = None
-        self._started: Optional[datetime] = None
+        self._started: datetime = clock()
 
     @property
     def timed_out(self) -> bool:
@@ -479,9 +486,8 @@ class LeaseKeeper:
         self._task = asyncio.create_task(self._run(), name=f"review-job-lease-{self.job_id}")
         return self
 
-    async def __aexit__(self, *exc_info: Any) -> bool:
+    async def __aexit__(self, *exc_info: Any) -> None:
         await self.stop()
-        return False
 
     async def stop(self) -> None:
         """Stop renewing. Idempotent. A cancellation of the caller itself still propagates."""
