@@ -55,6 +55,13 @@ celery_app.conf.update(
             "schedule": crontab(minute=0, hour=settings.DIGEST_DISPATCH_HOUR_UTC),
             "options": {"expires": DAILY_TASK_EXPIRES_SECONDS},
         },
+        # Runs every day with a per-ISO-week claim: one digest per week (normally Monday), and a missed or failed
+        # Monday is caught up the next day. Also a no-op unless DIGEST_DISPATCH_ENABLED is true.
+        "dispatch-weekly-review-digests": {
+            "task": "app.workers.tasks.dispatch_weekly_review_digests_task",
+            "schedule": crontab(minute=5, hour=settings.DIGEST_DISPATCH_HOUR_UTC),
+            "options": {"expires": DAILY_TASK_EXPIRES_SECONDS},
+        },
     },
 )
 

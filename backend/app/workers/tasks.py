@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 
 from app.core.config import settings
 from app.workers.celery_app import celery_app
@@ -141,13 +141,27 @@ def prune_expired_notifications_task(
 
 @celery_app.task
 def dispatch_daily_review_digests_task() -> Dict[str, Any]:
-    """Daily digest email to subscribed users (Issues #96, #181).
+    """Daily digest email to daily-frequency users (Issues #96, #181).
 
     A no-op unless DIGEST_DISPATCH_ENABLED is true. Idempotent per UTC day: each user is claimed atomically
     before sending, so a second run (restart, manual call, duplicate beat) sends nothing more.
     """
+    return _run_digest_dispatch("daily")
+
+
+@celery_app.task
+def dispatch_weekly_review_digests_task() -> Dict[str, Any]:
+    """Weekly digest email to weekly-frequency users (Issue #200).
+
+    Scheduled every day but idempotent per ISO week (UTC): the first successful run of the week sends it,
+    normally Monday, and later runs that week send nothing. A no-op unless DIGEST_DISPATCH_ENABLED is true.
+    """
+    return _run_digest_dispatch("weekly")
+
+
+def _run_digest_dispatch(frequency: Literal["daily", "weekly"]) -> Dict[str, Any]:
     if not settings.DIGEST_DISPATCH_ENABLED:
-        logger.info("digest_dispatch_disabled")
+        logger.info("digest_dispatch_disabled frequency=%s", frequency)
         return {"skipped": "disabled"}
 
     async def _execute() -> Dict[str, int]:
@@ -155,7 +169,10 @@ def dispatch_daily_review_digests_task() -> Dict[str, Any]:
         from app.services.digest_service import DigestService
 
         async with AsyncSessionLocal() as session:
-            return await DigestService(session, email_provider=email_provider).dispatch_daily_digests()
+            service = DigestService(session, email_provider=email_provider)
+            if frequency == "weekly":
+                return await service.dispatch_weekly_digests()
+            return await service.dispatch_daily_digests()
 
     try:
         from app.services.email.factory import get_email_provider
@@ -163,12 +180,17 @@ def dispatch_daily_review_digests_task() -> Dict[str, Any]:
         email_provider = get_email_provider()
         if settings.is_hosted and email_provider.provider_name == "mock":
             # The factory silently falls back to the in-memory mock when SMTP is unconfigured. Sending would mark
-            # every user as served for the day while nobody receives anything, so refuse instead.
-            logger.error("digest_dispatch_no_email_provider environment=%s", settings.ENVIRONMENT.lower())
+            # every user as served for the period while nobody receives anything, so refuse instead.
+            logger.error(
+                "digest_dispatch_no_email_provider frequency=%s environment=%s",
+                frequency,
+                settings.ENVIRONMENT.lower(),
+            )
             return {"skipped": "no_email_provider"}
         summary = asyncio.run(_execute())
         logger.info(
-            "digest_dispatch total_users=%d sent=%d failed=%d skipped_already_sent=%d",
+            "digest_dispatch frequency=%s total_users=%d sent=%d failed=%d skipped_already_sent=%d",
+            frequency,
             summary["total_users"],
             summary["sent"],
             summary["failed"],
@@ -176,5 +198,5 @@ def dispatch_daily_review_digests_task() -> Dict[str, Any]:
         )
         return summary
     except Exception as exc:
-        logger.error("digest_dispatch_error error_type=%s", type(exc).__name__)
+        logger.error("digest_dispatch_error frequency=%s error_type=%s", frequency, type(exc).__name__)
         return {"total_users": 0, "sent": 0, "failed": 0, "skipped_already_sent": 0, "error": 1}
