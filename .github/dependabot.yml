@@ -16,10 +16,6 @@ updates:
     groups:
       frontend-minor-and-patch:
         update-types: ["minor", "patch"]
-    ignore:
-      # @types/node majors track the Node runtime (Node 22, pinned in CI and engines). Upgrade with it: #204.
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: "npm"
     directory: "/marketing"
     schedule:
@@ -33,12 +29,10 @@ updates:
     schedule:
       interval: "weekly"
     ignore:
-      # Runtime images must match the versions CI tests (Python 3.12, Node 22).
-      # Version upgrades are a coordinated change tracked in #204; patch and digest updates still flow.
+      # The Python image must match the version CI tests (Python 3.12).
+      # The upgrade is a coordinated change tracked in #204; patch and digest updates still flow.
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "node"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -3,8 +3,8 @@
 # Multi-stage build: static Astro site served by Nginx
 # ==============================================================================
 
-# Astro 7 requires Node >= 22
-FROM node:22-alpine AS builder
+# Node 26 matches CI and engines.node (#204)
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 

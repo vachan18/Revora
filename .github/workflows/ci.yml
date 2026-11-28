@@ -107,9 +107,7 @@ jobs:
           uv run alembic check
 
   frontend-lint-and-typecheck:
-    # NOTE: runs on Node 22. The display name is kept as "(Node 20)" because branch protection on main
-    # requires a check with exactly this name; rename both together in repo settings.
-    name: Frontend CI (Node 20)
+    name: Frontend CI
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -118,7 +116,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
 
       - name: Frontend Build Verification
         run: |
@@ -142,7 +140,7 @@ jobs:
           fi
 
   marketing-build:
-    name: Marketing Site Build (Node 22)
+    name: Marketing Site Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -151,7 +149,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
           cache-dependency-path: marketing/package-lock.json
 
@@ -171,7 +169,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
