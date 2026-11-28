@@ -3,6 +3,7 @@
 from typing import Optional
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationError, ConflictError
@@ -19,6 +20,7 @@ from app.models.user import User
 from app.repositories.org_repository import OrganizationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.onboarding import GITHUB_LOGIN_PATTERN
 from app.services.audit_service import AuditService
 
 
@@ -137,18 +139,8 @@ class AuthService:
             organization_id=user.organization_id,
         )
 
-    async def get_or_create_github_user(self, email: str, full_name: Optional[str] = None) -> TokenResponse:
-        user = await self.user_repo.get_by_email(email.lower())
-        if not user:
-            user = User(
-                email=email.lower(),
-                hashed_password=get_password_hash("github-oauth-managed-account"),
-                full_name=full_name or email.split("@")[0],
-                role="admin",
-                is_active=True,
-            )
-            user = await self.user_repo.create(user)
-
+    def issue_session(self, user: User) -> TokenResponse:
+        """Mint a fresh access/refresh token pair carrying the user's current role and organization."""
         family_id = str(uuid4())
         token = create_access_token(
             subject=user.id,
@@ -164,6 +156,54 @@ class AuthService:
             email=user.email,
             family_id=family_id,
         )
+        return TokenResponse(
+            access_token=token,
+            refresh_token=refresh,
+            expires_in_seconds=86400,
+            user_id=user.id,
+            email=user.email,
+            role=user.role,
+            organization_id=user.organization_id,
+        )
+
+    async def _link_verified_github_login(self, user: User, github_login: Optional[str]) -> None:
+        """Record the GitHub login proven by OAuth, unless another account already holds it (Issue #145)."""
+        if not github_login or not GITHUB_LOGIN_PATTERN.fullmatch(github_login):
+            return
+        login = github_login.lower()
+        if user.github_login_verified:
+            # A verified link is never replaced implicitly, e.g. by signing in with a different GitHub account.
+            return
+        holder = (
+            await self.session.execute(select(User).where(User.github_login == login, User.id != user.id))
+        ).scalar_one_or_none()
+        if holder is not None:
+            if holder.github_login_verified:
+                return
+            # OAuth proves ownership; an unverified, typed-in claim by another account must not block it.
+            holder.github_login = None
+            await self.session.flush()
+        user.github_login = login
+        user.github_login_verified = True
+        await self.session.commit()
+        await self.session.refresh(user)
+
+    async def get_or_create_github_user(
+        self, email: str, full_name: Optional[str] = None, github_login: Optional[str] = None
+    ) -> TokenResponse:
+        user = await self.user_repo.get_by_email(email.lower())
+        if not user:
+            user = User(
+                email=email.lower(),
+                hashed_password=get_password_hash("github-oauth-managed-account"),
+                full_name=full_name or email.split("@")[0],
+                role="admin",
+                is_active=True,
+            )
+            user = await self.user_repo.create(user)
+
+        await self._link_verified_github_login(user, github_login)
+        token_info = self.issue_session(user)
 
         audit = AuditService(self.session)
         await audit.record_event(
@@ -175,15 +215,7 @@ class AuthService:
             details={"email": user.email, "role": user.role},
         )
 
-        return TokenResponse(
-            access_token=token,
-            refresh_token=refresh,
-            expires_in_seconds=86400,
-            user_id=user.id,
-            email=user.email,
-            role=user.role,
-            organization_id=user.organization_id,
-        )
+        return token_info
 
     async def refresh_access_token(self, refresh_token_str: str) -> TokenResponse:
         """Validate refresh token and issue a newly generated access token and refresh token."""

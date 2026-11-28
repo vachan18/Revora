@@ -33,6 +33,7 @@ from app.review_engine.schemas import (
     Severity,
     ValidationStatus,
 )
+from app.review_engine.static_scan import run_static_scan
 from app.review_engine.telemetry import OP_ANALYZE_DIFF, ai_call_scope, persist_ai_calls
 from app.schemas.ai_usage import ReviewAIUsage
 from app.schemas.auth import UserSession
@@ -105,30 +106,7 @@ async def scan_static(
 ) -> ReviewEngineResult:
     """Execute deterministic static analysis suite (Bandit, Ruff, ESLint, Semgrep, Secrets, Dependencies) on unified diff."""
     await _authorize_diff_scope(payload, current_session, db)
-    import time
-
-    from app.review_engine.parser.diff_parser import DiffParser
-    from app.review_engine.static.manager import StaticAnalysisManager
-    from app.review_engine.validator import FindingValidator
-
-    start_time = time.perf_counter()
-    parsed_diff = DiffParser.parse_diff(payload.diff_text)
-    mgr = StaticAnalysisManager()
-    static_findings = await mgr.scan_diff(parsed_diff)
-    validated = FindingValidator.validate_line_references(static_findings, parsed_diff)
-    final_findings = FindingValidator.deduplicate_findings(validated)
-    duration_ms = int((time.perf_counter() - start_time) * 1000)
-    summary = FindingValidator.calculate_summary(
-        findings=final_findings,
-        duration_ms=duration_ms,
-        provider_used="deterministic-static-engine",
-        model_used="bandit+ruff+eslint+semgrep+secrets+deps",
-    )
-    return ReviewEngineResult(
-        commit_sha=payload.commit_sha or "HEAD",
-        findings=final_findings,
-        summary=summary,
-    )
+    return await run_static_scan(payload.diff_text, payload.commit_sha)
 
 
 @router.get("", response_model=PaginatedResponse[ReviewRead], status_code=status.HTTP_200_OK)

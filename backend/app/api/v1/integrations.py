@@ -1,6 +1,7 @@
 """GitHub Integration API Router."""
 
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -26,6 +27,18 @@ from app.schemas.integration import (
 from app.schemas.pull_request import PullRequestRead
 from app.schemas.repository import RepositoryRead
 
+# GitHub App slugs are lowercase alphanumerics and hyphens; anything else is a misconfiguration, not a URL to build.
+_APP_SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$")
+
+
+def github_app_install_url() -> Optional[str]:
+    """Install link for the configured GitHub App, or None when the slug is unset or malformed."""
+    slug = (settings.GITHUB_APP_SLUG or "").strip().lower()
+    if not slug or not _APP_SLUG_PATTERN.fullmatch(slug):
+        return None
+    return f"https://github.com/apps/{slug}/installations/new"
+
+
 router = APIRouter(prefix="/integrations/github", tags=["GitHub Integration"], dependencies=[Depends(check_rate_limit)])
 
 
@@ -41,6 +54,7 @@ async def get_github_integration_status(
         app_id=settings.GITHUB_APP_ID,
         webhook_configured=bool(settings.GITHUB_WEBHOOK_SECRET),
         message=msg,
+        install_url=github_app_install_url(),
     )
 
 

@@ -23,6 +23,7 @@ from app.models.review_configuration import ReviewConfiguration
 from app.models.webhook_delivery import WebhookDelivery
 
 PRE_RECONCILE = "0011_review_job_lease_recovery"
+RECONCILE = "0012_reconcile_schema_drift"
 
 
 @pytest.fixture
@@ -121,14 +122,18 @@ def test_uniqueness_still_enforced_after_0012(migrated_db):
 
 
 def test_0012_is_a_no_op_on_a_create_all_schema(migrated_db):
-    """A database built by create_all and stamped must upgrade cleanly and stay drift-free."""
+    """A database built by create_all and stamped must upgrade cleanly and stay drift-free.
+
+    create_all builds today's models, which already include columns added by revisions after 0012,
+    so the upgrade stops at 0012: the revision under test.
+    """
     db_file, cfg = migrated_db
     engine = create_engine(f"sqlite:///{db_file.as_posix()}")
     Base.metadata.create_all(engine)
     engine.dispose()
     command.stamp(cfg, PRE_RECONCILE)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, RECONCILE)
 
     assert _drift(db_file) == []
 

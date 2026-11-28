@@ -12,6 +12,7 @@ class GitHubStatusResponse(BaseModel):
     app_id: Optional[int] = None
     webhook_configured: bool = False
     message: str
+    install_url: Optional[str] = None
 
 
 class GitHubSyncRequest(BaseModel):

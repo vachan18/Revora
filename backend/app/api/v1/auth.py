@@ -234,6 +234,7 @@ async def github_callback(
         token_info = await service.get_or_create_github_user(
             email=email,
             full_name=gh_user.get("name") or gh_user.get("login"),
+            github_login=gh_user.get("login"),
         )
 
         # 5. Create secure, short-lived (60s) single-use handoff code (prevents JWT in URL)
