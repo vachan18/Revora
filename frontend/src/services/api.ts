@@ -15,6 +15,7 @@ import type {
   Finding,
   DashboardMetrics,
   AIProvider,
+  ConfiguredAIProvider,
   FixProposal,
   User,
   ChangedFile,
@@ -32,6 +33,15 @@ import type {
   AIBudget,
   AIBudgetStatus,
   ReviewAIUsage,
+  DemoReviewResult,
+  GitHubInstallationSummary,
+  GitHubIntegrationStatus,
+  OnboardingStatus,
+  OrganizationMember,
+  OrganizationSummary,
+  ReviewPreset,
+  TechStack,
+  WorkspaceSetupResult,
 } from '@/types'
 
 export function resolveApiBaseUrl(): string {
@@ -331,6 +341,31 @@ export const userApi = {
   getMe: () => apiClient.get<User>('/users/me'),
 }
 
+// Onboarding (Issue #145). The API key entered in the wizard goes through settingsApi.createAiProvider only.
+export const onboardingApi = {
+  getStatus: () => apiClient.get<OnboardingStatus>('/users/me/onboarding'),
+  saveStep: (step: number) => apiClient.post<OnboardingStatus>('/users/me/onboarding/step', { step }),
+  complete: (skipped = false) => apiClient.post<OnboardingStatus>('/users/me/onboarding/complete', { skipped }),
+  setupWorkspace: (payload: { organization_name: string; tech_stack: TechStack[]; review_preset: ReviewPreset }) =>
+    apiClient.post<WorkspaceSetupResult>('/users/me/onboarding/workspace', payload),
+  demoReview: () => apiClient.post<DemoReviewResult>('/users/me/onboarding/demo-review'),
+  linkGithub: (githubLogin: string) => apiClient.patch<User>('/users/me/github-link', { github_login: githubLogin }),
+}
+
+export const organizationApi = {
+  getMine: () => apiClient.get<OrganizationSummary>('/organizations/me'),
+  listMembers: () => apiClient.get<OrganizationMember[]>('/organizations/me/members'),
+}
+
+export const integrationsApi = {
+  getGithubStatus: () => apiClient.get<GitHubIntegrationStatus>('/integrations/github/status'),
+  listInstallations: () => apiClient.get<GitHubInstallationSummary[]>('/integrations/github/installations'),
+  syncInstallation: (installationId: number) =>
+    apiClient.post<{ installation_id: number; synced_count: number }>('/integrations/github/sync', {
+      installation_id: installationId,
+    }),
+}
+
 export const dashboardApi = {
   getMetrics: () => apiClient.get<DashboardMetrics>('/analytics/dashboard'),
   getDeveloperIntelligence: (repoId: string) =>
@@ -421,7 +456,7 @@ export const settingsApi = {
     api_key: string
     api_base_url?: string
     is_default?: boolean
-  }) => apiClient.post<AIProvider>('/settings/ai-providers', payload),
+  }) => apiClient.post<ConfiguredAIProvider>('/settings/ai-providers', payload),
   deleteAiProvider: (id: string) => apiClient.delete(`/settings/ai-providers/${id}`),
   toggleAiProvider: (id: string) => apiClient.patch<AIProvider>(`/settings/ai-providers/${id}/toggle`),
   testAiProvider: (id: string) =>

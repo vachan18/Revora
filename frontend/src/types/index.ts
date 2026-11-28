@@ -37,6 +37,109 @@ export interface User {
   organization_id: string | null
   created_at: string
   updated_at: string
+  /** Issue #145: false until the user finishes or skips the role-based onboarding flow. */
+  onboarding_completed: boolean
+  onboarding_step: number
+  github_login: string | null
+  /** True only when the login was proven through GitHub sign-in. */
+  github_login_verified: boolean
+}
+
+// ─── Onboarding (Issue #145) ────────────────────────────────────────────────
+
+export type OnboardingFlow = 'admin' | 'member'
+export type ReviewPreset = 'strict_security' | 'standard' | 'high_speed'
+export type TechStack =
+  | 'python'
+  | 'typescript'
+  | 'javascript'
+  | 'go'
+  | 'java'
+  | 'rust'
+  | 'ruby'
+  | 'csharp'
+  | 'php'
+  | 'kotlin'
+
+export interface OnboardingChecklistItem {
+  id: string
+  label: string
+  done: boolean
+  href: string
+}
+
+export interface OnboardingStatus {
+  flow: OnboardingFlow
+  completed: boolean
+  current_step: number
+  total_steps: number
+  needs_workspace: boolean
+  checklist: OnboardingChecklistItem[]
+  checklist_complete: boolean
+}
+
+export interface WorkspaceSetupResult {
+  organization_id: string
+  organization_name: string
+  review_preset: ReviewPreset
+  tech_stack: TechStack[]
+  organization_created: boolean
+  /** Present only when the organization was just created: the session now carries its id. */
+  session: { access_token: string } | null
+}
+
+/** A finding as the review engine returns it (backend `EngineFinding`), before it is stored. */
+export interface EngineFinding {
+  finding_id?: string | null
+  category: string
+  severity: Severity
+  file_path: string
+  line_start: number
+  line_end: number
+  title: string
+  description: string
+  suggested_remediation: string
+  rule_id?: string | null
+  cwe_id?: string | null
+}
+
+export interface DemoReviewResult {
+  filename: string
+  diff_text: string
+  result: {
+    commit_sha: string
+    findings: EngineFinding[]
+    summary: { total_findings: number; provider_used: string; duration_ms: number }
+  }
+  suggested_fix: string
+  is_sample: true
+}
+
+export interface OrganizationSummary {
+  id: string
+  name: string
+  slug: string
+}
+
+export interface OrganizationMember {
+  id: string
+  email: string
+  full_name: string | null
+  role: string
+  is_active: boolean
+}
+
+export interface GitHubIntegrationStatus {
+  configured: boolean
+  webhook_configured: boolean
+  message: string
+  install_url: string | null
+}
+
+export interface GitHubInstallationSummary {
+  id: string
+  installation_id: number
+  account_login: string
 }
 
 /** Name to show for a user: their full name, otherwise their email. Never a made-up identity. */
@@ -321,6 +424,17 @@ export interface AIProvider {
   models: AIModel[]
   is_configured: boolean
   is_active: boolean
+}
+
+/** An organization's configured provider exactly as the backend returns it (`AIProviderRead`). */
+export interface ConfiguredAIProvider {
+  id: string
+  provider_name: string
+  model_name: string
+  api_base_url: string | null
+  masked_api_key: string
+  is_active: boolean
+  is_default: boolean
 }
 
 export interface AIModel {

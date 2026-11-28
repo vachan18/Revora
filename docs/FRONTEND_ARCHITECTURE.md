@@ -75,17 +75,37 @@ frontend/
 | Route | View Component | Layout | Purpose |
 | :--- | :--- | :--- | :--- |
 | `/` | `Navigate` → `/dashboard` | — | Redirect only; the public homepage is the Astro site in `marketing/` (apex domain) |
-| `/auth` | `AuthPage` | Standalone | GitHub OAuth authentication flow & permissions modal |
+| `/auth`, `/login` | `AuthPage` | Standalone | Email/password and GitHub OAuth sign-in and sign-up |
+| `/onboarding` | `AdminOnboardingWizard` | Standalone | Admin setup wizard: workspace, AI provider, GitHub App, demo review (admin only) |
+| `/welcome` | `MemberWelcome` | Standalone | Member and viewer welcome tour: team, GitHub link, review tour |
 | `/dashboard` | `DashboardPage` | AppLayout | Central engineering telemetry and PR overview |
 | `/repositories` | `RepositoriesPage` | AppLayout | Repository connection, webhook status, and triggers |
 | `/pull-requests` | `PullRequestsPage` | AppLayout | Filterable pull request directory and review status |
 | `/pull-requests/:id` | `PRDetailPage` | AppLayout | Multi-file diff viewer with inline AI findings |
 | `/security` | `SecurityPage` | AppLayout | Vulnerability center, CWE/CVE mappings, and OWASP audit |
 | `/analytics` | `AnalyticsPage` | AppLayout | Turnaround times, defect categories, and velocity |
-| `/settings/ai` | `AISettingsPage` | AppLayout | AI provider selection, model params, and API keys |
+| `/settings/ai` | `AISettingsPage` | AppLayout | AI provider selection, model params, and API keys (admin only) |
+| `/ai-usage` | `AIUsagePage` | AppLayout | AI spend, token usage, and budget (admin only) |
+| `/notifications` | `NotificationsPage` | AppLayout | Notification inbox and preferences |
 | `/reviews` | `ReviewsPage` | AppLayout | Chronological audit trail of past automated reviews |
 | `/settings` | `SettingsPage` | AppLayout | Developer preferences, notifications, and profile |
 | `*` | `NotFoundPage` | Standalone | 404 Error handler with dashboard redirect |
+
+Every `AppLayout` route sits behind `ProtectedRoute` (session) and then `OnboardingGate` (onboarding state).
+
+---
+
+## Onboarding Flow (Issue #145)
+
+New users are guided before they reach an empty dashboard. The source of truth is the backend: `GET /users/me` carries `onboarding_completed`, and `GET /users/me/onboarding` carries the flow, the saved step, and the Getting Started checklist.
+
+- **Who goes where.** `getOnboardingPath()` (`src/lib/onboarding.ts`) sends an unfinished `admin` to `/onboarding` and an unfinished `member` or `viewer` to `/welcome`. Finished users get `null` and go where they asked.
+- **Redirect points.** `AuthPage` applies the rule right after sign-in (email and GitHub OAuth) using the profile `refreshUser()` returns. `OnboardingGate` wraps the app shell and applies it to every deep link and bookmark. Users who predate onboarding are backfilled as completed by migration `0013`, and a profile without the field is treated as completed, so nobody is trapped in the wizard.
+- **Wizard state.** Each flow keeps every step's draft in one parent component, so Back and Next never lose input, and saves the step index with `POST /users/me/onboarding/step`. Focus moves to the step heading on each step change. `?step=N` (1-based) deep-links to a step; the dashboard checklist uses it.
+- **Skipping.** "Skip to dashboard" calls `POST /users/me/onboarding/complete` with `skipped: true`. The user is not redirected again. An admin without an organization cannot skip the workspace step.
+- **Secrets.** The AI provider key exists only in `AIProviderForm` state, is sent once to `POST /settings/ai-providers`, and is cleared after the request whether it succeeded or failed. The UI only shows `masked_api_key`.
+- **Demo review.** `DemoPrSimulator` calls `POST /users/me/onboarding/demo-review`, which runs the real static engine on a fixed sample diff. No AI provider or key is used, and the panel is labeled as a sample.
+- **Checklist.** `OnboardingChecklist` sits under the dashboard header once onboarding is finished or skipped, until every item is done. Items are computed by the backend from real data (AI provider, GitHub installation, repositories for admins; GitHub link and tour for members). Its collapsed state is a per-browser convenience in `localStorage`. If the status request fails, the banner is hidden.
 
 ---
 

@@ -3,6 +3,7 @@ import React from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout'
 import { ProtectedRoute } from '@/components/protected-route'
+import { OnboardingGate } from '@/components/onboarding-gate'
 import { ChunkErrorBoundary } from '@/components/shared/chunk-error-boundary'
 import { RouteLoadingFallback } from '@/components/shared/route-loading-fallback'
 
@@ -19,6 +20,10 @@ const AISettingsPage = React.lazy(() => import('@/pages/ai-settings').then(m => 
 const ReviewsPage = React.lazy(() => import('@/pages/reviews').then(m => ({ default: m.ReviewsPage })))
 const NotificationsPage = React.lazy(() => import('@/pages/notifications').then(m => ({ default: m.NotificationsPage })))
 const SettingsPage = React.lazy(() => import('@/pages/settings').then(m => ({ default: m.SettingsPage })))
+const AdminOnboardingWizard = React.lazy(() =>
+  import('@/pages/onboarding/admin-wizard').then(m => ({ default: m.AdminOnboardingWizard })),
+)
+const MemberWelcome = React.lazy(() => import('@/pages/onboarding/member-welcome').then(m => ({ default: m.MemberWelcome })))
 const NotFoundPage = React.lazy(() => import('@/pages/not-found').then(m => ({ default: m.NotFoundPage })))
 
 const withLazy = (Component: React.LazyExoticComponent<React.ComponentType<any>>) => (
@@ -42,11 +47,25 @@ export const router = createBrowserRouter([
     path: '/login',
     element: withLazy(AuthPage),
   },
+  // Onboarding (Issue #145): full-screen, outside the app shell. Admins set up the workspace;
+  // members and viewers get the welcome tour. Both stay reachable after completion from the checklist.
+  {
+    element: <ProtectedRoute allowedRoles={['admin']} />,
+    children: [{ path: '/onboarding', element: withLazy(AdminOnboardingWizard) }],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [{ path: '/welcome', element: withLazy(MemberWelcome) }],
+  },
   {
     element: <ProtectedRoute />,
     children: [
       {
-        element: <AppLayout />,
+        element: (
+          <OnboardingGate>
+            <AppLayout />
+          </OnboardingGate>
+        ),
         children: [
           {
             path: '/dashboard',

@@ -30,6 +30,10 @@ export const fixtureUser: User = {
   organization_id: null,
   created_at: '2025-06-15T09:30:00Z',
   updated_at: '2026-11-10T14:22:00Z',
+  onboarding_completed: true,
+  onboarding_step: 0,
+  github_login: null,
+  github_login_verified: false,
 }
 
 // ─── Repositories ───────────────────────────────────────────────────────────
