@@ -3,19 +3,17 @@ import { NavLink } from 'react-router-dom'
 import { Bell, Search, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { GithubIcon } from '@/components/ui/icons'
 import { Input } from '@/components/ui/input'
-import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
-import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
 import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { NotificationPopover } from '@/components/notifications/notification-popover'
+import { UserIdentity } from './user-identity'
 
 interface HeaderProps {
   onOpenMobileNav?: () => void
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
-  const { user } = useUser()
   const { criticalCount } = useTelemetry()
   const { unreadCount } = useSharedNotificationStream()
   const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false)
@@ -102,8 +100,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
 
         <div className="h-5 w-px bg-border mx-1" />
 
-        <NavLink to="/settings" className="flex items-center gap-2">
-          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
+        <NavLink to="/settings" className="flex items-center gap-2" aria-label="Account settings">
+          <UserIdentity showText={false} />
         </NavLink>
       </div>
     </header>

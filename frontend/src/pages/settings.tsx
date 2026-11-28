@@ -4,7 +4,7 @@ import {
   User as UserIcon,
   Bell,
   Palette,
-  CheckCircle2,
+  ShieldCheck,
   LogOut,
   Sun,
   Moon,
@@ -16,15 +16,17 @@ import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/ca
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/ui/avatar'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useUser } from '@/hooks/useUser'
 import { useTheme } from '@/hooks/useTheme'
 import { useToast } from '@/hooks/useToast'
 import { apiClient, authApi, notificationApi } from '@/services/api'
 import type { Theme } from '@/context/theme-context-def'
 import type { NotificationPreference } from '@/types/toast'
+import { getUserDisplayName, getUserHandle } from '@/types'
 
 export const SettingsPage: React.FC = () => {
-  const { user } = useUser()
+  const { user, clearUser } = useUser()
   const { theme, resolvedTheme, setTheme } = useTheme()
   const { success, error: toastError } = useToast()
   const navigate = useNavigate()
@@ -33,7 +35,7 @@ export const SettingsPage: React.FC = () => {
   const [savingPrefs, setSavingPrefs] = React.useState(false)
   const [prefs, setPrefs] = React.useState<NotificationPreference>({
     id: '',
-    user_id: user.id || '',
+    user_id: user?.id ?? '',
     notify_critical_findings: true,
     notify_high_findings: true,
     notify_review_completed: true,
@@ -108,6 +110,8 @@ export const SettingsPage: React.FC = () => {
       await authApi.logout()
     } finally {
       apiClient.clearToken()
+      // Forget the profile so the next sign-in in this tab never sees this user (Issue #228).
+      clearUser()
     }
     navigate('/login')
   }
@@ -159,31 +163,44 @@ export const SettingsPage: React.FC = () => {
               <UserIcon className="w-4 h-4 text-violet-deep" />
               <span>Developer Profile</span>
             </CardTitle>
-            <CardDescription>Synchronized from your GitHub identity.</CardDescription>
+            <CardDescription>Your account details.</CardDescription>
           </CardHeader>
 
-          <div className="flex items-center gap-4 pt-2">
-            <Avatar src={user.avatar_url} fallback={user.display_name} size="lg" />
-            <div>
-              <h3 className="text-sm font-bold text-ink">{user.display_name}</h3>
-              <p className="text-xs text-ink-secondary">@{user.username}</p>
-              <div className="flex items-center gap-1.5 mt-1 text-[11px] text-emerald-700 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>GitHub OAuth Linked</span>
+          {user ? (
+            <React.Fragment key={user.id}>
+              <div className="flex items-center gap-4 pt-2">
+                <Avatar fallback={getUserDisplayName(user)} alt={getUserDisplayName(user)} size="lg" />
+                <div>
+                  <h3 className="text-sm font-bold text-ink">{getUserDisplayName(user)}</h3>
+                  <p className="text-xs text-ink-secondary">@{getUserHandle(user)}</p>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] text-ink-secondary font-semibold capitalize">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>{user.role}</span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Display Name</label>
-              <Input defaultValue={user.display_name} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Display Name</label>
+                  <Input defaultValue={user.full_name ?? ''} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Email Address</label>
+                  <Input defaultValue={user.email} />
+                </div>
+              </div>
+            </React.Fragment>
+          ) : (
+            <div className="flex items-center gap-4 pt-2" aria-busy="true">
+              <Skeleton className="w-12 h-12 rounded-full" />
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <span className="sr-only">Loading profile</span>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Email Address</label>
-              <Input defaultValue={user.email} />
-            </div>
-          </div>
+          )}
         </Card>
 
         {/* Notifications & User Preferences Engine (Issue #95) */}

@@ -110,11 +110,9 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           id: 'user-1',
-          github_id: 1,
-          username: 'developer',
           email: 'developer@revora.ai',
-          avatar_url: 'https://github.com/developer.png',
-          display_name: 'Revora Engineer',
+          full_name: 'Dana Developer',
+          role: 'member',
         }),
       })
     })
@@ -328,11 +326,8 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           id: 'user-1',
-          github_id: 1,
-          username: 'developer',
           email: 'developer@revora.ai',
-          avatar_url: 'https://github.com/developer.png',
-          display_name: 'Revora Engineer',
+          full_name: 'Dana Developer',
           role: 'member',
         }),
       })
@@ -379,11 +374,8 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           id: 'viewer-1',
-          github_id: 2,
-          username: 'viewer',
           email: 'viewer@revora.ai',
-          avatar_url: 'https://github.com/viewer.png',
-          display_name: 'Revora Viewer',
+          full_name: 'Vic Viewer',
           role: 'viewer',
         }),
       })
@@ -434,5 +426,84 @@ test.describe('Flow 1: Authentication & Session Persistence', () => {
     // The 403 did NOT end the session: no refresh or re-login was triggered
     expect(refreshCalls()).toBe(0)
     expect(await readWebStorage(page)).toBe('{}{}')
+  })
+
+  test('Signing in shows the real user and their role-gated nav without a reload (Issue #228)', async ({ page }) => {
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    const users = {
+      admin: { id: 'user-admin', email: 'ada@acme.dev', full_name: 'Ada Admin', role: 'admin' },
+      member: { id: 'user-member', email: 'max@acme.dev', full_name: 'Max Member', role: 'member' },
+    } as const
+    // The HttpOnly session cookie only exists after /auth/login; until then both profile endpoints are 401.
+    let current: (typeof users)[keyof typeof users] | null = null
+
+    // Catch-all first: later routes take precedence, so the specific stubs below win.
+    await page.route('**/api/v1/**', (route) => route.fulfill(json({ items: [], total: 0 })))
+    await page.route('**/api/v1/auth/login', (route) => {
+      const { email } = route.request().postDataJSON() as { email: string }
+      current = email === users.admin.email ? users.admin : users.member
+      return route.fulfill(json({ access_token: `token-${current.id}`, token_type: 'bearer', expires_in_seconds: 3600 }))
+    })
+    await page.route('**/api/v1/auth/logout', (route) => {
+      current = null
+      return route.fulfill(json({ message: 'Successfully logged out and session revoked.' }))
+    })
+    await page.route('**/api/v1/auth/refresh', (route) => route.fulfill(json({ detail: 'No session' }, 401)))
+    await page.route('**/api/v1/auth/me', (route) =>
+      current
+        ? route.fulfill(json({ user_id: current.id, email: current.email, role: current.role, organization_id: 'org-1' }))
+        : route.fulfill(json({ detail: 'Not authenticated', status_code: 401 }, 401)),
+    )
+    await page.route('**/api/v1/users/me', (route) =>
+      current
+        ? route.fulfill(json({
+            ...current,
+            is_active: true,
+            organization_id: 'org-1',
+            created_at: '2026-11-01T00:00:00Z',
+            updated_at: '2026-11-01T00:00:00Z',
+          }))
+        : route.fulfill(json({ detail: 'Not authenticated', status_code: 401 }, 401)),
+    )
+
+    const signIn = async (email: string) => {
+      await page.fill('#auth-email', email)
+      await page.fill('#auth-password', crypto.randomUUID())
+      await page.click('button[type="submit"]')
+      await expect(page).toHaveURL(/\/dashboard/)
+    }
+
+    // 1. Fresh signed-out tab: the user provider has already seen a 401 on the login page.
+    await page.goto('/login')
+    await signIn(users.admin.email)
+
+    // 2. No reload: the desktop sidebar shows the admin's real identity and the admin-only items.
+    const sidebar = page.locator('aside')
+    await expect(sidebar.getByRole('link', { name: 'AI Usage' })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'AI Settings' })).toBeVisible()
+    await expect(sidebar.getByText('Ada Admin')).toBeVisible()
+    await expect(sidebar.getByText('@ada')).toBeVisible()
+    await expect(page.getByText(/Revora Engineer|@developer/)).toHaveCount(0)
+
+    // 3. The mobile nav agrees.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Toggle navigation' }).click()
+    await expect(page.getByRole('link', { name: 'AI Usage' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'AI Settings' })).toBeVisible()
+    // The hidden desktop sidebar stays in the DOM, so look only at what is visible.
+    await expect(page.getByText('Ada Admin').filter({ visible: true })).toHaveCount(1)
+    await page.setViewportSize({ width: 1280, height: 720 })
+
+    // 4. Log out, then a member signs in in the same tab: none of the admin's name or nav remains.
+    await page.goto('/settings')
+    await page.getByRole('button', { name: /Sign Out|Logout/ }).first().click()
+    await expect(page).toHaveURL(/\/login/)
+    await signIn(users.member.email)
+
+    await expect(sidebar.getByText('Max Member')).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'AI Usage' })).toHaveCount(0)
+    await expect(sidebar.getByRole('link', { name: 'AI Settings' })).toHaveCount(0)
+    await expect(page.getByText('Ada Admin')).toHaveCount(0)
   })
 })

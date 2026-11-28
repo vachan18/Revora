@@ -15,12 +15,12 @@ import {
   X,
 } from 'lucide-react'
 import { cn, MARKETING_URL } from '@/lib/utils'
-import { Avatar } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
 import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { hasRequiredRole, type UserRole } from '@/types'
+import { UserIdentity } from './user-identity'
 
 interface NavItem {
   label: string
@@ -68,7 +68,8 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
 
   const filteredNavItems = navItems.filter((item) => {
     if (!item.roles) return true
-    return hasRequiredRole(user.role, item.roles)
+    // Role-gated items stay hidden until the real role is known (Issue #228).
+    return hasRequiredRole(user?.role, item.roles)
   })
 
   return (
@@ -128,13 +129,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose }) => {
         </div>
 
         <div className="pt-4 border-t border-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-ink truncate">{user.display_name}</span>
-              <span className="text-[11px] text-ink-secondary truncate">@{user.username}</span>
-            </div>
-          </div>
+          <UserIdentity handleClassName="text-[11px]" />
           <ThemeToggle />
         </div>
       </div>

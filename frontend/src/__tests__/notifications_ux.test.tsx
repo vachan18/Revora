@@ -37,10 +37,15 @@ vi.mock('../hooks/useUser', () => ({
   useUser: () => ({
     user: {
       id: 'test-user',
-      display_name: 'Test Dev',
+      full_name: 'Test Dev',
       email: 'dev@revora.test',
       role: 'admin',
+      is_active: true,
+      organization_id: null,
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-01T00:00:00Z',
     },
+    status: 'authenticated',
   }),
 }))
 

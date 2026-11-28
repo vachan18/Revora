@@ -19,6 +19,7 @@ import { GithubFilledIcon, RevoraLogoMark } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { apiClient, ApiClientError, authApi } from '@/services/api'
+import { useUser } from '@/hooks/useUser'
 import { MARKETING_URL } from '@/lib/utils'
 import {
   PR_CARDS,
@@ -39,6 +40,7 @@ export const AuthPage: React.FC = () => {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const prefersReducedMotion = useReducedMotion()
+  const { refreshUser } = useUser()
 
   const [loading, setLoading] = useState(false)
   const [authSuccess, setAuthSuccess] = useState(false)
@@ -68,9 +70,11 @@ export const AuthPage: React.FC = () => {
         .post<{ access_token: string; refresh_token?: string }>('/auth/github/exchange', {
           code: oauthCode,
         })
-        .then((res) => {
+        .then(async (res) => {
           if (res?.access_token) {
             apiClient.setToken(res.access_token)
+            // Load the real profile before the app shell renders (Issue #228).
+            await refreshUser()
             setAuthSuccess(true)
             if (window.history.replaceState) {
               window.history.replaceState({}, document.title, window.location.pathname)
@@ -99,7 +103,7 @@ export const AuthPage: React.FC = () => {
       // (Issue #218); just scrub it from the address bar.
       window.history.replaceState({}, document.title, window.location.pathname)
     }
-  }, [searchParams, navigate, location.state])
+  }, [searchParams, navigate, location.state, refreshUser])
 
   const handleGitHubLogin = async () => {
     setLoading(true)
@@ -135,6 +139,8 @@ export const AuthPage: React.FC = () => {
           : await authApi.register(email, password, fullName, organizationName)
 
       apiClient.setToken(result.access_token)
+      // Load the real profile before the app shell renders (Issue #228).
+      await refreshUser()
       setAuthSuccess(true)
       const destination = getSafeDestination(
         (location.state as { from?: string } | null)?.from,
