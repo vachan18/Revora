@@ -30,7 +30,8 @@ celery_app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     # The Redis visibility timeout must exceed the longest task, otherwise a healthy long task is redelivered.
-    broker_transport_options={"visibility_timeout": settings.REVIEW_JOB_LEASE_SECONDS + 300},
+    # It follows the hard time limit, not the lease: the lease is short and renewed by a heartbeat (Issue #183).
+    broker_transport_options={"visibility_timeout": settings.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS + 300},
     # Exactly one beat process may run (see docs/operations/periodic-maintenance.md). Daily entries expire
     # after an hour so a broker backlog does not fire a stale run late; every task is safe to run twice.
     beat_schedule={

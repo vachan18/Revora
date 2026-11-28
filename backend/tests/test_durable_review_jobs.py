@@ -595,9 +595,16 @@ def test_development_may_run_without_celery():
     assert Settings(ENVIRONMENT="development", USE_CELERY=False, **_SECURE).is_hosted is False
 
 
-def test_lease_must_outlive_hard_time_limit():
+def test_lease_must_cover_several_heartbeats():
+    # The lease no longer has to outlive the hard time limit: a heartbeat renews it (Issue #183).
     with pytest.raises(ValueError, match="LEASE"):
-        Settings(REVIEW_JOB_LEASE_SECONDS=100, REVIEW_JOB_HARD_TIME_LIMIT_SECONDS=200, **_SECURE)
+        Settings(REVIEW_JOB_LEASE_SECONDS=30, REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS=20, **_SECURE)
+    assert Settings(
+        REVIEW_JOB_LEASE_SECONDS=100,
+        REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS=150,
+        REVIEW_JOB_HARD_TIME_LIMIT_SECONDS=200,
+        **_SECURE,
+    )
 
 
 # --------------------------------------------------------------------------------------------

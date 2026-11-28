@@ -10,7 +10,7 @@ at start-up. Restart beat after changing them.
 
 | Beat entry | Task | When | Effect |
 | :--- | :--- | :--- | :--- |
-| `recover-stale-review-jobs` | `recover_stale_review_jobs_task` | every `REVIEW_JOB_SWEEP_INTERVAL_SECONDS` (60 s) | Reclaims expired leases and redispatches queued jobs. |
+| `recover-stale-review-jobs` | `recover_stale_review_jobs_task` | every `REVIEW_JOB_SWEEP_INTERVAL_SECONDS` (15 s) | Reclaims expired leases and redispatches queued jobs. |
 | `prune-expired-webhook-deliveries` | `prune_expired_webhook_deliveries_task` | daily `HH:15`, `HH = WEBHOOK_PRUNE_HOUR_UTC` (02) | Deletes webhook delivery logs older than `WEBHOOK_RETENTION_DAYS` (30). |
 | `prune-expired-notifications` | `prune_expired_notifications_task` | daily `HH:45`, `HH = NOTIFICATION_PRUNE_HOUR_UTC` (03) | Archives read notifications older than `NOTIFICATION_RETENTION_DAYS` (90), then deletes archived ones older than `NOTIFICATION_ARCHIVE_PRUNE_DAYS` (180). Security, critical and high notifications are never touched. |
 | `dispatch-daily-review-digests` | `dispatch_daily_review_digests_task` | daily `HH:00`, `HH = DIGEST_DISPATCH_HOUR_UTC` (08) | Emails the daily review digest. **No-op unless `DIGEST_DISPATCH_ENABLED=true`.** |

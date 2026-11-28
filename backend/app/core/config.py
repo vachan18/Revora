@@ -78,13 +78,17 @@ class Settings(BaseSettings):
 
     # Durable review job execution (Issue #113)
     REVIEW_JOB_MAX_ATTEMPTS: int = 5
-    REVIEW_JOB_LEASE_SECONDS: int = 900  # must exceed REVIEW_JOB_HARD_TIME_LIMIT_SECONDS
+    # A running job renews its lease every HEARTBEAT seconds from a background task (Issue #183), so the lease only
+    # has to outlive a few missed heartbeats, not the whole job. A dead worker's job is recovered after at most
+    # LEASE + SWEEP_INTERVAL seconds.
+    REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS: int = 20
+    REVIEW_JOB_LEASE_SECONDS: int = 60  # must be at least 3 x REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS
     REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS: int = 600
     REVIEW_JOB_HARD_TIME_LIMIT_SECONDS: int = 660
     REVIEW_JOB_RETRY_BASE_SECONDS: int = 15
     REVIEW_JOB_RETRY_MAX_SECONDS: int = 900
     REVIEW_JOB_REDISPATCH_AFTER_SECONDS: int = 120  # re-enqueue queued jobs whose task was never sent/consumed
-    REVIEW_JOB_SWEEP_INTERVAL_SECONDS: int = 60
+    REVIEW_JOB_SWEEP_INTERVAL_SECONDS: int = 15  # must not exceed REVIEW_JOB_LEASE_SECONDS
     METRICS_TOKEN: Optional[str] = None  # bearer token required to scrape /metrics when set
 
     # Rate Limiting
@@ -205,8 +209,15 @@ class Settings(BaseSettings):
                 f"USE_CELERY must be true in the '{self.ENVIRONMENT.lower()}' environment: "
                 "process-local background tasks are lost on restart (see docs/deployment/environment-variables.md)."
             )
-        if self.REVIEW_JOB_LEASE_SECONDS <= self.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS:
-            raise ValueError("REVIEW_JOB_LEASE_SECONDS must be greater than REVIEW_JOB_HARD_TIME_LIMIT_SECONDS.")
+        if self.REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS < 1:
+            raise ValueError("REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS must be at least 1.")
+        if self.REVIEW_JOB_LEASE_SECONDS < 3 * self.REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS:
+            raise ValueError(
+                "REVIEW_JOB_LEASE_SECONDS must be at least 3 x REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS "
+                "so a healthy job survives two missed heartbeats."
+            )
+        if not 1 <= self.REVIEW_JOB_SWEEP_INTERVAL_SECONDS <= self.REVIEW_JOB_LEASE_SECONDS:
+            raise ValueError("REVIEW_JOB_SWEEP_INTERVAL_SECONDS must be between 1 and REVIEW_JOB_LEASE_SECONDS.")
         if self.REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS >= self.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS:
             raise ValueError("REVIEW_JOB_SOFT_TIME_LIMIT_SECONDS must be less than REVIEW_JOB_HARD_TIME_LIMIT_SECONDS.")
         if self.REVIEW_JOB_MAX_ATTEMPTS < 1:

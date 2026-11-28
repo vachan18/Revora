@@ -12,17 +12,20 @@ corrupt each other. State machine::
 
 A ``processing`` job whose lease has expired (worker died) is returned to
 ``queued`` (or ``dead_letter`` when attempts are exhausted) by ``recover_stale_jobs``.
+
+While a job runs, ``LeaseKeeper`` renews its short lease from a background task (Issue #183), so a dead
+worker's job is recovered within about one lease plus one sweep instead of after the whole time limit.
 """
 
 import asyncio
 import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import httpx
 from sqlalchemy import and_, func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.util import identity_key
 
 from app.core.config import settings
@@ -175,9 +178,9 @@ async def claim(
     return result.rowcount == 1
 
 
-async def heartbeat(session: AsyncSession, job_id: str, worker_id: str) -> bool:
+async def heartbeat(session: AsyncSession, job_id: str, worker_id: str, *, now: Optional[datetime] = None) -> bool:
     """Extend the lease. Returns False if this worker no longer owns the job."""
-    now = utcnow()
+    now = now or utcnow()
     stmt = (
         update(ReviewJob)
         .where(ReviewJob.id == job_id, ReviewJob.locked_by == worker_id, ReviewJob.status == "processing")
@@ -239,11 +242,17 @@ async def record_failure(
     job_id: str,
     worker_id: Optional[str],
     failure: FailureInfo,
+    *,
+    retry_delay_seconds: Optional[float] = None,
+    extra_values: Optional[Dict[str, Any]] = None,
+    now: Optional[datetime] = None,
 ) -> Optional[str]:
     """Move a processing job to queued (retry), failed, or dead_letter.
 
     Returns the new status, or None when the worker no longer owns the job (lost lease).
     ``worker_id=None`` is used by the stale-job sweeper, which has no ownership.
+    ``retry_delay_seconds`` overrides the exponential backoff (0 retries immediately) and ``extra_values``
+    are written in the same compare-and-set UPDATE.
     """
     # Discard half-finished work from the failed attempt. Only roll back when needed: a rollback
     # expires every loaded object, which callers sharing this session would otherwise trip over.
@@ -259,12 +268,13 @@ async def record_failure(
     if worker_id is not None and job.locked_by != worker_id:
         return None
 
-    now = utcnow()
+    now = now or utcnow()
     values: dict = {
         "error_code": failure.code,
         "error_message": failure.message,
         "locked_by": None,
         "lease_expires_at": None,
+        **(extra_values or {}),
     }
     if not failure.retryable:
         new_status = "failed"
@@ -274,9 +284,10 @@ async def record_failure(
         values.update(status="dead_letter", dead_lettered_at=now, completed_at=now, next_retry_at=None)
     else:
         new_status = "queued"
+        delay = compute_backoff_seconds(job.attempt_count) if retry_delay_seconds is None else retry_delay_seconds
         values.update(
             status="queued",
-            next_retry_at=now + timedelta(seconds=compute_backoff_seconds(job.attempt_count)),
+            next_retry_at=now + timedelta(seconds=delay),
             celery_task_id=None,  # forces the sweeper / retry dispatcher to enqueue a fresh task
         )
 
@@ -312,9 +323,18 @@ async def record_failure(
     return new_status
 
 
-async def recover_stale_jobs(session: AsyncSession) -> Tuple[int, int]:
-    """Return expired-lease jobs to the queue (or dead-letter them). Returns (requeued, dead_lettered)."""
-    now = utcnow()
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+async def recover_stale_jobs(session: AsyncSession, *, now: Optional[datetime] = None) -> Tuple[int, int]:
+    """Return expired-lease jobs to the queue (or dead-letter them). Returns (requeued, dead_lettered).
+
+    A dead worker's job is retried immediately (no backoff): the crash was not the job's fault, and
+    ``REVIEW_JOB_MAX_ATTEMPTS`` still bounds a job that kills every worker it runs on. The time since the
+    worker's last heartbeat is stored on the row as the recovery time (Issue #183).
+    """
+    now = now or utcnow()
     lease = timedelta(seconds=settings.REVIEW_JOB_LEASE_SECONDS)
     stale_ids = (
         await session.execute(
@@ -338,12 +358,27 @@ async def recover_stale_jobs(session: AsyncSession) -> Tuple[int, int]:
         ).scalar_one_or_none()
         if job is None or job.status != "processing" or job.locked_by != locked_by:
             continue
-        if job.lease_expires_at is not None:
-            expires = job.lease_expires_at if job.lease_expires_at.tzinfo else job.lease_expires_at.replace(tzinfo=timezone.utc)
-            if expires >= now:
-                continue
+        if job.lease_expires_at is not None and _aware(job.lease_expires_at) >= now:
+            continue
+        last_alive = job.heartbeat_at or job.started_at or job.updated_at
+        lag = max((now - _aware(last_alive)).total_seconds(), 0.0) if last_alive else None
         # Use the owner recorded on the row, so the CAS in record_failure fails if the worker finished meanwhile.
-        outcome = await record_failure(session, job_id, locked_by, failure_for_code("lease_expired"))
+        outcome = await record_failure(
+            session,
+            job_id,
+            locked_by,
+            failure_for_code("lease_expired"),
+            retry_delay_seconds=0,
+            extra_values={"last_lease_recovered_at": now, "last_lease_recovery_seconds": lag},
+            now=now,
+        )
+        if outcome is not None:
+            logger.warning(
+                "review_job_lease_recovered job_id=%s outcome=%s seconds_since_heartbeat=%s",
+                job_id,
+                outcome,
+                f"{lag:.1f}" if lag is not None else "unknown",
+            )
         if outcome == "queued":
             requeued += 1
         elif outcome == "dead_letter":
@@ -352,7 +387,11 @@ async def recover_stale_jobs(session: AsyncSession) -> Tuple[int, int]:
 
 
 async def find_dispatchable_jobs(session: AsyncSession, limit: int = 100) -> List[Tuple[str, str, str]]:
-    """Queued jobs that are due but have no live task: (job_id, repository_id, pull_request_id)."""
+    """Queued jobs that are due but have no live task: (job_id, repository_id, pull_request_id).
+
+    A job just taken back from a dead worker skips the undispatched grace period: the grace only avoids racing
+    the dispatch that follows job creation, and no such dispatch exists for a recovered job.
+    """
     now = utcnow()
     redispatch_cutoff = now - timedelta(seconds=settings.REVIEW_JOB_REDISPATCH_AFTER_SECONDS)
     grace_cutoff = now - timedelta(seconds=UNDISPATCHED_GRACE_SECONDS)
@@ -363,7 +402,10 @@ async def find_dispatchable_jobs(session: AsyncSession, limit: int = 100) -> Lis
             ReviewJob.attempt_count < ReviewJob.max_attempts,
             or_(ReviewJob.next_retry_at.is_(None), ReviewJob.next_retry_at <= now),
             or_(
-                and_(ReviewJob.celery_task_id.is_(None), ReviewJob.updated_at < grace_cutoff),
+                and_(
+                    ReviewJob.celery_task_id.is_(None),
+                    or_(ReviewJob.updated_at < grace_cutoff, ReviewJob.error_code == "lease_expired"),
+                ),
                 func.coalesce(ReviewJob.queued_at, ReviewJob.created_at) < redispatch_cutoff,
             ),
         )
@@ -371,3 +413,127 @@ async def find_dispatchable_jobs(session: AsyncSession, limit: int = 100) -> Lis
         .limit(limit)
     )
     return [tuple(row) for row in (await session.execute(stmt)).all()]
+
+
+def _is_soft_time_limit(exc: BaseException) -> bool:
+    # Matched by name so this module does not import Celery (the inline API path runs without it).
+    return type(exc).__name__ == "SoftTimeLimitExceeded"
+
+
+class LeaseKeeper:
+    """Renew a claimed job's lease in the background while the job runs (Issue #183).
+
+    Use as ``async with LeaseKeeper(...) as lease:`` around everything after a successful ``claim``. Every
+    ``interval`` seconds it extends the lease in its **own** short-lived session (an ``AsyncSession`` must not
+    be shared between concurrent tasks). When the worker process dies, the renewals stop and the sweeper
+    recovers the job once the lease runs out.
+
+    * A transient database error or a slow renewal is logged and retried on the next tick. The lease
+      tolerates two missed renewals (``LEASE >= 3 x HEARTBEAT``).
+    * If the job is no longer ours (another worker took it over), ``lost`` is set and the owning task is
+      cancelled, so this worker stops spending AI calls on a job it no longer owns.
+    * Celery's ``SoftTimeLimitExceeded`` is raised in whichever coroutine is running when the signal arrives.
+      If that is this one, it is stored in ``timeout_exc`` and the owning task is cancelled, so the timeout
+      is still recorded as a job failure.
+    * Renewal stops ``max_renew_seconds`` after the claim (default: the hard time limit). This bounds the
+      inline and local paths, which have no Celery hard limit to kill a stuck job.
+
+    Call ``await stop()`` before a terminal transition (complete / cancel / record_failure). Otherwise a
+    renewal racing the transition would see the job's own completion as a lost lease.
+    """
+
+    def __init__(
+        self,
+        job_id: str,
+        worker_id: str,
+        *,
+        session_factory: async_sessionmaker,
+        interval: Optional[float] = None,
+        max_renew_seconds: Optional[float] = None,
+        sleep: Callable[[float], Any] = asyncio.sleep,
+        clock: Callable[[], datetime] = utcnow,
+    ) -> None:
+        self.job_id = job_id
+        self.worker_id = worker_id
+        self.lost = False
+        self.timeout_exc: Optional[BaseException] = None
+        self.renewals = 0
+        self._session_factory = session_factory
+        self._interval = float(interval if interval is not None else settings.REVIEW_JOB_HEARTBEAT_INTERVAL_SECONDS)
+        self._max_renew = float(
+            max_renew_seconds if max_renew_seconds is not None else settings.REVIEW_JOB_HARD_TIME_LIMIT_SECONDS
+        )
+        self._sleep = sleep
+        self._clock = clock
+        self._owner: Optional[asyncio.Task] = None
+        self._task: Optional[asyncio.Task] = None
+        self._started: Optional[datetime] = None
+
+    @property
+    def timed_out(self) -> bool:
+        return self.timeout_exc is not None
+
+    async def __aenter__(self) -> "LeaseKeeper":
+        self._owner = asyncio.current_task()
+        self._started = self._clock()
+        self._task = asyncio.create_task(self._run(), name=f"review-job-lease-{self.job_id}")
+        return self
+
+    async def __aexit__(self, *exc_info: Any) -> bool:
+        await self.stop()
+        return False
+
+    async def stop(self) -> None:
+        """Stop renewing. Idempotent. A cancellation of the caller itself still propagates."""
+        task, self._task = self._task, None
+        if task is None or task.done():
+            return
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    def _cancel_owner(self) -> None:
+        if self._owner is not None and not self._owner.done():
+            self._owner.cancel()
+
+    async def _renew(self) -> bool:
+        async with self._session_factory() as session:
+            return await heartbeat(session, self.job_id, self.worker_id, now=self._clock())
+
+    async def _run(self) -> None:
+        loop = asyncio.get_running_loop()
+        try:
+            while True:
+                due = loop.time() + self._interval
+                await self._sleep(self._interval)
+                late = loop.time() - due
+                if late > self._interval:
+                    # The event loop was blocked; enough of these and the lease would expire under a live job.
+                    logger.warning("review_job_heartbeat_late job_id=%s late_seconds=%.1f", self.job_id, late)
+                elapsed = (self._clock() - self._started).total_seconds()
+                if elapsed >= self._max_renew:
+                    logger.warning(
+                        "review_job_heartbeat_window_exhausted job_id=%s elapsed_seconds=%.0f", self.job_id, elapsed
+                    )
+                    return
+                try:
+                    owned = await asyncio.wait_for(self._renew(), timeout=self._interval)
+                except Exception as exc:
+                    if _is_soft_time_limit(exc):
+                        raise
+                    logger.warning(
+                        "review_job_heartbeat_error job_id=%s error_type=%s", self.job_id, type(exc).__name__
+                    )
+                    continue
+                if not owned:
+                    self.lost = True
+                    logger.warning("review_job_lease_lost job_id=%s detected_by=heartbeat", self.job_id)
+                    self._cancel_owner()
+                    return
+                self.renewals += 1
+        except Exception as exc:
+            if not _is_soft_time_limit(exc):
+                # Renewal has stopped; the sweeper will recover the job when the lease runs out.
+                logger.error("review_job_heartbeat_crashed job_id=%s error_type=%s", self.job_id, type(exc).__name__)
+                raise
+            self.timeout_exc = exc
+            self._cancel_owner()
