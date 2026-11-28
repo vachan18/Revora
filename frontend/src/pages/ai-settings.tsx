@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import {
   Cpu,
-  Key,
   Shield,
   Trash2,
   Plus,
@@ -15,28 +14,14 @@ import {
 import { PageHeader } from '@/components/shared/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Dialog } from '@/components/ui/dialog'
 import { AIBudgetCard } from '@/components/shared/ai-budget-card'
 import { settingsApi } from '@/services/api'
+import { AIProviderForm } from '@/components/settings/ai-provider-form'
 import type { AIProvider } from '@/types'
-
-const PROVIDER_MODEL_PRESETS: Record<string, string[]> = {
-  groq: [
-    'llama-3.3-70b-versatile',
-    'llama-3.1-8b-instant',
-    'deepseek-r1-distill-llama-70b',
-    'mixtral-8x7b-32768',
-    'gemma2-9b-it',
-  ],
-  gemini: ['gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'],
-  openai: ['gpt-4o', 'gpt-4o-mini', 'o3-mini', 'gpt-4-turbo'],
-  anthropic: ['claude-3-7-sonnet', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022'],
-  custom: ['deepseek-v3', 'mistral-large-latest', 'meta-llama/Llama-3.3-70B-Instruct'],
-}
 
 export const AISettingsPage: React.FC = () => {
   const [providers, setProviders] = useState<AIProvider[]>([])
@@ -50,11 +35,6 @@ export const AISettingsPage: React.FC = () => {
 
   // Add Provider Dialog State
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false)
-  const [newProviderName, setNewProviderName] = useState<string>('groq')
-  const [newModelName, setNewModelName] = useState<string>('llama-3.3-70b-versatile')
-  const [newApiKey, setNewApiKey] = useState<string>('')
-  const [newBaseUrl, setNewBaseUrl] = useState<string>('')
-  const [isAdding, setIsAdding] = useState<boolean>(false)
 
   const loadProviders = useCallback(async () => {
     setIsLoading(true)
@@ -123,31 +103,11 @@ export const AISettingsPage: React.FC = () => {
     }
   }
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newApiKey) return
-    setIsAdding(true)
-    setErrorMessage(null)
-
-    try {
-      await settingsApi.createAiProvider({
-        provider_name: newProviderName,
-        model_name: newModelName,
-        api_key: newApiKey,
-        api_base_url: newBaseUrl || undefined,
-        is_default: providers.length === 0,
-      })
-      setIsAddOpen(false)
-      setNewApiKey('')
-      setNewBaseUrl('')
-      setStatusMessage('New AI Provider successfully registered.')
-      setTimeout(() => setStatusMessage(null), 2500)
-      await loadProviders()
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to create AI provider')
-    } finally {
-      setIsAdding(false)
-    }
+  const handleCreated = async () => {
+    setIsAddOpen(false)
+    setStatusMessage('New AI Provider successfully registered.')
+    setTimeout(() => setStatusMessage(null), 2500)
+    await loadProviders()
   }
 
   return (
@@ -308,105 +268,11 @@ export const AISettingsPage: React.FC = () => {
         title="Register AI Provider"
         description="Configure an LLM provider (Groq LPU, Google Gemini, Anthropic Claude, or OpenAI) for fast automated reviews."
       >
-        <form onSubmit={handleCreate} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">Provider Service</label>
-            <select
-              value={newProviderName}
-              onChange={(e) => {
-                const val = e.target.value
-                setNewProviderName(val)
-                if (val === 'groq') setNewModelName(PROVIDER_MODEL_PRESETS.groq[0])
-                else if (val === 'gemini') setNewModelName(PROVIDER_MODEL_PRESETS.gemini[0])
-                else if (val === 'anthropic') setNewModelName(PROVIDER_MODEL_PRESETS.anthropic[0])
-                else if (val === 'openai') setNewModelName(PROVIDER_MODEL_PRESETS.openai[0])
-                else setNewModelName(PROVIDER_MODEL_PRESETS.custom[0])
-              }}
-              className="w-full h-10 px-3.5 rounded-[10px] bg-surface border border-border text-xs font-semibold text-ink focus:outline-none focus:border-violet-deep shadow-xs cursor-pointer"
-            >
-              <option value="groq">⚡ Groq (Ultra-Fast LPU Inference)</option>
-              <option value="gemini">Google Gemini</option>
-              <option value="anthropic">Anthropic Claude</option>
-              <option value="openai">OpenAI</option>
-              <option value="custom">Custom / Together AI / Self-Hosted</option>
-            </select>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-ink-secondary uppercase tracking-wider">Model Name</label>
-              {PROVIDER_MODEL_PRESETS[newProviderName] && (
-                <span className="text-[11px] text-ink-muted">Quick presets:</span>
-              )}
-            </div>
-            {PROVIDER_MODEL_PRESETS[newProviderName] && (
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {PROVIDER_MODEL_PRESETS[newProviderName].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setNewModelName(m)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition-colors border ${
-                      newModelName === m
-                        ? 'bg-violet-soft text-violet-deep dark:text-violet border-violet/40 font-bold'
-                        : 'bg-surface text-ink-secondary border-border hover:bg-canvas'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Input
-              value={newModelName}
-              onChange={(e) => setNewModelName(e.target.value)}
-              placeholder="e.g. llama-3.3-70b-versatile"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">API Secret Key</label>
-            <Input
-              type="password"
-              value={newApiKey}
-              onChange={(e) => setNewApiKey(e.target.value)}
-              placeholder={
-                newProviderName === 'groq'
-                  ? 'gsk_...'
-                  : newProviderName === 'gemini'
-                  ? 'AIzaSy...'
-                  : newProviderName === 'anthropic'
-                  ? 'sk-ant-...'
-                  : 'sk-...'
-              }
-              leftIcon={<Key className="w-4 h-4 text-ink-secondary" />}
-              required
-            />
-          </div>
-
-          {newProviderName === 'custom' && (
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1.5 uppercase tracking-wider">
-                API Base URL (Optional)
-              </label>
-              <Input
-                value={newBaseUrl}
-                onChange={(e) => setNewBaseUrl(e.target.value)}
-                placeholder="https://api.together.xyz/v1"
-              />
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button type="button" onClick={() => setIsAddOpen(false)} variant="ghost" size="sm">
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={isAdding}>
-              {isAdding ? 'Saving...' : 'Register Provider'}
-            </Button>
-          </div>
-        </form>
+        <AIProviderForm
+          isDefault={providers.length === 0}
+          onCreated={handleCreated}
+          onCancel={() => setIsAddOpen(false)}
+        />
       </Dialog>
     </div>
   )

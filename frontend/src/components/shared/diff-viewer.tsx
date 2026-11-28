@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { SeverityIndicator } from '@/components/shared/severity-indicator'
 import { FixProposalModal } from '@/components/shared/fix-proposal-modal'
 import type { Finding } from '@/types'
+import { parseUnifiedDiff, type ParsedDiffLine } from '@/lib/diff'
 
 interface DiffViewerProps {
   filename: string
@@ -23,13 +24,6 @@ interface DiffViewerProps {
   githubRepoFullName?: string
   githubPrNumber?: number
   onFixApplied?: () => void
-}
-
-interface ParsedLine {
-  type: 'header' | 'add' | 'del' | 'normal'
-  content: string
-  oldLineNumber: number | null
-  newLineNumber: number | null
 }
 
 export const DiffViewer: React.FC<DiffViewerProps> = ({
@@ -48,54 +42,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
   const [highlightedLine, setHighlightedLine] = useState<number | null>(null)
 
   // Parse unified diff patch into structured lines with line numbering
-  const parsedLines = React.useMemo<ParsedLine[]>(() => {
-    if (!patch) return []
-
-    const lines = patch.split('\n')
-    const result: ParsedLine[] = []
-    let currentOld = 1
-    let currentNew = 1
-
-    for (const rawLine of lines) {
-      if (rawLine.startsWith('@@')) {
-        // Parse @@ -oldStart,oldLen +newStart,newLen @@
-        const match = rawLine.match(/@@\s*-(\d+)(?:,\d+)?\s*\+(\d+)(?:,\d+)?\s*@@/)
-        if (match) {
-          currentOld = parseInt(match[1], 10)
-          currentNew = parseInt(match[2], 10)
-        }
-        result.push({
-          type: 'header',
-          content: rawLine,
-          oldLineNumber: null,
-          newLineNumber: null,
-        })
-      } else if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
-        result.push({
-          type: 'add',
-          content: rawLine.slice(1),
-          oldLineNumber: null,
-          newLineNumber: currentNew++,
-        })
-      } else if (rawLine.startsWith('-') && !rawLine.startsWith('---')) {
-        result.push({
-          type: 'del',
-          content: rawLine.slice(1),
-          oldLineNumber: currentOld++,
-          newLineNumber: null,
-        })
-      } else {
-        result.push({
-          type: 'normal',
-          content: rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine,
-          oldLineNumber: currentOld++,
-          newLineNumber: currentNew++,
-        })
-      }
-    }
-
-    return result
-  }, [patch])
+  const parsedLines = React.useMemo<ParsedDiffLine[]>(() => parseUnifiedDiff(patch), [patch])
 
   // Helper to find any findings for a given line number
   const getFindingsForLine = (lineNum: number | null): Finding[] => {

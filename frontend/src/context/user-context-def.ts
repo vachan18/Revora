@@ -38,6 +38,14 @@ export function parseUser(data: unknown): User {
     organization_id: typeof raw.organization_id === 'string' ? raw.organization_id : null,
     created_at: typeof raw.created_at === 'string' ? raw.created_at : '',
     updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : '',
+    // A backend without onboarding fields must never trap users in the onboarding flow (Issue #145).
+    onboarding_completed: raw.onboarding_completed !== false,
+    onboarding_step:
+      typeof raw.onboarding_step === 'number' && Number.isInteger(raw.onboarding_step) && raw.onboarding_step >= 0
+        ? raw.onboarding_step
+        : 0,
+    github_login: typeof raw.github_login === 'string' && raw.github_login ? raw.github_login : null,
+    github_login_verified: raw.github_login_verified === true,
   }
 }
 

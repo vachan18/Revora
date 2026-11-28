@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
+import { OnboardingChecklist } from '@/components/shared/onboarding-checklist'
 import { MetricCard } from '@/components/shared/metric-card'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -218,6 +219,8 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </Link>
       </PageHeader>
+
+      <OnboardingChecklist />
 
       {/* Metrics Row */}
       {isLoading ? (

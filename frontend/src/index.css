@@ -370,3 +370,27 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Determinate progress bar in brand colors (Issue #145 onboarding checklist).
+   Fully custom styling: accent-color alone is ignored by some Chromium builds once the bar is sized.
+   The WebKit and Firefox pseudo-elements must stay in separate rules or both are dropped. */
+.revora-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  block-size: 0.375rem;
+  border-radius: 9999px;
+  background: var(--theme-border);
+}
+.revora-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.revora-progress::-webkit-progress-value {
+  background: var(--color-brand);
+  border-radius: 9999px;
+  transition: inline-size 0.3s;
+}
+.revora-progress::-moz-progress-bar {
+  background: var(--color-brand);
+  border-radius: 9999px;
+}

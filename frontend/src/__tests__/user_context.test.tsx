@@ -21,6 +21,10 @@ const admin: User = {
   organization_id: 'org-1',
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
+  onboarding_completed: true,
+  onboarding_step: 0,
+  github_login: null,
+  github_login_verified: false,
 }
 const member: User = { ...admin, id: 'user-member', email: 'max@acme.dev', full_name: 'Max Member', role: 'member' }
 
