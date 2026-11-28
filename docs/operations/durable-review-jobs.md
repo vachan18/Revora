@@ -69,7 +69,7 @@ re-dispatched at most `REVIEW_JOB_LEASE_SECONDS + REVIEW_JOB_SWEEP_INTERVAL_SECO
 (75s with the defaults). A job that keeps killing workers is still capped by `REVIEW_JOB_MAX_ATTEMPTS`.
 
 **Run exactly one beat instance.** Redispatching twice is harmless (the claim is atomic) but wasteful.
-Beat also runs daily retention pruning and the daily digest; see
+Beat also runs daily retention pruning and the daily and weekly digests; see
 [Periodic Maintenance](./periodic-maintenance.md) for the full schedule and how a single beat is enforced.
 
 ## Configuration

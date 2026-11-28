@@ -1,4 +1,4 @@
-"""Periodic maintenance on Celery beat: schedule, settings, and run-twice idempotency (Issue #181)."""
+"""Periodic maintenance on Celery beat: schedule, settings, and run-twice idempotency (Issues #181, #200)."""
 
 import secrets
 import uuid
@@ -14,6 +14,9 @@ from app.core.config import Settings, settings
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
 from app.models.organization import Organization
+from app.models.pull_request import PullRequest
+from app.models.repository import Repository
+from app.models.review import Review
 from app.models.user import User
 from app.models.webhook_delivery import WebhookDelivery
 from app.services.digest_service import DigestService
@@ -91,6 +94,7 @@ EXPECTED_ENTRIES = {
     "prune-expired-webhook-deliveries": "app.workers.tasks.prune_expired_webhook_deliveries_task",
     "prune-expired-notifications": "app.workers.tasks.prune_expired_notifications_task",
     "dispatch-daily-review-digests": "app.workers.tasks.dispatch_daily_review_digests_task",
+    "dispatch-weekly-review-digests": "app.workers.tasks.dispatch_weekly_review_digests_task",
 }
 
 
@@ -111,6 +115,8 @@ def test_beat_schedule_contains_all_periodic_tasks_with_registered_names():
         ("prune-expired-webhook-deliveries", 15, "WEBHOOK_PRUNE_HOUR_UTC"),
         ("prune-expired-notifications", 45, "NOTIFICATION_PRUNE_HOUR_UTC"),
         ("dispatch-daily-review-digests", 0, "DIGEST_DISPATCH_HOUR_UTC"),
+        # Weekly digests run every day too: the per-ISO-week claim limits them to one per week.
+        ("dispatch-weekly-review-digests", 5, "DIGEST_DISPATCH_HOUR_UTC"),
     ],
 )
 def test_daily_entries_are_settings_driven_crontabs_that_expire(key, minute, hour_setting):
@@ -121,6 +127,7 @@ def test_daily_entries_are_settings_driven_crontabs_that_expire(key, minute, hou
     assert isinstance(schedule, crontab)
     assert schedule.minute == {minute}
     assert schedule.hour == {getattr(settings, hour_setting)}
+    assert schedule.day_of_week == set(range(7))
     assert entry["options"]["expires"] == DAILY_TASK_EXPIRES_SECONDS
 
 
@@ -295,6 +302,7 @@ async def test_one_user_raising_does_not_abort_the_batch(db_session, organizatio
 def test_task_errors_do_not_leak_exception_text():
     from app.workers.tasks import (
         dispatch_daily_review_digests_task,
+        dispatch_weekly_review_digests_task,
         prune_expired_notifications_task,
         prune_expired_webhook_deliveries_task,
     )
@@ -307,6 +315,7 @@ def test_task_errors_do_not_leak_exception_text():
             prune_expired_webhook_deliveries_task(),
             prune_expired_notifications_task(),
             dispatch_daily_review_digests_task(),
+            dispatch_weekly_review_digests_task(),
         ]
     for result in results:
         assert result["error"] == 1
@@ -321,16 +330,221 @@ async def _run_sync(task):
 
 
 
-async def test_digest_task_refuses_mock_provider_in_hosted_environment(task_session, organization, mock_provider):
-    from app.workers.tasks import dispatch_daily_review_digests_task
-
-    await _make_user(task_session, organization)
+@pytest.mark.parametrize("frequency", ["daily", "weekly"])
+async def test_digest_task_refuses_mock_provider_in_hosted_environment(
+    task_session, organization, mock_provider, frequency
+):
+    await _make_user(task_session, organization, frequency=frequency)
     with patch.object(settings, "DIGEST_DISPATCH_ENABLED", True), patch.object(
         settings, "ENVIRONMENT", "uat"
     ), patch.object(settings, "EMAIL_PROVIDER", "smtp"), patch.object(settings, "SMTP_HOST", None):
-        result = await _run_sync(dispatch_daily_review_digests_task)
+        result = await _run_sync(_digest_task(frequency))
 
     assert result == {"skipped": "no_email_provider"}
     assert mock_provider.sent_emails == []
     marker = await task_session.scalar(select(NotificationPreference.last_digest_sent_at))
     assert marker is None
+
+
+def _digest_task(frequency: str):
+    from app.workers import tasks
+
+    return getattr(tasks, f"dispatch_{frequency}_review_digests_task")
+
+
+# ── Weekly digest (Issue #200) ──
+
+# Wednesday 2026-11-25 09:00 UTC; its ISO week starts Monday 2026-11-23 00:00 UTC.
+_WEDNESDAY = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)
+_WEEK_START = datetime(2026, 11, 23, tzinfo=timezone.utc)
+
+
+async def _set_marker(session: AsyncSession, value: datetime | None) -> None:
+    await session.execute(NotificationPreference.__table__.update().values(last_digest_sent_at=value))
+    await session.commit()
+
+
+def _at(moment: datetime):
+    return patch("app.services.digest_service.utc_now", return_value=moment)
+
+
+def test_iso_week_start_is_monday_midnight_utc():
+    from app.services.digest_service import start_of_iso_week
+
+    assert start_of_iso_week(_WEDNESDAY) == _WEEK_START
+    assert start_of_iso_week(_WEEK_START) == _WEEK_START
+    sunday_night = datetime(2026, 11, 29, 23, 59, 59, tzinfo=timezone.utc)
+    assert start_of_iso_week(sunday_night) == _WEEK_START
+
+
+async def test_weekly_task_is_a_noop_when_disabled(task_session, organization, mock_provider):
+    from app.workers.tasks import dispatch_weekly_review_digests_task
+
+    await _make_user(task_session, organization, frequency="weekly")
+    with patch.object(settings, "DIGEST_DISPATCH_ENABLED", False):
+        result = await _run_sync(dispatch_weekly_review_digests_task)
+
+    assert result == {"skipped": "disabled"}
+    assert mock_provider.sent_emails == []
+
+
+async def test_weekly_task_sends_once_when_run_twice(task_session, organization, mock_provider):
+    from app.workers.tasks import dispatch_weekly_review_digests_task
+
+    user = await _make_user(task_session, organization, frequency="weekly")
+    with patch.object(settings, "DIGEST_DISPATCH_ENABLED", True):
+        first = await _run_sync(dispatch_weekly_review_digests_task)
+        second = await _run_sync(dispatch_weekly_review_digests_task)
+
+    assert first == {"total_users": 1, "sent": 1, "failed": 0, "skipped_already_sent": 0}
+    assert second == {"total_users": 1, "sent": 0, "failed": 0, "skipped_already_sent": 1}
+    emails = mock_provider.find_emails_by_recipient(user.email)
+    assert len(emails) == 1
+    assert "Weekly Summary" in emails[0].subject
+
+
+@pytest.mark.parametrize(
+    ("marker", "sent"),
+    [
+        (None, 1),
+        (_WEEK_START - timedelta(seconds=1), 1),  # last Sunday 23:59:59: a previous week
+        (_WEEK_START - timedelta(days=6), 1),  # last Tuesday: within 7 days but a previous ISO week
+        (_WEEK_START + timedelta(minutes=1), 0),  # this Monday 00:01: already served this week
+        (_WEDNESDAY - timedelta(hours=1), 0),
+    ],
+)
+async def test_weekly_claim_boundary_is_the_start_of_the_iso_week(
+    db_session, organization, mock_provider, marker, sent
+):
+    await _make_user(db_session, organization, frequency="weekly")
+    await _set_marker(db_session, marker)
+
+    with _at(_WEDNESDAY):
+        summary = await DigestService(db_session, email_provider=mock_provider).dispatch_weekly_digests()
+
+    assert summary["sent"] == sent and summary["skipped_already_sent"] == 1 - sent
+
+
+async def test_weekly_digest_sends_nothing_more_for_the_rest_of_the_week(db_session, organization, mock_provider):
+    user = await _make_user(db_session, organization, frequency="weekly")
+    service = DigestService(db_session, email_provider=mock_provider)
+
+    for day in range(7):  # Monday .. Sunday, one run each day
+        with _at(_WEEK_START + timedelta(days=day, hours=8)):
+            await service.dispatch_weekly_digests()
+    assert len(mock_provider.find_emails_by_recipient(user.email)) == 1
+
+    with _at(_WEEK_START + timedelta(days=7, hours=8)):  # next Monday
+        next_week = await service.dispatch_weekly_digests()
+    assert next_week["sent"] == 1
+
+
+async def test_weekly_digest_only_targets_active_weekly_subscribers(db_session, organization, mock_provider):
+    weekly = await _make_user(db_session, organization, frequency="weekly")
+    await _make_user(db_session, organization, frequency="daily")
+    await _make_user(db_session, organization, frequency="off")
+    await _make_user(db_session, organization, frequency="weekly", active=False)
+    unsubscribed = await _make_user(db_session, organization, frequency="weekly")
+    await db_session.execute(
+        NotificationPreference.__table__.update()
+        .where(NotificationPreference.user_id == unsubscribed.id)
+        .values(email_daily_digest=False)
+    )
+    await db_session.commit()
+
+    summary = await DigestService(db_session, email_provider=mock_provider).dispatch_weekly_digests()
+
+    assert summary == {"total_users": 1, "sent": 1, "failed": 0, "skipped_already_sent": 0}
+    assert [e.recipients for e in mock_provider.sent_emails] == [[weekly.email]]
+
+
+async def test_daily_and_weekly_runs_each_reach_only_their_own_users(task_session, organization, mock_provider):
+    from app.workers.tasks import dispatch_daily_review_digests_task, dispatch_weekly_review_digests_task
+
+    daily = await _make_user(task_session, organization, frequency="daily")
+    weekly = await _make_user(task_session, organization, frequency="weekly")
+    off = await _make_user(task_session, organization, frequency="off")
+
+    with patch.object(settings, "DIGEST_DISPATCH_ENABLED", True):
+        for _ in range(2):
+            await _run_sync(dispatch_daily_review_digests_task)
+            await _run_sync(dispatch_weekly_review_digests_task)
+
+    daily_mail = mock_provider.find_emails_by_recipient(daily.email)
+    weekly_mail = mock_provider.find_emails_by_recipient(weekly.email)
+    assert len(daily_mail) == 1 and "Daily Summary" in daily_mail[0].subject
+    assert len(weekly_mail) == 1 and "Weekly Summary" in weekly_mail[0].subject
+    assert mock_provider.find_emails_by_recipient(off.email) == []
+
+
+async def test_switching_frequency_never_sends_two_digests_in_one_day(db_session, organization, mock_provider):
+    user = await _make_user(db_session, organization, frequency="weekly")
+    service = DigestService(db_session, email_provider=mock_provider)
+    monday = _WEEK_START + timedelta(hours=8)
+
+    with _at(monday):
+        assert (await service.dispatch_weekly_digests())["sent"] == 1
+    await db_session.execute(NotificationPreference.__table__.update().values(digest_frequency="daily"))
+    await db_session.commit()
+    with _at(monday + timedelta(minutes=30)):
+        assert (await service.dispatch_daily_digests())["sent"] == 0
+    with _at(monday + timedelta(days=1)):
+        assert (await service.dispatch_daily_digests())["sent"] == 1
+
+    assert len(mock_provider.find_emails_by_recipient(user.email)) == 2
+
+
+async def test_weekly_digest_covers_the_last_seven_days(db_session, organization, mock_provider):
+    weekly = await _make_user(db_session, organization, frequency="weekly")
+    daily = await _make_user(db_session, organization, frequency="daily")
+    repo = Repository(
+        id=str(uuid.uuid4()), organization_id=organization.id, github_repo_id=424242, name="api",
+        full_name=f"{organization.slug}/api", owner_login=organization.slug, default_branch="main",
+    )
+    db_session.add(repo)
+    await db_session.flush()
+    for number, age in ((1, timedelta(days=5)), (2, timedelta(days=9))):
+        pr = PullRequest(
+            id=str(uuid.uuid4()), repository_id=repo.id, pr_number=number, title=f"PR {number}",
+            author_login="dev", source_branch="feat", target_branch="main", state="open",
+            head_sha="a" * 40, base_sha="b" * 40,
+        )
+        db_session.add(pr)
+        await db_session.flush()
+        db_session.add(
+            Review(
+                id=str(uuid.uuid4()), pull_request_id=pr.id, repository_id=repo.id, commit_sha="a" * 40,
+                status="completed", conclusion="approved", total_findings=0, created_at=utc_now() - age,
+            )
+        )
+    await db_session.commit()
+
+    service = DigestService(db_session, email_provider=mock_provider)
+    await service.dispatch_weekly_digests()
+    await service.dispatch_daily_digests()
+
+    [weekly_mail] = mock_provider.find_emails_by_recipient(weekly.email)
+    [daily_mail] = mock_provider.find_emails_by_recipient(daily.email)
+    assert weekly_mail.metadata["total_prs"] == 1  # the 5-day-old review, not the 9-day-old one
+    assert daily_mail.metadata["total_prs"] == 0
+
+
+async def test_failed_weekly_send_releases_claim_so_the_next_day_catches_up(
+    db_session, organization, mock_provider
+):
+    user = await _make_user(db_session, organization, frequency="weekly")
+    service = DigestService(db_session, email_provider=mock_provider)
+
+    mock_provider.simulate_failure = True
+    with _at(_WEEK_START + timedelta(hours=8)):  # Monday's run fails cleanly
+        failed = await service.dispatch_weekly_digests()
+    assert failed["failed"] == 1 and failed["sent"] == 0
+    marker = await db_session.scalar(
+        select(NotificationPreference.last_digest_sent_at).where(NotificationPreference.user_id == user.id)
+    )
+    assert marker is None
+
+    mock_provider.simulate_failure = False
+    with _at(_WEEK_START + timedelta(days=1, hours=8)):  # Tuesday's run catches up
+        retried = await service.dispatch_weekly_digests()
+    assert retried["sent"] == 1

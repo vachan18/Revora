@@ -49,10 +49,10 @@ This document provides the definitive configuration dictionary for REVORA across
 | `REVIEW_JOB_REDISPATCH_AFTER_SECONDS` / `REVIEW_JOB_SWEEP_INTERVAL_SECONDS` | Backend | Integer | No | `120` / `15` | `120` / `15` | Sweeper redispatch age and period. The period must not exceed the lease. |
 | `AI_MODEL_PRICING_JSON` | Backend, Worker | JSON | No | unset | `{"anthropic": {"claude-opus-5-5": {"input": 4, "output": 20}}}` | Adds or corrects AI model list prices (USD per million tokens) for cost estimates and budgets. Validated at startup. See [AI Observability](../operations/ai-observability.md). |
 | `METRICS_TOKEN` | Backend | Secret | Recommended | unset | `<random>` | Bearer token for `GET /metrics`; the endpoint is disabled (404) in hosted environments until set. |
-| `WEBHOOK_PRUNE_HOUR_UTC` / `NOTIFICATION_PRUNE_HOUR_UTC` / `DIGEST_DISPATCH_HOUR_UTC` | Beat | Integer | No | `2` / `3` / `8` | same | UTC hour (0–23) of each daily maintenance run. See [Periodic Maintenance](../operations/periodic-maintenance.md). |
+| `WEBHOOK_PRUNE_HOUR_UTC` / `NOTIFICATION_PRUNE_HOUR_UTC` / `DIGEST_DISPATCH_HOUR_UTC` | Beat | Integer | No | `2` / `3` / `8` | same | UTC hour (0–23) of each daily maintenance run (the digest hour drives both the daily and the weekly digest run). See [Periodic Maintenance](../operations/periodic-maintenance.md). |
 | `WEBHOOK_RETENTION_DAYS` | Worker | Integer | No | `30` | `30` | Webhook delivery logs older than this are deleted daily. |
 | `NOTIFICATION_RETENTION_DAYS` / `NOTIFICATION_ARCHIVE_PRUNE_DAYS` | Worker | Integer | No | `90` / `180` | `90` / `180` | Read notifications are archived, then deleted, after these ages. Security/critical/high are kept. |
-| `DIGEST_DISPATCH_ENABLED` | Worker | Boolean | No | `false` | `true` only after UAT sign-off | Enables the daily digest email. Refuses to run on the mock email provider in hosted environments. |
+| `DIGEST_DISPATCH_ENABLED` | Worker | Boolean | No | `false` | `true` only after UAT sign-off | Enables the daily and weekly digest emails. Refuses to run on the mock email provider in hosted environments. |
 | `EMAIL_PROVIDER` / `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Worker | Mixed | `SMTP_PASSWORD` **Yes** | `mock` / unset / `587` / unset / unset / `notifications@revora.dev` | `smtp` + real host | Email delivery used by the digest. |
 
 ---
