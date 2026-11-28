@@ -9,7 +9,7 @@
 
 [![CI](https://github.com/vachan18/Revora/actions/workflows/ci.yml/badge.svg)](https://github.com/vachan18/Revora/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/)
+[![Python 3.15](https://img.shields.io/badge/Python-3.15-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF.svg)](https://vitejs.dev)
@@ -109,7 +109,7 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 | **Frontend Framework** | React 19, TypeScript, Vite 8 | Ultra-fast SPA with route lazy-loading and bundle chunk budgeting (<450 kB). |
 | **Marketing Site** | Astro 7, React islands | Static public homepage in `marketing/`, served separately from the product app. |
 | **Styling & Design** | Tailwind CSS v4, Lucide Icons, Motion | Mixpanel Modern ("Violet Orbit"): Electric Violet (`#7C3AED`), full dual dark/light themes. |
-| **Backend Framework** | Python 3.12+, FastAPI, Pydantic v2 | High-throughput asynchronous REST API, OpenAPI/Swagger interactive docs. |
+| **Backend Framework** | Python 3.15, FastAPI, Pydantic v2 | High-throughput asynchronous REST API, OpenAPI/Swagger interactive docs. |
 | **Persistence & ORM** | SQLAlchemy 2.0 Async, Alembic | Async relational data mapping, connection pooling, and automatic startup migrations. |
 | **Databases** | PostgreSQL 16 (UAT/Production), SQLite (Local Dev Quickstart), Redis 7 | Multi-tenant relational storage, cache layer, and distributed rate limiting. |
 | **Background Processing** | Celery, Redis | Durable review job execution, email dispatch, stale-job recovery, and notification retention pruning. |
@@ -122,7 +122,7 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 
 ## 5. Quick Start Guide
 
-**Prerequisites:** Docker (Option A), or Python 3.12+ with [`uv`](https://docs.astral.sh/uv/) and Node.js 26 LTS (Option B; see `.nvmrc`).
+**Prerequisites:** Docker (Option A), or Python 3.15 with [`uv`](https://docs.astral.sh/uv/) and Node.js 26 LTS (Option B; see `.nvmrc`).
 
 ### Option A: Local Containerized Stack (Docker Compose)
 

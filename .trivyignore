@@ -17,8 +17,5 @@
 # ==============================================================================
 # Documented Exceptions
 # ==============================================================================
-# Owner: security@revora.ai
-# Reason: Upstream Python 3.12 base image ships ensurepip bundled setuptools 70.3.0.
-#         REVORA does not use setuptools in production runtime (FastAPI/uvicorn).
-# Expiry: 2026-12-31
-CVE-2025-47273
+# None. (CVE-2025-47273, the Python 3.12 setuptools exception, was retired in #204:
+# the Python 3.15 runtime image ships no setuptools, ensurepip or pip.)

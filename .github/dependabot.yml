@@ -28,11 +28,6 @@ updates:
     directories: ["/backend", "/frontend", "/marketing"]
     schedule:
       interval: "weekly"
-    ignore:
-      # The Python image must match the version CI tests (Python 3.12).
-      # The upgrade is a coordinated change tracked in #204; patch and digest updates still flow.
-      - dependency-name: "python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

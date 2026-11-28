@@ -14,7 +14,7 @@ Container scanning is executed using **Aqua Security Trivy v0.36.0** across thre
 
 | Component | Manifest / Build Spec | Base Image | Runtime Privileges | Scanners Enabled |
 | :--- | :--- | :--- | :--- | :--- |
-| **Backend Service** | `backend/Dockerfile` | `python:3.12-slim` (multi-stage) | Non-root `revora` (UID 10001) | `vuln,secret,misconfig` |
+| **Backend Service** | `backend/Dockerfile` | `python:3.15-slim` (multi-stage) | Non-root `revora` (UID 10001) | `vuln,secret,misconfig` |
 | **Frontend Service** | `frontend/Dockerfile` | `node:26-alpine` (build)<br>`nginx:1.27-alpine` (runtime) | Non-privileged Nginx worker | `vuln,secret,misconfig` |
 | **Infrastructure & IaC** | `infrastructure/docker-compose.yml`<br>`infrastructure/docker-compose.uat.yml`<br>`infrastructure/docker-compose.prod.yml` | N/A (Compose Spec v3.8) | Isolated internal networks | `config,secret` |
 
@@ -92,4 +92,4 @@ Exceptions past their expiration date are considered invalid during audits. Curr
 > Static image analysis with Trivy provides critical supply-chain gating against *known* vulnerabilities and static misconfigurations. However, teams must recognize residual risks:
 > 1. **Zero-Day Vulnerabilities**: CVEs unknown to public advisory databases at scan time cannot be detected.
 > 2. **Runtime Behavioral Risks**: Container escape vectors, kernel exploits, memory corruption, and side-channel attacks require runtime defense (e.g., read-only root filesystems, minimal capabilities `cap-drop=ALL`, seccomp profiles).
-> 3. **Dynamic Upstream Base Image Drift**: Base image tags like `python:3.12-slim` receive upstream updates; scheduled weekly scans ensure new upstream vulnerabilities are surfaced promptly.
+> 3. **Dynamic Upstream Base Image Drift**: Base image tags like `python:3.15-slim` receive upstream updates; scheduled weekly scans ensure new upstream vulnerabilities are surfaced promptly.
