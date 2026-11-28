@@ -35,6 +35,10 @@ class UserUpdate(BaseModel):
 class UserRead(UserBase):
     id: str
     organization_id: Optional[str] = None
+    onboarding_completed: bool = False
+    onboarding_step: int = 0
+    github_login: Optional[str] = None
+    github_login_verified: bool = False
     created_at: datetime
     updated_at: datetime
 

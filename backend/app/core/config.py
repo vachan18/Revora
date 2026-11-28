@@ -106,6 +106,8 @@ class Settings(BaseSettings):
 
     # GitHub App
     GITHUB_APP_ID: Optional[str] = None
+    # Public slug of the GitHub App (github.com/apps/<slug>); enables the install link in onboarding (Issue #145).
+    GITHUB_APP_SLUG: Optional[str] = None
     GITHUB_APP_PRIVATE_KEY: Optional[str] = None
     GITHUB_PRIVATE_KEY: Optional[str] = None  # Alias for GITHUB_APP_PRIVATE_KEY
     GITHUB_APP_PRIVATE_KEY_PATH: Optional[str] = None
