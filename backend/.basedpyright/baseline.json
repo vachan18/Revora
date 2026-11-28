@@ -254,16 +254,6 @@
                 }
             }
         ],
-        "./app/services/github_review_publisher.py": [
-            {
-                "code": "reportGeneralTypeIssues",
-                "range": {
-                    "startColumn": 32,
-                    "endColumn": 74,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/services/notification_service.py": [
             {
                 "code": "reportAttributeAccessIssue",

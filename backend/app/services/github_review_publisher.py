@@ -5,13 +5,14 @@ diff lines, eliminates duplicate comments across re-reviews, tracks resolved iss
 and publishes structured review results through the GitHub Pull Requests Reviews API.
 """
 
+import asyncio
 import fnmatch
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
 from app.core.exceptions import RevoraException
@@ -116,7 +117,11 @@ class GitHubReviewPublisher:
             raise RevoraException(f"Review {review_id} not found", status_code=404)
         return review
 
-    async def _cancel_superseded(self, job_id: str, worker_id: str, review: Review) -> Dict[str, Any]:
+    async def _cancel_superseded(
+        self, job_id: str, worker_id: str, review: Review, lease: Optional[runner.LeaseKeeper] = None
+    ) -> Dict[str, Any]:
+        if lease is not None:
+            await lease.stop()
         review.status = "superseded"
         if not await runner.cancel(self.session, job_id, worker_id, code="superseded"):
             await self.session.rollback()
@@ -611,7 +616,47 @@ class GitHubReviewPublisher:
             logger.info("review_job_skipped job_id=%s job_status=%s", sanitize_log_value(job_id), current)
             return {"status": "skipped", "job_id": job_id, "job_status": current, "reason": "not_claimable"}
 
-        job, pr, repo, review = (await self.session.execute(stmt)).first()
+        # Keep the (short) lease alive from a background task for as long as this worker runs the job (Issue #183).
+        lease = runner.LeaseKeeper(job_id, worker_id, session_factory=self._lease_session_factory())
+        async with lease:
+            try:
+                return await self._execute_claimed_job(job_id, worker_id, stmt, lease)
+            except asyncio.CancelledError:
+                timeout_exc = lease.timeout_exc
+                if not lease.lost and timeout_exc is None:
+                    raise  # a genuine cancellation, not one the lease keeper caused
+                runner.uncancel_current_task()
+                try:
+                    await self.session.rollback()
+                except Exception as rollback_err:  # a query interrupted mid-flight can leave the connection unusable
+                    logger.warning("review_job_rollback_failed error_type=%s", type(rollback_err).__name__)
+                if lease.lost:
+                    # Another worker owns the job now; its state is not ours to change.
+                    logger.warning("review_job_lease_lost job_id=%s", sanitize_log_value(job_id))
+                    return {"status": "lease_lost", "job_id": job_id}
+                if timeout_exc is None:  # unreachable: not lost, so the keeper timed out
+                    raise
+                # Soft time limit hit before the main failure handler was reached.
+                await lease.stop()
+                await runner.record_failure(self.session, job_id, worker_id, runner.failure_for_code("timeout"))
+                raise timeout_exc from None
+
+    def _lease_session_factory(self) -> async_sessionmaker:
+        """Sessions for lease renewal, on the same database as this publisher's session."""
+        return async_sessionmaker(bind=self.session.bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
+
+    async def _execute_claimed_job(
+        self,
+        job_id: str,
+        worker_id: str,
+        stmt: Select[ReviewJob, PullRequest, Repository, Review],
+        lease: runner.LeaseKeeper,
+    ) -> Dict[str, Any]:
+        """Run a job this worker has claimed. ``lease`` renews the claim in the background."""
+        row = (await self.session.execute(stmt)).first()
+        if row is None:  # deleted between the claim and now (repository or PR removed)
+            raise RevoraException(f"ReviewJob {job_id} not found", status_code=404)
+        job, pr, repo, review = row
 
         # Plain values captured now: the session is rolled back on failure, which expires ORM objects.
         review_id = review.id
@@ -639,7 +684,7 @@ class GitHubReviewPublisher:
 
         # A newer push supersedes this review: do not spend analysis or post stale results.
         if pr.head_sha and pr.head_sha != head_sha:
-            return await self._cancel_superseded(job_id, worker_id, review)
+            return await self._cancel_superseded(job_id, worker_id, review, lease)
 
         review.status = "in_progress"
         await self.session.commit()
@@ -708,8 +753,6 @@ class GitHubReviewPublisher:
                     except Exception as e:
                         logger.warning("Could not initialize check run or commit status: %s", type(e).__name__)
 
-            await runner.heartbeat(self.session, job_id, worker_id)
-
             cfg_stmt = select(ReviewConfiguration).where(ReviewConfiguration.repository_id == repo_id)
             config = (await self.session.execute(cfg_stmt)).scalar_one_or_none()
 
@@ -744,12 +787,12 @@ class GitHubReviewPublisher:
                     logger.info("No diff available for PR #%s. Marking review completed with 0 findings.", pr_number)
                     review.status = "completed"
                     review.summary = "No diff changes found to analyze."
+                    await lease.stop()
                     if not await runner.complete(self.session, job_id, worker_id):
                         await self.session.rollback()
                         return {"status": "lease_lost", "job_id": job_id}
                     return {"status": "completed", "total_findings": 0, "published": False}
 
-                await runner.heartbeat(self.session, job_id, worker_id)
                 await self._register_providers(organization_id)
 
                 # 4. Decide what to analyse: only files changed since the last reconciled review when possible.
@@ -775,8 +818,6 @@ class GitHubReviewPublisher:
                     # Nothing left to analyse (e.g. the only changes since the last review were reverted).
                     engine_result = await self._empty_engine_result(review_id, head_sha)
 
-                await runner.heartbeat(self.session, job_id, worker_id)
-
                 # 6. Validate comment positions against the full PR diff (GitHub anchors comments to it).
                 parsed_full_diff = DiffParser.parse_diff(diff_text)
                 missing_fp = [f for f in engine_result.findings if not f.fingerprint]
@@ -797,7 +838,7 @@ class GitHubReviewPublisher:
                 except SupersededReviewError:
                     await self.session.rollback()
                     review = await self._reload_review(review_id)
-                    return await self._cancel_superseded(job_id, worker_id, review)
+                    return await self._cancel_superseded(job_id, worker_id, review, lease)
 
                 outcome = {
                     "engine_result": engine_result,
@@ -990,6 +1031,7 @@ class GitHubReviewPublisher:
             review.status = "completed"
             if github_review_id:
                 review.github_review_id = github_review_id
+            await lease.stop()
             if not await runner.complete(self.session, job_id, worker_id):
                 await self.session.rollback()
                 logger.warning("review_job_lease_lost job_id=%s", sanitize_log_value(job_id))
@@ -1027,11 +1069,20 @@ class GitHubReviewPublisher:
                 "published_to_github": published,
             }
 
-        except Exception as exc:
+        except (Exception, asyncio.CancelledError) as caught:
+            exc: BaseException = caught
+            if isinstance(caught, asyncio.CancelledError):
+                timeout_exc = lease.timeout_exc
+                if timeout_exc is None:
+                    raise  # lost lease or a genuine cancellation: handled by the caller
+                # The soft time limit landed in the lease keeper, which cancelled us; record it as a timeout.
+                runner.uncancel_current_task()
+                exc = timeout_exc
             failure = runner.classify_failure(exc)
             logger.error(
                 "review_job_failed job_id=%s code=%s error_type=%s", job_id, failure.code, type(exc).__name__
             )
+            await lease.stop()
             outcome = await runner.record_failure(self.session, job_id, worker_id, failure)
             # Failed attempts still spent tokens; record them after the failure state is committed.
             await persist_ai_calls(self.session, ai_calls)
@@ -1042,7 +1093,9 @@ class GitHubReviewPublisher:
                 )
             elif outcome is None:
                 logger.warning("review_job_lease_lost job_id=%s during failure handling", sanitize_log_value(job_id))
-            raise
+            if exc is caught:
+                raise
+            raise exc from None  # the soft time limit, not the CancelledError that carried it here
 
     async def _finalize_failed_github_state(
         self,
