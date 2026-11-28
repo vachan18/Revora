@@ -1,12 +1,12 @@
 # ==============================================================================
 # REVORA Backend Dockerfile
-# Multi-stage production build for Python 3.12 FastAPI application
+# Multi-stage production build for Python 3.15 FastAPI application
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
 # Stage 1: Build virtual environment and wheel dependencies
 # ------------------------------------------------------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -16,8 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Create dedicated virtual environment
-RUN python -m venv /opt/venv
+# Create dedicated virtual environment. uv installs into it, so pip is never seeded:
+# pip vendors msgpack and declares it in its SBOM, which container scans then flag (#204).
+RUN python -m venv --without-pip /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Install uv (pinned) and sync the exact locked, production-only dependency set.
@@ -33,7 +34,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal runtime image
 # ------------------------------------------------------------------------------
-FROM python:3.12-slim AS runner
+FROM python:3.15-slim AS runner
 
 # Create non-privileged service user and group
 RUN groupadd -g 10001 revora && \
@@ -45,10 +46,14 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-# Clean up any vulnerable pre-installed setuptools packages or ensurepip bundles from base python
+# Remove packaging tools the runtime never uses: setuptools, ensurepip and pip.
+# pip vendors third-party code (e.g. msgpack) that container scans report as vulnerable (#204).
 RUN python3 -m pip uninstall -y setuptools 2>/dev/null || true && \
     rm -rf /usr/local/lib/python*/ensurepip \
            /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/local/lib/python*/site-packages/pip \
+           /usr/local/lib/python*/site-packages/pip-*.dist-info \
+           /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.* \
            /usr/lib/python*/dist-packages/setuptools* \
            /root/.cache
 

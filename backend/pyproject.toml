@@ -3,7 +3,7 @@ name = "revora-backend"
 version = "0.1.0"
 description = "REVORA — Enterprise AI-powered GitHub Pull Request Review Platform Backend"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
@@ -59,7 +59,7 @@ addopts = "-p no:opik"
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py315"
 exclude = [
     ".git",
     "__pycache__",
@@ -85,7 +85,7 @@ ignore = [
 [tool.basedpyright]
 include = ["app"]
 exclude = ["**/__pycache__", "alembic"]
-pythonVersion = "3.12"
+pythonVersion = "3.15"
 typeCheckingMode = "basic"
 
 [tool.coverage.run]

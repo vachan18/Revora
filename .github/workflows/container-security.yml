@@ -124,7 +124,7 @@ jobs:
           cat << 'EOF' >> $GITHUB_STEP_SUMMARY
           ### 🛡️ Backend Container Security Scan (Trivy)
           - **Image Ref**: `revora-backend:scan`
-          - **Base Image**: `python:3.12-slim` (multi-stage)
+          - **Base Image**: `python:3.15-slim` (multi-stage)
           - **User**: Non-root `revora` (UID 10001)
           - **Scanners**: Vulnerabilities (`os,library`), Secrets, Misconfigurations
           - **Policy**: Fail on `CRITICAL,HIGH`

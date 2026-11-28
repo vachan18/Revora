@@ -1,6 +1,6 @@
 # REVORA — Backend Service
 
-Enterprise-grade AI-powered GitHub Pull Request Review & Security Intelligence Platform Backend, built with Python 3.12, FastAPI, SQLAlchemy 2.0 Async, Pydantic v2, and Celery.
+Enterprise-grade AI-powered GitHub Pull Request Review & Security Intelligence Platform Backend, built with Python 3.15, FastAPI, SQLAlchemy 2.0 Async, Pydantic v2, and Celery.
 
 ---
 
