@@ -46,6 +46,66 @@ jobs:
           cd backend
           uv run pytest -v --cov
 
+  migration-drift:
+    # Unit tests build tables with metadata.create_all, so they cannot see a model change that has
+    # no migration. This job builds the schema the way deployments do (alembic upgrade head) on the
+    # production database engine and fails if it differs from the models (Issue #201).
+    name: Migration drift check (Postgres 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: revora
+          # Throwaway service container reachable only from this job; no password to leak.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: revora_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U revora -d revora_migrations"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://revora@localhost:5432/revora_migrations
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies (locked)
+        run: |
+          cd backend
+          uv sync --frozen --extra test
+
+      - name: Upgrade a fresh database to head
+        run: |
+          cd backend
+          uv run alembic upgrade head
+
+      - name: Fail if models and migrations differ
+        run: |
+          cd backend
+          uv run alembic check
+
+      - name: Downgrade one revision, re-upgrade, and re-check
+        run: |
+          cd backend
+          uv run alembic downgrade -1
+          uv run alembic upgrade head
+          uv run alembic check
+
   frontend-lint-and-typecheck:
     # NOTE: runs on Node 22. The display name is kept as "(Node 20)" because branch protection on main
     # requires a check with exactly this name; rename both together in repo settings.
