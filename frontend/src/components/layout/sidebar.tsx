@@ -16,11 +16,11 @@ import {
   Bell,
 } from 'lucide-react'
 import { cn, MARKETING_URL } from '@/lib/utils'
-import { Avatar } from '@/components/ui/avatar'
 import { useUser } from '@/hooks/useUser'
 import { useTelemetry } from '@/hooks/useTelemetry'
 import { useSharedNotificationStream } from '@/hooks/useSharedNotificationStream'
 import { hasRequiredRole, type UserRole } from '@/types'
+import { UserIdentity } from './user-identity'
 
 interface NavItem {
   label: string
@@ -63,7 +63,8 @@ export const Sidebar: React.FC = () => {
 
   const filteredNavItems = navItems.filter((item) => {
     if (!item.roles) return true
-    return hasRequiredRole(user.role, item.roles)
+    // Role-gated items stay hidden until the real role is known (Issue #228).
+    return hasRequiredRole(user?.role, item.roles)
   })
 
   return (
@@ -139,13 +140,11 @@ export const Sidebar: React.FC = () => {
           to="/settings"
           className="flex items-center gap-3 p-2 rounded-xl hover:bg-violet-soft/60 transition-colors group"
         >
-          <Avatar src={user.avatar_url} fallback={user.display_name} size="sm" />
-          {!collapsed && (
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-ink truncate group-hover:text-violet-deep">{user.display_name}</span>
-              <span className="text-[10px] text-ink-secondary truncate">@{user.username}</span>
-            </div>
-          )}
+          <UserIdentity
+            showText={!collapsed}
+            nameClassName="group-hover:text-violet-deep"
+            handleClassName="text-[10px]"
+          />
         </NavLink>
       </div>
     </aside>

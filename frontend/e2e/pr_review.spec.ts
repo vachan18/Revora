@@ -15,11 +15,9 @@ test.describe('Flow 3: Pull Request Review Workspace', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           id: 'user-1',
-          github_id: 1,
-          username: 'developer',
           email: 'developer@revora.ai',
-          avatar_url: 'https://github.com/developer.png',
-          display_name: 'Revora Engineer',
+          full_name: 'Dana Developer',
+          role: 'member',
         }),
       })
     })

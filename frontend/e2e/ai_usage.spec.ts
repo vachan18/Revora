@@ -45,7 +45,7 @@ async function signInAs(page: Page, role: 'admin' | 'member') {
     route.fulfill(json({ user_id: 'user-1', email: 'dev@revora.ai', role, organization_id: 'org-1' }))
   )
   await page.route('**/api/v1/users/me', (route) =>
-    route.fulfill(json({ id: 'user-1', email: 'dev@revora.ai', role, display_name: 'Dev' }))
+    route.fulfill(json({ id: 'user-1', email: 'dev@revora.ai', role, full_name: 'Dev' }))
   )
   await page.goto('/login')
 }

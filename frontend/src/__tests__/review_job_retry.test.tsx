@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ReviewJobRetry } from '../components/shared/review-job-retry'
 import { isRetryableJob } from '../lib/review-job'
 import { ToastContext, type ToastContextValue } from '../context/toast-context-def'
-import { UserContext, defaultUser, type UserContextValue } from '../context/user-context-def'
+import { UserContext, type UserContextValue } from '../context/user-context-def'
 import { apiClient, reviewApi, ApiClientError } from '../services/api'
 import type { ReviewJobRetryResponse, ReviewJobSummary, UserRole } from '../types'
 
@@ -58,10 +58,21 @@ function render(
   { role = 'member', toast = makeToast(), onRetried = vi.fn<OnRetried>() }: { role?: UserRole; toast?: ToastContextValue; onRetried?: ReturnType<typeof vi.fn<OnRetried>> } = {},
 ) {
   const userValue: UserContextValue = {
-    user: { ...defaultUser, role },
+    user: {
+      id: 'user-1',
+      email: 'dev@revora.test',
+      full_name: 'Test Dev',
+      role,
+      is_active: true,
+      organization_id: 'org-1',
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-01T00:00:00Z',
+    },
+    status: 'authenticated',
     loading: false,
     error: null,
-    refreshUser: async () => {},
+    refreshUser: async () => null,
+    clearUser: () => {},
   }
   act(() => {
     root.render(

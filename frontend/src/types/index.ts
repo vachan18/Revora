@@ -21,16 +21,32 @@ export function hasRequiredRole(userRole: string | undefined, allowedRoles?: (Us
   return allowedRoles.includes(userRole)
 }
 
+export const USER_ROLES: readonly UserRole[] = ['admin', 'member', 'viewer']
+
+export function isUserRole(value: unknown): value is UserRole {
+  return typeof value === 'string' && (USER_ROLES as readonly string[]).includes(value)
+}
+
+/** The signed-in user exactly as `GET /users/me` returns it (backend `UserRead`). */
 export interface User {
   id: string
-  github_id: number
-  username: string
   email: string
-  avatar_url: string
-  display_name: string
-  role?: UserRole
+  full_name: string | null
+  role: UserRole
+  is_active: boolean
+  organization_id: string | null
   created_at: string
   updated_at: string
+}
+
+/** Name to show for a user: their full name, otherwise their email. Never a made-up identity. */
+export function getUserDisplayName(user: Pick<User, 'full_name' | 'email'>): string {
+  return user.full_name?.trim() || user.email
+}
+
+/** Short handle derived from the user's real email (its local part). */
+export function getUserHandle(user: Pick<User, 'email'>): string {
+  return user.email.split('@')[0] || user.email
 }
 
 // ─── Repository ─────────────────────────────────────────────────────────────

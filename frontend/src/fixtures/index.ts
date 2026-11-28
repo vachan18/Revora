@@ -23,11 +23,11 @@ import type {
 /** @fixture Development-only fixture data */
 export const fixtureUser: User = {
   id: 'usr_a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-  github_id: 12345678,
-  username: 'sarahchen',
   email: 'sarah.chen@example.com',
-  avatar_url: 'https://avatars.githubusercontent.com/u/12345678',
-  display_name: 'Sarah Chen',
+  full_name: 'Sarah Chen',
+  role: 'member',
+  is_active: true,
+  organization_id: null,
   created_at: '2025-06-15T09:30:00Z',
   updated_at: '2026-11-10T14:22:00Z',
 }
