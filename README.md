@@ -120,101 +120,7 @@ Multi-Model AI Review Engine (<untrusted_diff> Sanitization, Model Consensus, Co
 
 ---
 
-## 5. Quick Start Guide
-
-**Prerequisites:** Docker (Option A), or Python 3.15 with [`uv`](https://docs.astral.sh/uv/) and Node.js 26 LTS (Option B; see `.nvmrc`).
-
-### Option A: Local Containerized Stack (Docker Compose)
-
-Spin up the entire application stack (PostgreSQL, Redis, Backend, and Frontend) with a single command:
-
-```bash
-# 1. Clone repository
-git clone https://github.com/vachan18/Revora.git
-cd Revora
-
-# 2. Configure environment
-cp .env.example .env
-
-# 3. Start local stack
-docker compose -f infrastructure/docker-compose.yml up --build -d
-
-# 4. Access services
-# Frontend Application: http://localhost:3000
-# Marketing Site:        http://localhost:4321
-# Backend API & Swagger: http://localhost:8000/docs
-```
-
-The stack runs PostgreSQL, Redis, the API, a Celery worker, the frontend, and the marketing site.
-
-### Option B: Native Development Mode
-
-#### 1. Backend Setup:
-```bash
-cd backend
-
-# Install the exact locked dependencies (creates .venv automatically)
-uv sync --frozen --extra dev
-
-# Run database migrations (or let FastAPI auto-migrate on startup)
-uv run alembic upgrade head
-
-# Start development server (uses a local SQLite file unless DATABASE_URL is set)
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Add or upgrade a Python dependency by editing `backend/pyproject.toml`, then run `uv lock` and commit `backend/uv.lock`.
-
-#### 2. Frontend Setup:
-```bash
-cd frontend
-
-# Install dependencies
-npm ci
-
-# Start Vite development server
-npm run dev -- --host 127.0.0.1 --port 5173
-```
-
-#### 3. Marketing Site (optional):
-```bash
-cd marketing
-npm ci
-npm run dev   # http://localhost:4321
-```
-
-- **Frontend Application**: `http://localhost:5173`
-- **Backend API & Swagger**: `http://localhost:8000/docs`
-- **First login**: no user is seeded. Open the app, choose **Sign up** to create an account, then sign in. (The sign-in form only prefills a placeholder email.)
-
----
-
-## 6. Verification & Quality Gates
-
-REVORA enforces a strict 100% green test policy across backend unit/integration suites, frontend components, type checks, and static security analyzers. CI runs all of these on every pull request:
-
-```bash
-# Backend tests with coverage (fails below the floor in pyproject.toml)
-cd backend && uv run pytest --cov
-
-# Backend lint: Ruff (includes bugbear, security, async and simplify rules)
-cd backend && uv run ruff check app tests
-
-# Backend type check: fails only on NEW errors (existing ones live in .basedpyright/baseline.json)
-cd backend && uv run basedpyright
-
-# Frontend lint, unit tests with coverage thresholds, and production build + bundle budget (<450 kB)
-cd frontend && npm run lint && npm run test:coverage && npm run build
-
-# Frontend end-to-end tests (Playwright)
-cd frontend && npm run test:e2e
-```
-
-Coverage floors and the type baseline are ratchets: raise them as coverage improves and shrink the baseline as type errors are fixed. Never lower them to make a change pass.
-
----
-
-## 7. Repository Layout
+## 5. Repository Layout
 
 | Path | Contents |
 |---|---|
@@ -229,7 +135,7 @@ Useful docs: [Architecture](./docs/ARCHITECTURE.md), [Local setup](./docs/deploy
 
 ---
 
-## 8. Security Architecture & Threat Defense
+## 6. Security Architecture & Threat Defense
 
 REVORA is architected from the ground up with defensive security principles aligned with OWASP guidelines:
 
@@ -242,7 +148,7 @@ REVORA is architected from the ground up with defensive security principles alig
 
 ---
 
-## 9. Contributor Guidelines & Rules
+## 7. Contributor Guidelines & Rules
 
 All maintainers, contributors, and coding agents must follow [CLAUDE.md](./CLAUDE.md) as the canonical repository-wide engineering standard:
 
@@ -255,6 +161,6 @@ For more details on local contribution workflows, see [CONTRIBUTING.md](./CONTRI
 
 ---
 
-## 10. License
+## 8. License
 
 This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
