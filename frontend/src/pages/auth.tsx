@@ -222,9 +222,7 @@ export const AuthPage: React.FC = () => {
             className="group inline-flex items-center gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-xl"
             aria-label="REVORA Home"
           >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 via-violet-500 to-indigo-500 flex items-center justify-center text-white shadow-[0_0_24px_rgba(139,92,246,0.65)] group-hover:scale-105 transition-transform duration-200">
-              <RevoraLogoMark className="w-6 h-6" />
-            </div>
+            <RevoraLogoMark className="w-10 h-10 rounded-[22%] shadow-[0_0_24px_rgba(139,92,246,0.65)] group-hover:scale-105 transition-transform duration-200" />
             <span className="font-extrabold tracking-wider text-xl text-white">
               REVORA
             </span>
@@ -488,9 +486,7 @@ export const AuthPage: React.FC = () => {
             {/* Row 3: Central Node & PR #135 Card */}
             <div className="flex items-center justify-between pt-2 px-2 relative z-20">
               {/* Central Glowing Circuit Branch Node Indicator */}
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 border border-violet-300/60 shadow-[0_0_28px_rgba(139,92,246,0.8)] flex items-center justify-center text-white ml-24">
-                <RevoraLogoMark className="w-6 h-6" />
-              </div>
+              <RevoraLogoMark className="w-11 h-11 rounded-[22%] shadow-[0_0_28px_rgba(139,92,246,0.8)] ml-24" />
 
               {/* Card 5: Bottom Floating PR #135 Card */}
               <motion.div
@@ -571,9 +567,7 @@ export const AuthPage: React.FC = () => {
         <div className="w-full max-w-[420px] mx-auto z-10">
           {/* Logo & Heading */}
           <div className="text-center mb-8">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center mx-auto mb-3 shadow-[0_0_24px_rgba(139,92,246,0.5)] text-white">
-              <RevoraLogoMark className="w-7 h-7" />
-            </div>
+            <RevoraLogoMark className="block w-12 h-12 rounded-[22%] mx-auto mb-3 shadow-[0_0_24px_rgba(139,92,246,0.5)]" />
             <div className="text-xs font-extrabold uppercase tracking-widest text-violet-400 mb-1">
               REVORA
             </div>
