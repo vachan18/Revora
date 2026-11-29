@@ -34,18 +34,34 @@ export const GithubFilledIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props)
   </svg>
 )
 
+/**
+ * REVORA brand mark: the full app tile (dark rounded square, layered "R"
+ * swooshes, baseline and mint node). Kept in sync with public/favicon.svg and
+ * marketing/public/favicon.svg. Decorative by default; pass `aria-hidden={false}`
+ * plus a `<title>`/`aria-label` where it must be announced.
+ */
 export const RevoraLogoMark: React.FC<React.SVGProps<SVGSVGElement>> = ({ className, ...props }) => (
   <svg
-    viewBox="0 0 24 24"
+    viewBox="0 0 512 512"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
+    aria-hidden="true"
+    focusable="false"
     {...props}
   >
-    <circle cx="6" cy="6" r="2.5" fill="currentColor" />
-    <circle cx="6" cy="18" r="2.5" fill="currentColor" />
-    <circle cx="18" cy="12" r="2.5" fill="currentColor" />
-    <path d="M6 8.5V15.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M6 12C9 12 11 12 15.5 12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    <rect width="512" height="512" rx="112" fill="#2B2049" />
+    <path
+      fill="#B9A7F7"
+      d="M107 58C130 93 170 92 250 91C370 88 400 180 345 268C370 190 330 140 250 140C170 140 125 135 107 58Z"
+    />
+    <path
+      fill="#9D86EC"
+      d="M110 130C140 163 180 166 250 168C330 170 365 230 340 300C346 322 368 346 394 378H360C340 345 318 300 305 255C285 215 240 215 190 212C140 210 115 180 110 130Z"
+    />
+    <path fill="#7A48DE" d="M128 238C190 215 300 250 335 378H305C270 300 190 282 128 323Z" />
+    <path stroke="#9D86EC" strokeWidth="12" strokeLinecap="round" d="M60 378H452" />
+    <circle cx="342" cy="378" r="31" fill="#2B2049" />
+    <circle cx="342" cy="378" r="19" fill="#7DEBC6" />
   </svg>
 )
